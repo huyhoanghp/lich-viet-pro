@@ -7,7 +7,7 @@
 | Tên dự án | Lịch Việt Pro — Professional Calendar |
 | Mục tiêu | PWA lịch cá nhân mobile-first: dương lịch + lịch âm Việt Nam UTC+7 + Google Calendar two-way sync + offline + nhắc lịch |
 | Phiên bản | 0.0.0 (chưa release) |
-| Trạng thái tổng thể | PHASE 1 HOÀN THÀNH (chờ nghiệm thu) — App live: https://huyhoanghp.github.io/lich-viet-pro/ |
+| Trạng thái tổng thể | PHASE 2 HOÀN THÀNH (chờ nghiệm thu) — App live: https://huyhoanghp.github.io/lich-viet-pro/ |
 | Ngày bắt đầu | 2026-12-08 |
 | Ngày cập nhật gần nhất | 2026-12-08 |
 | Agent phụ trách | CoDev Code (GLM) |
@@ -21,8 +21,8 @@
 |---|---|---|---|---|
 | 0 | Discovery & Project Setup | COMPLETED | Đã duyệt kiến trúc (LOG #002); log dự án hoạt động | — |
 | UI/UX | Thiết kế UI/UX mobile | COMPLETED | ND duyệt (LOG #004) | docs/UI_UX_DESIGN.md, design/ui_preview.html |
-| 1 | PWA Foundation | REVIEW REQUIRED | Code + test + deploy hoàn tất; chờ ND nghiệm thu | App live, 24/24 test PASS |
-| 2 | Calendar & Lunar Engine | NOT STARTED | — | — |
+| 1 | PWA Foundation | ACCEPTED (LOG #005) | Deploy live, 24/24 test PASS | github.io/lich-viet-pro |
+| 2 | Calendar & Lunar Engine | COMPLETED (kỹ thuật, TESTED — chờ nghiệm thu) | 30/30 unit + 7/7 live PASS; deploy live | Lunar Engine UTC+7 + 4 views + bộ test độc lập |
 | 3 | Event & Reminder | NOT STARTED | — | — |
 | 4 | Google Calendar Two-way | NOT STARTED | — | — |
 | 5 | Pro Features | NOT STARTED | — | — |
@@ -140,6 +140,47 @@
 
 **Trạng thái:** IMPLEMENTED
 
+### LOG #005 — 2026-12-08
+
+**Người gửi:** ND
+
+**Loại tương tác:** Approval
+
+**Nội dung từ ND:**
+- "Duyệt phase 2" — nghiệm thu Phase 1 và phê duyệt triển khai Phase 2.
+
+**Phản hồi và phân tích của Agent:**
+- Phase 1 chuyển trạng thái **ACCEPTED** (ND đã xác nhận qua phê duyệt Phase 2).
+- Triển khai Phase 2: Calendar & Lunar Engine — Month/Day/Week/Year view, lịch âm Hồ Ngọc Đức UTC+7, Can Chi, tiết khí, ngày lễ VN; **bộ test lịch âm độc lập** (fixtures Tết/Trung thu/Giỗ tổ/tháng nhuận/tiết khí từ dữ liệu công bố + invariant tests) theo yêu cầu D-14.
+- Dashboard sẽ dùng Lunar Engine thật thay cho ghi chú placeholder.
+
+**Quyết định cuối cùng:** Phase 2 IMPLEMENT → TEST → REPORT.
+
+**Ảnh hưởng đến dự án:** `src/engines/lunar/*`, `src/features/calendar/*`, Dashboard, i18n mở rộng, settings lịch âm có tác dụng thật.
+
+**Trạng thái:** IMPLEMENTED
+
+### LOG #006 — 2026-12-08
+
+**Người gửi:** AGENT
+
+**Loại tương tác:** Report
+
+**Nội dung từ AGENT:**
+- Báo cáo hoàn thành Phase 2 (kỹ thuật + kiểm thử), chờ ND nghiệm thu.
+- **Lunar Engine** (`src/engines/lunar/`, thuật toán Hồ Ngọc Đức public domain, UTC+7): JD, thiên văn sóc (Meeus rút gọn), solar↔lunar, tháng nhuận (kể cả ca đặc biệt tháng 11 nhuận Quý Sửu 2033), Can Chi năm/tháng/ngày (2 mốc độc lập 1949-10-01 Giáp Tý ⟺ 2000-01-01 Mậu Ngọ), 24 tiết khí, 23 ngày lễ VN (dương + âm, nhảy cóc tháng nhuận, Giao thừa 29/30).
+- **4 views** + view switcher + swipe: Month (grid 6×7, âm nhỏ trong ô, mùng 1 tên tháng Giêng…, rằm đậm, lễ đỏ, ring hôm nay, chọn ô), Day (âm + Can Chi ngày/tháng/năm + tiết khí + lễ + timeline trống trung thực), Week (7 dòng, tap → Day), Year (12 mini-month, tap → Month).
+- **Settings lịch âm có tác dụng thật:** showLunar, showHolidays, showWeekNumbers, weekStart, defaultCalendarView.
+- **Dashboard** dùng dữ liệu thật: âm lịch + Can Chi + tiết khí + lễ gần nhất (nextMajorHoliday).
+- **i18n:** +45 keys (views, lễ 24 tên VI/EN, dashboard).
+- **Bộ test lịch âm độc lập (D-14):** fixtures từ dữ liệu công bố (Tết 2010–2030, Trung Thu, Giỗ tổ, nhuận 2020/2023/2025/2028, tiết khí 2024–2025, độ dài năm) + 7 invariant test quét 1900–2100 + đối chiếu chéo sóc với thư viện thiên văn độc lập `astronomia` (Meeus đầy đủ): sai lệch tối đa **2,67 phút** trên toàn dải 1900–2100.
+- Sửa 5 lỗi phát hiện nhờ bộ test (jdToDate thiếu chia nguyên /4, lunar2Solar fail tháng 11 nhuận 2033, lunarMonthLength sai tháng có nhuận, tiết khí nhầm chỉ số 11/23, Đông chí vắt năm) và **sửa 4 dữ liệu fixture** sau khi đối chiếu thiên văn (Tết 2030 = 02/02 theo giờ VN — TQ 03/02; Giỗ tổ 2017 = 06/04; mùng 1 nhuận 6/2025 = 25/07; năm 2026 dài 354 ngày; bổ sung nhuận 5/2028).
+- Kết quả: **30/30 unit PASS, 7/7 live Playwright PASS**, lint 0 error, build ✓, deploy #2 ✓.
+
+**Quyết định chờ ND:** Nghiệm thu Phase 2 (dùng thử views + kiểm tra dữ liệu lịch âm) → duyệt Phase 3.
+
+**Trạng thái:** REPORTED
+
 ## 5. Báo cáo thực hiện theo từng Phase
 
 ### PHASE 0 — DISCOVERY & PROJECT SETUP
@@ -190,6 +231,23 @@
 **Rủi ro:** 4 advisory npm moderate (glob/minimatch qua workbox-build — dev-only, không vào bundle); FAB chưa có (Phase 3); PWA install trên thiết bị thật cần ND xác nhận.
 
 **Kết luận:** Phase 1 hoàn thành kỹ thuật + triển khai. **Trạng thái nghiệm thu: TESTING → chờ ND xem app + duyệt.**
+
+**Trạng thái nghiệm thu:** ACCEPTED (LOG #005)
+
+### PHASE 2 — CALENDAR & LUNAR ENGINE
+
+**Mục tiêu:** Lịch âm Việt Nam UTC+7 chính xác + 4 chế độ xem lịch + settings lịch âm có tác dụng thật + bộ test độc lập (D-14).
+
+**Phạm vi:** Lunar Engine (sóc/tháng nhuận/Can Chi/tiết khí/lễ), Month/Week/Day/Year views, Dashboard thật, i18n mở rộng. Chưa gồm: sự kiện (Phase 3), FAB (Phase 3), Google sync (Phase 4).
+
+**Công việc đã thực hiện:**
+- `src/engines/lunar/`: `jd.ts` (JD ↔ dương lịch), `astronomy.ts` (sóc Meeus rút gọn + kinh độ Mặt Trời), `conversion.ts` (solar2Lunar/lunar2Solar/lunarMonthLength/lunarYearLength/leapMonthOfYear), `canChi.ts` (năm/tháng/ngày), `tietKhi.ts` (24 tiết khí), `holidays.ts` (23 lễ VN), `index.ts` (API).
+- Xử lý đúng ca đặc biệt: tháng 11 nhuận Quý Sửu 2033 (leapOff ≤ 0 → +12); Giao thừa 29/30; lễ âm bỏ qua tháng nhuận; tiết khí Đông chí vắt ranh giới năm.
+- 4 views + switcher + swipe ( Month/Day/Week/Year); CalendarPage theo `defaultCalendarView`; DayView trả về dữ liệu trung thực (timeline trống — sự kiện ở Phase 3).
+- Dashboard: âm lịch + Can Chi ngày/tháng/năm + tiết khí + lễ gần nhất.
+- i18n +45 keys (views, 24 tên lễ VI/EN, dashboard).
+
+**Kết luận:** Phase 2 hoàn thành kỹ thuật, **30/30 unit + 7/7 live PASS**. Chờ ND nghiệm thu.
 
 **Trạng thái nghiệm thu:** REVIEW REQUIRED
 
@@ -261,6 +319,55 @@
 
 Screenshot: `pwa_dashboard_mobile.png`, `pwa_settings_mobile.png` (temp).
 
+### LUNAR ENGINE TEST (vitest) — 2026-12-08 — 16/16 PASS (tổng cộng với Phase 1: 30/30)
+
+**Đối chiếu chéo thiên văn độc lập (oracle thứ hai):**
+
+| Test ID | Nội dung | Kết quả | Bằng chứng |
+|---|---|---|---|
+| LUNAR-AST-01 | Sóc `newMoonJd` khớp `astronomia` (Meeus ch.49 đầy đủ, MIT) ±3 phút toàn dải 1900–2100 | PASS | sai lệch tối đa **2,67 phút** (2437 lunations) |
+
+**Fixtures dữ liệu công bố (oracle thứ nhất — D-14, KHÔNG sinh từ thuật toán):**
+
+| Test ID | Nội dung | Kết quả | Bằng chứng |
+|---|---|---|---|
+| LUNAR-FIX-01 | Mùng 1 Tết 2010–2030 (21 mốc) + Can Chi năm | PASS | solar2Lunar = 1/1 + yearCanChi khớp |
+| LUNAR-FIX-02 | Trung Thu 15/8 âm 2010–2029 (20 mốc) | PASS | lunar2Solar(15,8,y) khớp |
+| LUNAR-FIX-03 | Giỗ tổ 10/3 âm 2016–2026 (11 mốc) | PASS | 10/3 → 2017 = 06/04 |
+| LUNAR-FIX-04 | Chuyển đổi cụ thể: Tết 17/2/2026, 29 Chạp, 30 Chạp, Nguyên Tiêu | PASS | 4 case |
+| LUNAR-FIX-05 | Tháng nhuận 2020(4), 2023(2), 2025(6), 2028(5) + năm không nhuận trả [0,0,0] | PASS | mùng 1 nhuận: 23/5, 22/3, 25/7, 23/6 |
+| LUNAR-FIX-06 | Tiết khí 2024–2025 (11 mốc, giờ ICT) | PASS | Lập xuân 4/2/2024, Đông chí 21/12 |
+| LUNAR-FIX-07 | Can Chi ngày 1949-10-01 Giáp Tý ⟺ 2000-01-01 Mậu Ngọ + độ dài năm âm | PASS | 2 mốc độc lập trùng khớp |
+| LUNAR-FIX-08 | Độ dài mọi tháng âm 2020–2030 ∈ {29, 30} | PASS | quét toàn bộ |
+
+**Invariant tests (bất biến toán học, quét 1900–2100):**
+
+| Test ID | Nội dung | Kết quả | Bằng chứng |
+|---|---|---|---|
+| LUNAR-INV-01 | JD round-trip chính xác (bước 7 ngày, 1900–2100) | PASS | jdFromDate(jdToDate(jd)) = jd |
+| LUNAR-INV-02 | Dương↔Âm round-trip (bước 5 ngày, 1900–2100) | PASS | gồm ca tháng 11 nhuận 2033 |
+| LUNAR-INV-03 | Ngày âm ∈ [1..30], tháng ∈ [1..12] | PASS | bước 13 ngày toàn dải |
+| LUNAR-INV-04 | Tháng chứa Đông chí luôn là tháng 11, không nhuận | PASS | quy tắc sóc VN, 67 năm |
+| LUNAR-INV-05 | Tối đa 1 tháng nhuận/năm; độ dài năm 353–385 ngày | PASS | quét 2 bước năm |
+| LUNAR-INV-06 | lunarMonthLength ∈ {29, 30} toàn dải | PASS | quét 4 bước năm |
+| LUNAR-INV-07 | dateToLunar ≡ solar2Lunar | PASS | 3 mốc |
+
+**Sửa lỗi nhờ bộ test (5 lỗi engine + 4 sai fixture):** jdToDate thiếu chia nguyên /4 (Meeus); lunar2Solar fail tháng 11 nhuận 2033 (chuẩn hóa leapMonth âm + validate isLeapMonth ngoài nhánh); lunarMonthLength sai với tháng có nhuận; tiết khí nhầm chỉ số 0-11/0-23 + quy ước "ngày chứa giao tiết"; Đông chí vắt năm dương. Fixtures hiệu chỉnh sau đối chiếu thiên văn: Tết 2030 = **02/02** (giờ VN — TQ 03/02); Giỗ tổ 2017 = **06/04**; mùng 1 nhuận 6/2025 = **25/07**; năm âm 2026 = **354** ngày; bổ sung nhuận 5/2028.
+
+### LIVE BROWSER TEST Phase 2 (Playwright, 390×844, preview build) — 2026-12-08 — 7/7 PASS
+
+| Test ID | Nội dung | Kết quả | Bằng chứng |
+|---|---|---|---|
+| CAL-TEST-01 | MonthView render grid | PASS | 42 ô |
+| CAL-TEST-02 | Ô hôm nay có ring | PASS | 1 ô .today |
+| CAL-TEST-03 | Nhãn âm lịch trong ô (showLunar) | PASS | 42 ô .lunar-sub |
+| CAL-TEST-04 | DayView: Can Chi ngày/tháng/năm | PASS | "Bính Thìn · Kỷ Hợi · Bính Ngọ" (08/12/2026) |
+| CAL-TEST-05 | WeekView 7 dòng | PASS | rows=7 |
+| CAL-TEST-06a | YearView 12 mini-month | PASS | minis=12 |
+| CAL-TEST-06b | Tap tháng 2/2026 → 17/2 hiện "Giêng" (Tết Bính Ngọ) | PASS | lunar-sub="Giêng" |
+
+Script: `scripts/pw-phase2.cjs`.
+
 ### CHƯA KIỂM THỬ (cần thiết bị thật / cấu hình thật)
 
 - Install PWA trên Android thật + Add to Home Screen iPhone thật → chờ ND.
@@ -305,17 +412,18 @@ Screenshot: `pwa_dashboard_mobile.png`, `pwa_settings_mobile.png` (temp).
 | KI-002 | FAB tạo sự kiện chưa có (tránh nút giả) | Info | UI thiếu FAB so với prototype | Bổ sung Phase 3 khi có Event Editor | OPEN |
 | KI-003 | 2 warning ESLint react-refresh (context files export hook) | Info | Chỉ ảnh hưởng Fast Refresh dev | Chuẩn pattern, chấp nhận | OPEN |
 | KI-004 | PWA install trên thiết bị thật chưa xác minh | Medium | Nghiệm thu Phase 1 | ND test trên Android/iPhone | OPEN |
+| KI-005 | Tên Can Chi / tiết khí / tên lễ giữ tiếng Việt khi ở chế độ EN | Info | Người dùng EN thấy tên riêng VN | Chấp nhận (tên riêng truyền thống); đã dịch 24 tên lễ sang EN | OPEN |
 
 ## 10. Working Checkpoint
 
-- **Phase hiện tại:** Phase 1 COMPLETED (kỹ thuật) — REVIEW REQUIRED, chờ ND dùng thử + nghiệm thu.
-- **Việc đã hoàn thành:** P1-01…P1-12; repo public + deploy Pages live; 14/14 unit + 10/10 live browser test PASS.
-- **Việc đang thực hiện:** Chờ ND nghiệm thu Phase 1.
-- **Việc chưa thực hiện:** Phase 2 (Calendar & Lunar Engine + bộ test lịch âm độc lập), Phase 3 (Event/Reminder), Phase 4 (Google sync), Phase 5–7.
-- **File quan trọng:** `src/db/*` (schema v1 + backup/migration), `src/styles/tokens.css` (design system), `src/i18n/*`, `.github/workflows/deploy.yml`, `docs/UI_UX_DESIGN.md`, `chat_lich_viet.md`.
-- **Lệnh cần chạy tiếp (Phase 2):** `npm run dev`, `npm test`, `npm run build`.
-- **Công việc tiếp theo:** ND nghiệm thu Phase 1 → Phase 2: Month/Week/Day/Year view + Lunar Engine (Hồ Ngọc Đức) + fixtures độc lập.
-- **Quyết định đang chờ ND:** (1) Nghiệm thu Phase 1; (2) Xác nhận PWA install trên thiết bị thật; (3) Phê duyệt bắt đầu Phase 2.
+- **Phase hiện tại:** Phase 2 COMPLETED (kỹ thuật, TESTED) — REVIEW REQUIRED, chờ ND nghiệm thu.
+- **Việc đã hoàn thành:** Phase 1 ACCEPTED + deploy live; Phase 2: Lunar Engine (sóc chính xác 2,67 phút vs Meeus đầy đủ, tháng 11 nhuận 2033, Can Chi 2 mốc, tiết khí, lễ) + 4 views + Dashboard thật + i18n +45 keys; 30/30 unit + 17/17 live browser test PASS.
+- **Việc đang thực hiện:** Chờ ND nghiệm thu Phase 2.
+- **Việc chưa thực hiện:** Phase 3 (Event/Reminder + FAB), Phase 4 (Google sync), Phase 5–7.
+- **File quan trọng:** `src/engines/lunar/*` (engine + tests), `src/features/calendar/*` (views), `src/db/*` (schema v1), `src/styles/tokens.css`, `src/i18n/*`, `.github/workflows/deploy.yml`, `docs/UI_UX_DESIGN.md`, `chat_lich_viet.md`.
+- **Lệnh:** `npm run dev` / `npm test` / `npm run lint` / `npm run build`.
+- **Công việc tiếp theo:** ND nghiệm thu Phase 2 → Phase 3: Event & Reminder (EventSeries/Occurrences ADR-005, Event Editor, FAB, recurrence âm lịch).
+- **Quyết định đang chờ ND:** (1) Nghiệm thu Phase 2; (2) Xác nhận PWA install trên thiết bị thật (KI-004).
 
 ## 11. Lịch sử phiên bản
 
@@ -325,3 +433,4 @@ Screenshot: `pwa_dashboard_mobile.png`, `pwa_settings_mobile.png` (temp).
 | 0.2.0 | 2026-12-08 | ND phê duyệt kiến trúc (LOG #002); ADR-001…005 |
 | 0.3.0 | 2026-12-08 | Bàn giao UI/UX spec + prototype + Phase 1 plan (LOG #003); ND duyệt (LOG #004) |
 | 0.4.0 | 2026-12-08 | **Phase 1 hoàn thành:** PWA live tại github.io/lich-viet-pro; 14/14 unit + 10/10 live test PASS; deploy #1 ✓ |
+| 0.5.0 | 2026-12-08 | **Phase 2 hoàn thành:** Lunar Engine UTC+7 (đối chiếu astronomia ±2,67 phút) + 4 views + bộ test độc lập D-14; 30/30 unit + 7/7 live PASS (LOG #006) |

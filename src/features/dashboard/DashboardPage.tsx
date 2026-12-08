@@ -1,14 +1,19 @@
-import { useI18n } from '../../i18n';
+import { useMemo } from 'react';
+import { useI18n, type TranslationKey } from '../../i18n';
 import { useSettings } from '../settings/SettingsContext';
+import { nextMajorHoliday } from '../../engines/lunar';
+import { lunarDayInfo } from '../calendar/lunarDisplay';
 
 /**
- * Dashboard — Phase 1: trạng thái local-first, thông tin hôm nay (dương),
- * khối tương lai được điền ở các phase sau. Không mô phỏng dữ liệu giả.
+ * Dashboard — Phase 2: thông tin hôm nay đầy đủ (dương + âm + Can Chi +
+ * tiết khí + lễ gần nhất). Sự kiện & việc sẽ nối vào ở Phase 3.
  */
 export function DashboardPage(): React.JSX.Element {
-  const { t, formatDateLong } = useI18n();
+  const { t } = useI18n();
   const { settings } = useSettings();
-  const now = new Date();
+  const now = useMemo(() => new Date(), []);
+  const info = useMemo(() => lunarDayInfo(now, 7), [now]);
+  const upcoming = useMemo(() => nextMajorHoliday(now), [now]);
 
   return (
     <>
@@ -16,7 +21,11 @@ export function DashboardPage(): React.JSX.Element {
         <div className="app-header-row">
           <div>
             <div className="page-title">{t('app.name')}</div>
-            <div className="page-sub">{formatDateLong(now)}</div>
+            <div className="page-sub">
+              {new Intl.DateTimeFormat(settings.language === 'vi' ? 'vi-VN' : 'en-US', {
+                weekday: 'long',
+              }).format(now)}
+            </div>
           </div>
         </div>
         <div style={{ marginTop: '0.5rem' }}>
@@ -32,19 +41,48 @@ export function DashboardPage(): React.JSX.Element {
         <div className="today-num">{now.getDate()}</div>
         <div className="today-info">
           <div className="lunar-line">
-            {new Intl.DateTimeFormat(settings.language === 'vi' ? 'vi-VN' : 'en-US', {
-              weekday: 'long',
-            }).format(now)}
+            <b>
+              {t('dashboard.lunarDate', {
+                day: info.lunar.day,
+                month: info.lunar.month,
+                year: info.lunar.year,
+              })}
+            </b>
+            {info.lunar.isLeapMonth && t('dashboard.lunarLeap')}
           </div>
-          <div className="canchi">{t('dashboard.localOnlyNote')}</div>
+          <div className="canchi">
+            {info.dayChi.label} · {info.monthChi.label} · {info.yearChi.label}
+          </div>
         </div>
       </div>
 
-      <div className="card">
-        <div className="page-sub">
-          Lịch âm, Can Chi, tiết khí, ngày lễ — hiển thị chính xác sau khi
-          Lunar Engine hoàn thành ở Phase 2 (đang chờ kiểm chứng dữ liệu).
+      {settings.showTietKhi && (
+        <div className="card">
+          <div className="section-label">{t('dashboard.lunarSection')}</div>
+          <div className="page-sub">
+            {settings.language === 'vi' ? 'Tiết khí' : 'Solar term'}: <b>{info.tietKhi.name}</b>
+          </div>
         </div>
+      )}
+
+      {settings.showHolidays && upcoming && (
+        <div className="card">
+          <div className="section-label">{t('dashboard.nextHoliday')}</div>
+          <div className="page-sub">
+            <b>{t(upcoming.holiday.nameKey as TranslationKey)}</b>
+            <br />
+            {new Intl.DateTimeFormat(settings.language === 'vi' ? 'vi-VN' : 'en-US', {
+              weekday: 'long',
+              day: '2-digit',
+              month: '2-digit',
+              year: 'numeric',
+            }).format(upcoming.date)}
+          </div>
+        </div>
+      )}
+
+      <div className="card">
+        <div className="status-note">{t('dashboard.localOnlyNote')}</div>
       </div>
     </>
   );

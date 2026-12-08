@@ -10,6 +10,8 @@ import { vi, type TranslationKey } from './vi';
 import { en } from './en';
 import { useSettings } from '../features/settings/SettingsContext';
 
+export type { TranslationKey };
+
 export type Language = 'vi' | 'en';
 
 const dictionaries: Record<Language, Record<TranslationKey, string>> = {

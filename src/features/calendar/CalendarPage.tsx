@@ -1,16 +1,168 @@
-import { ComingSoon } from '../../components/ComingSoon';
+import { useCallback, useMemo, useState } from 'react';
 import { useI18n } from '../../i18n';
+import { useSettings } from '../settings/SettingsContext';
+import { MonthView } from './MonthView';
+import { DayView } from './DayView';
+import { WeekView } from './WeekView';
+import { YearView } from './YearView';
+import type { TranslationKey } from '../../i18n';
+
+type View = 'day' | 'week' | 'month' | 'year';
+
+function addDays(d: Date, n: number): Date {
+  const out = new Date(d);
+  out.setDate(out.getDate() + n);
+  return out;
+}
+
+function addMonths(d: Date, n: number): Date {
+  const out = new Date(d.getFullYear(), d.getMonth() + n, 1);
+  const day = Math.min(d.getDate(), new Date(out.getFullYear(), out.getMonth() + 1, 0).getDate());
+  out.setDate(day);
+  return out;
+}
 
 export function CalendarPage(): React.JSX.Element {
-  const { t } = useI18n();
+  const { t, formatDateLong } = useI18n();
+  const { settings } = useSettings();
+
+  const [view, setView] = useState<View>(settings.defaultCalendarView === 'agenda' ? 'month' : settings.defaultCalendarView);
+  const [anchor, setAnchor] = useState<Date>(() => new Date());
+  const [selected, setSelected] = useState<Date>(() => new Date());
+
+  const goToday = useCallback(() => {
+    const now = new Date();
+    setAnchor(now);
+    setSelected(now);
+  }, []);
+
+  const prev = useMemo(() => {
+    switch (view) {
+      case 'day':
+        return () => setAnchor((a) => addDays(a, -1));
+      case 'week':
+        return () => setAnchor((a) => addDays(a, -7));
+      case 'month':
+        return () => setAnchor((a) => addMonths(a, -1));
+      case 'year':
+        return () => setAnchor((a) => new Date(a.getFullYear() - 1, a.getMonth(), 1));
+    }
+  }, [view]);
+
+  const next = useMemo(() => {
+    switch (view) {
+      case 'day':
+        return () => setAnchor((a) => addDays(a, 1));
+      case 'week':
+        return () => setAnchor((a) => addDays(a, 7));
+      case 'month':
+        return () => setAnchor((a) => addMonths(a, 1));
+      case 'year':
+        return () => setAnchor((a) => new Date(a.getFullYear() + 1, a.getMonth(), 1));
+    }
+  }, [view]);
+
+  const periodTitle = useMemo(() => {
+    const locale = settings.language === 'vi' ? 'vi-VN' : 'en-US';
+    switch (view) {
+      case 'day':
+        return formatDateLong(anchor);
+      case 'week': {
+        const start = new Date(anchor);
+        const order = settings.weekStart === 'monday' ? 1 : 0;
+        start.setDate(start.getDate() - ((7 + start.getDay() - order) % 7));
+        const end = addDays(start, 6);
+        const fmt = new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit' });
+        return `${fmt.format(start)} — ${fmt.format(end)}`;
+      }
+      case 'month':
+        return new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(anchor);
+      case 'year':
+        return String(anchor.getFullYear());
+    }
+  }, [view, anchor, settings.language, settings.weekStart, formatDateLong]);
+
+  const views: Array<{ key: View; label: TranslationKey }> = [
+    { key: 'day', label: 'calendar.view.day' },
+    { key: 'week', label: 'calendar.view.week' },
+    { key: 'month', label: 'calendar.view.month' },
+    { key: 'year', label: 'calendar.view.year' },
+  ];
+
   return (
     <>
       <header className="app-header">
         <div className="app-header-row">
-          <div className="page-title">{t('nav.calendar')}</div>
+          <div>
+            <div className="page-title">{t('nav.calendar')}</div>
+            <div className="page-sub">{periodTitle}</div>
+          </div>
+          <div className="header-actions">
+            <button type="button" className="icon-btn" aria-label={t('calendar.today')} onClick={goToday}>
+              •
+            </button>
+          </div>
+        </div>
+        <div className="seg cal-switch" role="tablist">
+          {views.map((v) => (
+            <button
+              key={v.key}
+              type="button"
+              role="tab"
+              aria-selected={view === v.key}
+              className={`seg-item${view === v.key ? ' active' : ''}`}
+              onClick={() => setView(v.key)}
+            >
+              {t(v.label)}
+            </button>
+          ))}
         </div>
       </header>
-      <ComingSoon icon="📅" bodyKey="comingSoon.calendarPhase2" />
+
+      <div className="cal-nav">
+        <button type="button" className="icon-btn" aria-label="←" onClick={prev}>
+          ‹
+        </button>
+        <button type="button" className="btn secondary" onClick={goToday}>
+          {t('calendar.today')}
+        </button>
+        <button type="button" className="icon-btn" aria-label="→" onClick={next}>
+          ›
+        </button>
+      </div>
+
+      {view === 'month' && (
+        <MonthView
+          anchor={anchor}
+          selected={selected}
+          onSelect={(d) => setSelected(d)}
+          onPrev={prev}
+          onNext={next}
+        />
+      )}
+      {view === 'day' && <DayView anchor={selected} onPrev={() => setSelected((s) => addDays(s, -1))} onNext={() => setSelected((s) => addDays(s, 1))} />}
+      {view === 'week' && (
+        <WeekView
+          anchor={anchor}
+          onSelect={(d) => {
+            setSelected(d);
+            setView('day');
+          }}
+          onPrev={prev}
+          onNext={next}
+        />
+      )}
+      {view === 'year' && (
+        <YearView
+          anchor={anchor}
+          onPickMonth={(m) => {
+            setAnchor(new Date(anchor.getFullYear(), m, 1));
+            setView('month');
+          }}
+          onPrev={prev}
+          onNext={next}
+        />
+      )}
     </>
   );
 }
