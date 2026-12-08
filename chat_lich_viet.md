@@ -13,7 +13,7 @@
 | Agent phụ trách | CoDev Code (GLM) |
 | GitHub Repository | https://github.com/huyhoanghp/lich-viet-pro (public) |
 | GitHub Pages URL | https://huyhoanghp.github.io/lich-viet-pro/ |
-| Trạng thái triển khai | DEPLOYED — deploy #1 ✓ (run 48047923418) |
+| Trạng thái triển khai | DEPLOYED — deploy #1 ✓, deploy #2 ✓ (Phase 2, run 48055513997) |
 
 ## 2. Tổng quan tiến độ
 
@@ -403,6 +403,17 @@ Script: `scripts/pw-phase2.cjs`.
 **Ghi chú quyền:** push lần đầu bị từ chối (thiếu scope `workflow` cho OAuth token) → đã nâng quyền bằng `gh auth refresh -s workflow` (device flow, có sự xác nhận của ND) → push thành công.
 
 **Chưa xác nhận:** PWA install trên thiết bị Android/iPhone thật (chờ ND).
+
+### Deploy #2 — 2026-12-08 (Phase 2)
+
+| Hạng mục | Giá trị |
+|---|---|
+| Commit | `3d17345` — Phase 2: Lunar Engine + 4 views + bộ test độc lập |
+| Run | https://github.com/huyhoanghp/lich-viet-pro/actions/runs/48055513997 |
+| CI | ✓ lint 0 error → test 30/30 → build ✓ (41s) |
+| URL | https://huyhoanghp.github.io/lich-viet-pro/ — HTTP 200 |
+| JS bundle | ✓ 200 (index-CQ6qoCZJ.js, ~409 KB gzip ~129 KB) |
+| Secret scan trước push | ✓ sạch |
 
 ## 9. Known Issues
 
