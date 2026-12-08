@@ -831,6 +831,17 @@ Regression: `pw-phase3.cjs` 8/8 + `pw-phase2.cjs` 7/7 PASS.
 | JS bundle | ✓ 200 (index-Ce4C-CDY.js) |
 | Secret scan trước push | ✓ sạch |
 
+### Deploy #6 — 2026-12-08 (Phase 4)
+
+| Hạng mục | Giá trị |
+|---|---|
+| Commit | `03665dc` — Phase 4: Google Calendar two-way sync (GIS, REST v3, sync engine, vật hóa occurrence, queue, conflict, UI Google, badge, auto-sync) — v0.9.0 |
+| Run | https://github.com/huyhoanghp/lich-viet-pro/actions/runs/48104576856 |
+| CI | ✓ success (50s tổng) |
+| URL | https://huyhoanghp.github.io/lich-viet-pro/ — HTTP 200 |
+| JS bundle | ✓ 200 (index-Cpw3d6Be.js) |
+| Secret scan trước push | ✓ sạch (token chỉ runtime, không có secret trong repo) |
+
 ## 9. Known Issues
 
 | ID | Mô tả | Mức độ | Ảnh hưởng | Hướng xử lý | Trạng thái |
