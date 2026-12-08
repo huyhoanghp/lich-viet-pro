@@ -277,6 +277,23 @@
 
 **Trạng thái:** REPORTED
 
+### LOG #011 — 2026-12-08
+
+**Người gửi:** ND
+
+**Loại tương tác:** Phản hồi nghiệm thu + chỉ đạo
+
+**Nội dung ND:**
+- Thao tác vuốt chưa thoả mãn ND (nhưng tạm duyệt nghiệm thu các Phase 3/3.5/3.6).
+- Chỉ đạo: tiếp tục **Phase 4** (Google Calendar two-way sync).
+
+**Xử lý của Agent:**
+- Ghi nhận KI-007 (vuốt chưa thoả mãn — cải thiện ở giai đoạn polish tiếp theo; hiện có: 3 trạng thái co/giãn hoạt động đúng logic, chưa mượt theo ý ND).
+- Trạng thái nghiệm thu Phase 3/3.5/3.6 → **ACCEPTED (tạm duyệt)**.
+- Bắt đầu Phase 4: THINK → PLAN → chờ ND duyệt kế hoạch (LOG #012).
+
+**Trạng thái:** ACKNOWLEDGED
+
 ## 5. Báo cáo thực hiện theo từng Phase
 
 ### PHASE 0 — DISCOVERY & PROJECT SETUP
@@ -371,7 +388,7 @@
 
 **Hạn chế ghi nhận:** KI-006 "Sửa từ lần hiện tại trở đi" (split series) hoãn Phase 4 khi vật hóa occurrences; hiện có: sửa một lần, sửa toàn bộ chuỗi.
 
-**Trạng thái nghiệm thu:** REPORTED — chờ ND (LOG #008)
+**Trạng thái nghiệm thu:** ACCEPTED — tạm duyệt (LOG #011, vuốt chưa thoả mãn → KI-007)
 
 ### PHASE 3.5 — UI POLISH & TOOLS (theo 7 yêu cầu điều chỉnh của ND)
 
@@ -391,7 +408,7 @@
 
 **Kết luận:** Phase 3.5 hoàn thành kỹ thuật. **63/63 unit + 23/23 live PASS** (8 mới pw-phase35 + 8 pw-phase3 + 7 pw-phase2 regression).
 
-**Trạng thái nghiệm thu:** REPORTED — chờ ND (LOG #009)
+**Trạng thái nghiệm thu:** ACCEPTED — tạm duyệt (LOG #011)
 
 ### PHASE 3.6 — SỬA 5 LỖI ND + TỰ AUDIT (hình 6–10)
 
@@ -407,7 +424,34 @@
 
 **Kết luận:** 63/63 unit + 30/30 live PASS (10 pw-phase35 + 8 pw-phase3 + 7 pw-phase2 + 5 audit `pw-audit36.cjs`: overflow ngang, contrast WCAG, week swipe, input dark). Version 0.8.0.
 
-**Trạng thái nghiệm thu:** REPORTED — chờ ND (LOG #010)
+**Trạng thái nghiệm thu:** ACCEPTED — tạm duyệt (LOG #011)
+
+### PHASE 4 — GOOGLE CALENDAR TWO-WAY SYNC (KẾ HOẠCH — CHỜ ND DUYỆT)
+
+**Mục tiêu:** Đồng bộ hai chiều Google Calendar theo §7/§8/§9.6: OAuth GIS (ADR-003), full+incremental sync, vật hóa occurrence âm lịch, chống trùng/vòng lặp, xung đột, hàng đợi offline.
+
+**Điểm tựa sẵn có:** schema DB v1 đã có đủ 20 bảng sync (eventOccurrences, googleSyncStates, syncQueue, syncConflicts, eventExternalMappings, googleAccounts, calendarSources) + types tương ứng — không cần nâng schema.
+
+**Kế hoạch 12 task:**
+
+| ID | Task | Ghi chú |
+|---|---|---|
+| P4-01 | `src/features/google/gis.ts` — Google Identity Services TokenClient | Scopes tối thiểu: calendar.events + calendar.readonly; token ngắn hạn in-memory + sessionStorage; revoke/hết hạn/thu hồi (§XV — không localStorage dài hạn) |
+| P4-02 | `googleApi.ts` — REST Calendar API v3 (CalendarList, Events.list pagination/syncToken/410, insert/patch/delete, instances) | Transport injectable để unit test không gọi mạng |
+| P4-03 | `mapping.ts` — EventExternalMapping + idempotency (theo localEventId / googleEventId / lunarOccurrenceKey) | §7.3, §7.4 |
+| P4-04 | `materialize.ts` — vật hóa occurrence chuỗi lặp (dương + ÂM) cửa sổ 24 tháng + occurrenceKey `appId:seriesId:key:ruleVersion` | §9.6; mở rộng theo thời gian |
+| P4-05 | `rrule.ts` — RRULE↔SolarRule (FREQ/INTERVAL/BYDAY/UNTIL/COUNT); RRULE ngoài hỗ trợ → series google-raw (mở qua instances) | Không thêm dependency |
+| P4-06 | `syncEngine.ts` — fullSync lần đầu / incremental (syncToken, 410→full an toàn); applyGoogleEvent (one-off/recurring/cancelled); chống vòng lặp qua etag+lastSyncedAt | §7.3, §7.4 |
+| P4-07 | `pushQueue.ts` — drain SyncQueue idempotent, retry có kiểm soát, trạng thái Pending/Synced/Failed | §7.6 |
+| P4-08 | `conflict.ts` — phát hiện sửa đồng thời → SyncConflict; resolve keep_local/keep_remote/keep_both + lịch sử; không last-write-wins máy móc | §7.5 |
+| P4-09 | UI Cài đặt → Google: Kết nối/Ngắt/Thu hồi, chọn lịch đồng bộ, trạng thái sync, Đồng bộ ngay | Thay group placeholder hiện tại |
+| P4-10 | Badge nguồn/trạng thái trên sự kiện + dialog giải quyết xung đột | Synced/Pending/Offline/Conflict/Failed/Reconnect |
+| P4-11 | Auto-sync khi mở app + sự kiện online; trung thực: sự kiện Google dùng reminder của Google app (D-08) | + i18n |
+| P4-12 | Unit test (mock API) + E2E GIS/fetch-mock + deploy #6 | Integration thật cần Client ID |
+
+**Kèm theo (nếu kịp, phục vụ KI-006):** "Sửa từ lần hiện tại trở đi" khi đã có vật hóa occurrences.
+
+**Trạng thái:** PLANNING — chờ ND duyệt (LOG #012)
 
 ## 6. Nhật ký quyết định kỹ thuật (ADR)
 
@@ -749,13 +793,14 @@ Regression: `pw-phase3.cjs` 8/8 + `pw-phase2.cjs` 7/7 PASS.
 | KI-004 | PWA install trên thiết bị thật chưa xác minh | Medium | Nghiệm thu Phase 1 | ND test trên Android/iPhone | OPEN |
 | KI-005 | Tên Can Chi / tiết khí / tên lễ giữ tiếng Việt khi ở chế độ EN | Info | Người dùng EN thấy tên riêng VN | Chấp nhận (tên riêng truyền thống); đã dịch 24 tên lễ sang EN | OPEN |
 | KI-006 | "Sửa từ lần hiện tại trở đi" (split series) chưa có | Low | §10.3 nêu "nếu phù hợp" | Hoãn Phase 4 khi vật hóa EventOccurrences; hiện có: sửa một lần / sửa toàn bộ chuỗi | OPEN |
+| KI-007 | Cử chỉ vuốt Tháng (co/giãn) chưa thoả mãn ND (tạm duyệt kèm điều chỉnh) | Medium | UX vuốt chưa mượt | Cải thiện animation/độ nhạy ở giai đoạn polish; ND gợi ý thêm nếu có | OPEN |
 
 ## 10. Working Checkpoint
 
-- **Phase hiện tại:** Phase 3.6 COMPLETED (kỹ thuật, TESTED) — REVIEW REQUIRED, chờ ND nghiệm thu 5 lỗi sửa + audit.
-- **Việc đã hoàn thành:** Phase 1–2 ACCEPTED; Phase 3 REPORTED (LOG #008); Phase 3.5 REPORTED (LOG #009); Phase 3.6: MonthView 3 trạng thái (co gọn/giãn/1 dòng — đúng lại ý ND hình 6/7), fix week swipe xô lệch (width+margin bug ẩn Phase 2 + touch-action), dark mode fix gốc rễ (token alias + color-scheme + .input thống nhất), i18n key động sai → freqKey + check-i18n-keys.cjs, Tools .seg wrap, useSwipe useRef; 63/63 unit + 30/30 live PASS; deploy #5.
-- **Việc đang thực hiện:** Chờ ND nghiệm thu Phase 3 + 3.5 + 3.6.
-- **Việc chưa thực hiện:** Phase 4 (Google OAuth + two-way sync + vật hóa occurrences), Phase 5–7.
+- **Phase hiện tại:** **PHASE 4 — GOOGLE CALENDAR TWO-WAY SYNC** (THINK/PLAN — chờ ND duyệt kế hoạch, LOG #012).
+- **Việc đã hoàn thành:** Phase 1–2 ACCEPTED; Phase 3/3.5/3.6 ACCEPTED tạm duyệt (LOG #011, KI-007 vuốt); 63/63 unit + 30/30 live PASS; deploy #5 live.
+- **Việc đang thực hiện:** Phase 4 — khảo sát đặc tả xong (§7, §8, §9.6, §XIV — schema v1 đã có đủ 20 bảng sync); lập kế hoạch 4 nhóm công việc.
+- **Việc chưa thực hiện:** Phase 4 implement (Google API layer, sync engine, vật hóa occurrence, conflict, queue, UI kết nối); Phase 5–7.
 - **File quan trọng:** `src/engines/{lunar,recurrence}/*`, `src/features/{events,reminders,tasks,agenda,calendar,tools}/*`, `src/components/PickerSheet.tsx`, `src/styles/{tokens,app}.css`, `src/db/*` (schema v1 — Phase 4 nâng v2), `src/i18n/*`, `scripts/pw-phase{2,3,35}.cjs`, `scripts/pw-audit36.cjs`, `scripts/check-i18n-keys.cjs`, `chat_lich_viet.md`.
 - **Lệnh:** `npm run dev` / `npm test` / `npm run lint` / `npm run build` / `node scripts/check-i18n-keys.cjs`; live: `npx vite preview --port 4173` + `node scripts/pw-phase35.cjs` / `pw-phase3.cjs` / `pw-phase2.cjs` / `pw-audit36.cjs`.
 - **Lưu ý kỹ thuật:** (1) KHÔNG dùng `Get-Content`/`Set-Content` PowerShell cho file source (BOM + mojibake — dùng edit/write tool); (2) KHÔNG đặt `width:100%` cho phần tử có margin ngang (tràn 32px — AUD-04); (3) tên biến CSS phải có trong tokens.css (`--text-1/--surface/...`) — alias `--text/--bg-card/...` đã thêm ở tokens, component mới dùng thẳng token chuẩn; (4) key i18n động phải qua helper (`freqKey`, `event.nth${n}`) — chạy `check-i18n-keys.cjs` trước push.
