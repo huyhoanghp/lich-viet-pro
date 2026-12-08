@@ -10,13 +10,15 @@ interface WeekViewProps {
   onSelect: (date: Date) => void;
   onPrev: () => void;
   onNext: () => void;
+  /** Vuốt xuống → quay lại view tháng (yêu cầu ND #6) */
+  onSwipeDown?: () => void;
   eventsByDate?: Map<string, EventDisplay[]>;
 }
 
-export function WeekView({ anchor, onSelect, onPrev, onNext, eventsByDate }: WeekViewProps): React.JSX.Element {
+export function WeekView({ anchor, onSelect, onPrev, onNext, onSwipeDown, eventsByDate }: WeekViewProps): React.JSX.Element {
   const { t, language } = useI18n();
   const { settings } = useSettings();
-  const swipe = useSwipe(onPrev, onNext);
+  const swipe = useSwipe({ onPrev, onNext, onSwipeDown: onSwipeDown ?? (() => undefined) });
 
   const days = useMemo(() => {
     const order =

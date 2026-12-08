@@ -14,7 +14,7 @@ interface YearViewProps {
 export function YearView({ anchor, onPickMonth, onPrev, onNext }: YearViewProps): React.JSX.Element {
   const { language } = useI18n();
   const { settings } = useSettings();
-  const swipe = useSwipe(onPrev, onNext);
+  const swipe = useSwipe({ onPrev, onNext });
   const year = anchor.getFullYear();
   const locale = language === 'vi' ? 'vi-VN' : 'en-US';
   const today = useMemo(() => new Date(), []);

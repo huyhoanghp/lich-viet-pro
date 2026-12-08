@@ -16,7 +16,7 @@ interface DayViewProps {
 export function DayView({ anchor, onPrev, onNext, events = [], onEventClick }: DayViewProps): React.JSX.Element {
   const { t, language, formatTime, formatDateLong } = useI18n();
   const { settings } = useSettings();
-  const swipe = useSwipe(onPrev, onNext);
+  const swipe = useSwipe({ onPrev, onNext });
 
   const dayKey = `${anchor.getFullYear()}-${anchor.getMonth()}-${anchor.getDate()}`;
   const info = useMemo(

@@ -194,15 +194,17 @@ export function SettingsPage(): React.JSX.Element {
             ))}
           </div>
         </div>
-        <div className="settings-row">
-          <span>{t('settings.fontSize')}</span>
+        <div className="settings-row" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
+          <span style={{ marginBottom: '0.5rem' }}>{t('settings.fontSize')}</span>
           <Seg
             value={settings.fontSize}
-            options={['small', 'medium', 'large'] as const}
+            options={['small', 'medium', 'large', 'xlarge', 'huge'] as const}
             labels={{
               small: t('settings.fontSize.small'),
               medium: t('settings.fontSize.medium'),
               large: t('settings.fontSize.large'),
+              xlarge: t('settings.fontSize.xlarge'),
+              huge: t('settings.fontSize.huge'),
             }}
             onChange={(v) => void updateSettings({ fontSize: v })}
           />
@@ -335,7 +337,7 @@ export function SettingsPage(): React.JSX.Element {
       <div className="card settings-card">
         <div className="settings-row">
           <span>{t('about.version')}</span>
-          <span className="settings-value">0.6.0</span>
+          <span className="settings-value">0.7.0</span>
         </div>
         <div className="settings-row">
           <span>{t('about.phase')}</span>

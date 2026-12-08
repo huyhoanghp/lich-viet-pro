@@ -5,6 +5,7 @@ import { CalendarPage } from '../features/calendar/CalendarPage';
 import { TasksPage } from '../features/tasks/TasksPage';
 import { AgendaPage } from '../features/agenda/AgendaPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
+import { ToolsPage } from '../features/tools/ToolsPage';
 
 /**
  * Hash Router — phù hợp GitHub Pages project site (ADR-004):
@@ -19,6 +20,7 @@ export function AppRouter(): React.JSX.Element {
           <Route path="/calendar" element={<CalendarPage />} />
           <Route path="/tasks" element={<TasksPage />} />
           <Route path="/agenda" element={<AgendaPage />} />
+          <Route path="/tools" element={<ToolsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<DashboardPage />} />
         </Route>

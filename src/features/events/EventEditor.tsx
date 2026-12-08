@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { db } from '../../db/db';
 import type { EventCategory } from '../../db/types';
 import { useI18n, type TranslationKey } from '../../i18n';
@@ -9,7 +9,8 @@ import {
   type EventInput,
 } from './eventService';
 import { parseLunarRule } from '../../engines/recurrence/lunar';
-import { parseSolarRule } from '../../engines/recurrence/solar';
+import { parseSolarRule, type SolarRule } from '../../engines/recurrence/solar';
+import { PickerSheet, PickerButton, type PickerOption } from '../../components/PickerSheet';
 
 export interface EditingTarget {
   eventId: string;
@@ -35,10 +36,9 @@ interface TemplateDef {
     title: string;
     calendarKind: 'solar' | 'lunar';
     lunarRepeat: 'none' | 'yearly' | 'monthly';
-    repeatFreq: 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly';
+    preset: RepeatPreset;
     reminders: number[];
     day30: 'last_day' | 'skip';
-    byDay: number[];
   }>;
 }
 
@@ -62,18 +62,12 @@ const TEMPLATES: TemplateDef[] = [
   {
     id: 'meeting',
     labelKey: 'template.meetingWeekly',
-    apply: () => ({
-      title: '',
-      calendarKind: 'solar',
-      repeatFreq: 'weekly',
-      byDay: [1, 2, 3, 4, 5],
-      reminders: [15],
-    }),
+    apply: () => ({ title: '', calendarKind: 'solar', preset: 'weekly', reminders: [15] }),
   },
   {
     id: 'doctor',
     labelKey: 'template.appointment',
-    apply: () => ({ title: '', calendarKind: 'solar', repeatFreq: 'none', reminders: [60, 1440] }),
+    apply: () => ({ title: '', calendarKind: 'solar', preset: 'once', reminders: [60, 1440] }),
   },
 ];
 
@@ -89,6 +83,10 @@ const REMINDER_OPTIONS: Array<{ minutes: number; labelKey: TranslationKey }> = [
   { minutes: 2880, labelKey: 'event.reminderDay2' },
   { minutes: 4320, labelKey: 'event.reminderDay3' },
 ];
+
+type RepeatPreset = 'once' | 'daily' | 'weekdays' | 'weekly' | 'monthlyNth' | 'monthlyDate' | 'yearly' | 'custom';
+type CustomFreq = 'daily' | 'weekly' | 'monthly' | 'yearly';
+type EndMode = 'never' | 'until' | 'count';
 
 function pad2(n: number): string {
   return `${n}`.padStart(2, '0');
@@ -109,12 +107,13 @@ interface FormState {
   lunarDay: number;
   lunarMonth: number;
   lunarLeap: boolean;
-  repeatFreq: 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly';
+  preset: RepeatPreset;
+  customFreq: CustomFreq;
   interval: number;
   byDay: number[];
-  untilEnabled: boolean;
+  monthlyNth: number;
+  endMode: EndMode;
   until: string;
-  countEnabled: boolean;
   count: number;
   lunarRepeat: 'none' | 'yearly' | 'monthly';
   lunarLeapPolicy: 'regular_only' | 'leap_only' | 'both';
@@ -140,12 +139,13 @@ function initialForm(date: Date | null): FormState {
     lunarDay: 1,
     lunarMonth: d.getMonth() + 1,
     lunarLeap: false,
-    repeatFreq: 'none',
+    preset: 'once',
+    customFreq: 'daily',
     interval: 1,
     byDay: [],
-    untilEnabled: false,
+    monthlyNth: 1,
+    endMode: 'never',
     until: '',
-    countEnabled: false,
     count: 10,
     lunarRepeat: 'none',
     lunarLeapPolicy: 'regular_only',
@@ -159,12 +159,43 @@ function initialForm(date: Date | null): FormState {
   };
 }
 
+/** Tính quy tắc hiện tại thuộc preset nào (khi sửa chuỗi có sẵn). */
+function presetOfRule(rule: SolarRule, anchor: Date): RepeatPreset {
+  if (rule.until || rule.count) return 'custom';
+  switch (rule.freq) {
+    case 'daily':
+      return rule.interval === 1 ? 'daily' : 'custom';
+    case 'weekly': {
+      const byDays = rule.byDay ?? [anchor.getDay()];
+      if (rule.interval === 1 && byDays.length === 5 && [1, 2, 3, 4, 5].every((d) => byDays.includes(d))) return 'weekdays';
+      if (rule.interval === 1 && byDays.length === 1 && byDays[0] === anchor.getDay()) return 'weekly';
+      return 'custom';
+    }
+    case 'monthly':
+      if (rule.monthlyMode === 'nthWeekday') return rule.interval === 1 ? 'monthlyNth' : 'custom';
+      return rule.interval === 1 ? 'monthlyDate' : 'custom';
+    case 'yearly':
+      return rule.interval === 1 ? 'yearly' : 'custom';
+  }
+}
+
+/** nth weekday của ngày anchor (1–4, 5=tuần cuối). */
+function nthOfWeek(d: Date): number {
+  const day = d.getDate();
+  const nth = Math.ceil(day / 7);
+  if (nth <= 4) return nth;
+  // Ngày thuộc tuần thứ 5 → kiểm tra có phải tuần cuối của weekday đó không
+  const lastOfMonth = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  return day + 7 > lastOfMonth ? 5 : 4;
+}
+
 export function EventEditor({ open, initialDate, editing, onClose }: EventEditorProps): React.JSX.Element | null {
   const { t, language } = useI18n();
   const [form, setForm] = useState<FormState>(() => initialForm(initialDate));
   const [categories, setCategories] = useState<EventCategory[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [picker, setPicker] = useState<null | 'category' | 'repeat' | 'customFreq' | 'monthlyNth' | 'endMode' | 'lunarRepeat' | 'leapPolicy' | 'day30'>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -173,7 +204,8 @@ export function EventEditor({ open, initialDate, editing, onClose }: EventEditor
       void (async () => {
         const ev = await getEventById(editing.eventId);
         if (!ev) return;
-        const base = initialForm(new Date(`${ev.start.slice(0, 10)}T12:00:00`));
+        const anchorDate = new Date(`${ev.start.slice(0, 10)}T12:00:00`);
+        const base = initialForm(anchorDate);
         const next: FormState = {
           ...base,
           title: ev.title,
@@ -194,12 +226,13 @@ export function EventEditor({ open, initialDate, editing, onClose }: EventEditor
             if (series.ruleType === 'solar') {
               const rule = parseSolarRule(series.rule);
               if (rule) {
-                next.repeatFreq = rule.freq;
+                next.preset = presetOfRule(rule, anchorDate);
+                next.customFreq = rule.freq;
                 next.interval = rule.interval;
                 next.byDay = rule.byDay ? [...rule.byDay] : [];
-                next.untilEnabled = rule.until !== null && rule.until !== undefined;
+                next.monthlyNth = rule.nthWeek ?? nthOfWeek(anchorDate);
+                next.endMode = rule.until ? 'until' : rule.count ? 'count' : 'never';
                 next.until = rule.until ?? '';
-                next.countEnabled = rule.count !== null && rule.count !== undefined;
                 next.count = rule.count ?? 10;
               }
             } else if (series.ruleType === 'lunar') {
@@ -218,6 +251,10 @@ export function EventEditor({ open, initialDate, editing, onClose }: EventEditor
         }
         setForm(next);
       })();
+    } else {
+      // Reset form khi mở editor mới (effect "khi mở hộp thoại")
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setForm(initialForm(initialDate));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, editing?.eventId]);
@@ -227,28 +264,61 @@ export function EventEditor({ open, initialDate, editing, onClose }: EventEditor
     setForm((f) => ({ ...f, ...p }));
   };
 
+  const buildRule = (): { solarRepeat: EventInput['solarRepeat']; lunarRepeat: EventInput['lunarRepeat'] } => {
+    if (form.calendarKind === 'lunar') {
+      return {
+        solarRepeat: undefined,
+        lunarRepeat:
+          form.lunarRepeat !== 'none'
+            ? {
+                lunarDay: form.lunarDay,
+                lunarMonth: form.lunarMonth,
+                isLeapMonth: form.lunarLeap,
+                leapMonthPolicy: form.lunarLeapPolicy,
+                day30Policy: form.day30,
+                repeat: form.lunarRepeat,
+              }
+            : undefined,
+      };
+    }
+    if (form.preset === 'once') return { solarRepeat: undefined, lunarRepeat: undefined };
+    if (form.preset !== 'custom') {
+      const dow = new Date(`${form.startDate}T12:00:00`).getDay();
+      switch (form.preset) {
+        case 'daily':
+          return { solarRepeat: { freq: 'daily', interval: 1, until: null, count: null }, lunarRepeat: undefined };
+        case 'weekdays':
+          return { solarRepeat: { freq: 'weekly', interval: 1, byDay: [1, 2, 3, 4, 5], until: null, count: null }, lunarRepeat: undefined };
+        case 'weekly':
+          return { solarRepeat: { freq: 'weekly', interval: 1, byDay: [dow], until: null, count: null }, lunarRepeat: undefined };
+        case 'monthlyNth':
+          return {
+            solarRepeat: { freq: 'monthly', interval: 1, byDay: [dow], monthlyMode: 'nthWeekday', nthWeek: form.monthlyNth, until: null, count: null },
+            lunarRepeat: undefined,
+          };
+        case 'monthlyDate':
+          return { solarRepeat: { freq: 'monthly', interval: 1, until: null, count: null }, lunarRepeat: undefined };
+        case 'yearly':
+          return { solarRepeat: { freq: 'yearly', interval: 1, until: null, count: null }, lunarRepeat: undefined };
+        default:
+          return { solarRepeat: undefined, lunarRepeat: undefined };
+      }
+    }
+    // Custom
+    const solarRepeat: NonNullable<EventInput['solarRepeat']> = {
+      freq: form.customFreq,
+      interval: Math.max(1, form.interval),
+      byDay: form.customFreq === 'weekly' && form.byDay.length > 0 ? [...form.byDay] : undefined,
+      monthlyMode: form.customFreq === 'monthly' && form.byDay.length === 1 ? 'nthWeekday' : undefined,
+      nthWeek: form.customFreq === 'monthly' && form.byDay.length === 1 ? form.monthlyNth : undefined,
+      until: form.endMode === 'until' && form.until ? form.until : null,
+      count: form.endMode === 'count' ? Math.max(1, form.count) : null,
+    };
+    return { solarRepeat, lunarRepeat: undefined };
+  };
+
   const buildInput = (): EventInput => {
-    const solarRepeat =
-      form.calendarKind === 'solar' && form.repeatFreq !== 'none'
-        ? {
-            freq: form.repeatFreq,
-            interval: Math.max(1, form.interval),
-            byDay: form.repeatFreq === 'weekly' && form.byDay.length > 0 ? [...form.byDay] : undefined,
-            until: form.untilEnabled && form.until ? form.until : null,
-            count: form.countEnabled ? Math.max(1, form.count) : null,
-          }
-        : undefined;
-    const lunarRepeat =
-      form.calendarKind === 'lunar' && form.lunarRepeat !== 'none'
-        ? {
-            lunarDay: form.lunarDay,
-            lunarMonth: form.lunarMonth,
-            isLeapMonth: form.lunarLeap,
-            leapMonthPolicy: form.lunarLeapPolicy,
-            day30Policy: form.day30,
-            repeat: form.lunarRepeat,
-          }
-        : undefined;
+    const { solarRepeat, lunarRepeat } = buildRule();
     const extras: number[] = form.customReminder.trim() ? [Number(form.customReminder.trim())] : [];
     return {
       title: form.title.trim(),
@@ -298,30 +368,154 @@ export function EventEditor({ open, initialDate, editing, onClose }: EventEditor
     }
   };
 
-  const weekdayLabels = useMemo(() => {
-    const locale = language === 'vi' ? 'vi-VN' : 'en-US';
-    const order = [0, 1, 2, 3, 4, 5, 6];
-    return order.map((dow) => ({
-      dow,
-      label: new Intl.DateTimeFormat(locale, { weekday: 'narrow' }).format(new Date(2024, 0, 7 + dow)),
-    }));
-  }, [language]);
-
-  if (!open) return null;
-
   const isLunar = form.calendarKind === 'lunar';
-  const intervalUnitKey: TranslationKey =
-    form.repeatFreq === 'daily'
-      ? 'event.intervalUnitDays'
-      : form.repeatFreq === 'weekly'
-        ? 'event.intervalUnitWeeks'
-        : form.repeatFreq === 'monthly'
-          ? 'event.intervalUnitMonths'
-          : 'event.intervalUnitYears';
+  const startDate = useMemo(() => new Date(`${form.startDate}T12:00:00`), [form.startDate]);
+  const locale = useMemo(() => (language === 'vi' ? 'vi-VN' : 'en-US'), [language]);
+  const weekdayName = useCallback(
+    (dow: number): string => new Intl.DateTimeFormat(locale, { weekday: 'long' }).format(new Date(2024, 0, 7 + dow)),
+    [locale],
+  );
+  const weekdayShort = useCallback(
+    (dow: number): string => new Intl.DateTimeFormat(locale, { weekday: 'narrow' }).format(new Date(2024, 0, 7 + dow)),
+    [locale],
+  );
 
   const applyTemplate = (tpl: TemplateDef): void => {
     patch({ ...initialForm(initialDate), ...tpl.apply() } as Partial<FormState>);
   };
+
+  // Nhãn preset hiện tại
+  const repeatLabel = useMemo((): string => {
+    if (isLunar) {
+      return form.lunarRepeat === 'none'
+        ? t('event.repeatLunarNone')
+        : form.lunarRepeat === 'yearly'
+          ? t('event.repeatLunarYearly')
+          : t('event.repeatLunarMonthly');
+    }
+    switch (form.preset) {
+      case 'once':
+        return t('event.repeatPreset.once');
+      case 'daily':
+        return t('event.repeatPreset.daily');
+      case 'weekdays':
+        return t('event.repeatPreset.weekdays');
+      case 'weekly':
+        return t('event.repeatPreset.weekly', { day: weekdayName(startDate.getDay()) });
+      case 'monthlyNth': {
+        const nthKey = `event.nth${Math.min(5, form.monthlyNth)}` as TranslationKey;
+        return t('event.repeatPreset.monthlyNth', { nth: t(nthKey), day: weekdayName(startDate.getDay()) });
+      }
+      case 'monthlyDate':
+        return t('event.repeatPreset.monthlyDate');
+      case 'yearly':
+        return t('event.repeatPreset.yearly', {
+          date: new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }).format(startDate),
+        });
+      case 'custom':
+        return `${t('event.repeatPreset.custom')} · ${t(`event.customFreq${form.customFreq.charAt(0).toUpperCase()}${form.customFreq.slice(1)}` as TranslationKey)} ${form.interval > 1 ? form.interval : ''}`.trim();
+    }
+  }, [form, isLunar, startDate, t, locale, weekdayName]);
+
+  const repeatOptions: Array<PickerOption<string>> = isLunar
+    ? [
+        { value: 'none', label: t('event.repeatLunarNone') },
+        { value: 'yearly', label: t('event.repeatLunarYearly') },
+        { value: 'monthly', label: t('event.repeatLunarMonthly') },
+      ]
+    : [
+        { value: 'once', label: t('event.repeatPreset.once') },
+        { value: 'daily', label: t('event.repeatPreset.daily') },
+        { value: 'weekdays', label: t('event.repeatPreset.weekdays') },
+        { value: 'weekly', label: t('event.repeatPreset.weekly', { day: weekdayName(startDate.getDay()) }) },
+        {
+          value: 'monthlyNth',
+          label: t('event.repeatPreset.monthlyNth', {
+            nth: t(`event.nth${Math.min(5, form.monthlyNth)}` as TranslationKey),
+            day: weekdayName(startDate.getDay()),
+          }),
+        },
+        { value: 'monthlyDate', label: t('event.repeatPreset.monthlyDate') },
+        {
+          value: 'yearly',
+          label: t('event.repeatPreset.yearly', {
+            date: new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }).format(startDate),
+          }),
+        },
+        { value: 'custom', label: t('event.repeatPreset.custom') },
+      ];
+
+  const summary = useMemo((): string | null => {
+    if (isLunar || form.preset === 'once') return null;
+    if (form.preset !== 'custom') {
+      switch (form.preset) {
+        case 'daily':
+          return t('event.repeatSummaryDaily', { n: 1 });
+        case 'weekdays':
+          return t('event.repeatSummaryWeekly', { n: 1, days: t('event.repeatPreset.weekdays') });
+        case 'weekly':
+          return t('event.repeatSummaryWeekly', { n: 1, days: weekdayName(startDate.getDay()) });
+        case 'monthlyNth':
+          return t('event.repeatSummaryMonthlyNth', {
+            n: 1,
+            nth: t(`event.nth${Math.min(5, form.monthlyNth)}` as TranslationKey),
+            day: weekdayName(startDate.getDay()),
+          });
+        case 'monthlyDate':
+          return t('event.repeatSummaryMonthlyDate', { n: 1, day: startDate.getDate() });
+        case 'yearly':
+          return t('event.repeatSummaryYearly', {
+            n: 1,
+            date: new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }).format(startDate),
+          });
+        default:
+          return null;
+      }
+    }
+    const every = form.interval;
+    switch (form.customFreq) {
+      case 'daily':
+        return t('event.repeatSummaryDaily', { n: every });
+      case 'weekly':
+        return t('event.repeatSummaryWeekly', {
+          n: every,
+          days: form.byDay.length > 0 ? form.byDay.map(weekdayName).join(', ') : weekdayName(startDate.getDay()),
+        });
+      case 'monthly':
+        return form.byDay.length === 1
+          ? t('event.repeatSummaryMonthlyNth', {
+              n: every,
+              nth: t(`event.nth${Math.min(5, form.monthlyNth)}` as TranslationKey),
+              day: weekdayName(form.byDay[0] as number),
+            })
+          : t('event.repeatSummaryMonthlyDate', { n: every, day: startDate.getDate() });
+      case 'yearly':
+        return t('event.repeatSummaryYearly', {
+          n: every,
+          date: new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }).format(startDate),
+        });
+    }
+  }, [form, isLunar, startDate, t, locale, weekdayName]);
+
+  if (!open) return null;
+
+  const freqOptions: Array<PickerOption<string>> = [
+    { value: 'daily', label: t('event.customFreqDay') },
+    { value: 'weekly', label: t('event.customFreqWeek') },
+    { value: 'monthly', label: t('event.customFreqMonth') },
+    { value: 'yearly', label: t('event.customFreqYear') },
+  ];
+
+  const nthOptions: Array<PickerOption<number>> = [1, 2, 3, 4, 5].map((n) => ({
+    value: n,
+    label: t(`event.nth${n}` as TranslationKey),
+  }));
+
+  const endOptions: Array<PickerOption<string>> = [
+    { value: 'never', label: t('event.repeatEndNever') },
+    { value: 'until', label: t('event.repeatEndUntil') },
+    { value: 'count', label: t('event.repeatEndCount', { n: form.count }) },
+  ];
 
   return (
     <div className="sheet-backdrop" onClick={onClose} role="presentation">
@@ -357,15 +551,18 @@ export function EventEditor({ open, initialDate, editing, onClose }: EventEditor
           )}
 
           <div className="section-label">{t('event.sectionBasic')}</div>
-          <input
-            className="input"
-            value={form.title}
-            placeholder={t('event.titlePlaceholder')}
-            onChange={(e) => patch({ title: e.target.value })}
-            aria-label={t('event.titleLabel')}
-          />
-          <div className="field-row">
-            <span className="field-label">{t('event.calendarKind')}</span>
+          <div className="field">
+            <label className="field-caption" htmlFor="ev-title">{t('event.titleLabel')}</label>
+            <input
+              id="ev-title"
+              className="input"
+              value={form.title}
+              placeholder={t('event.titlePlaceholder')}
+              onChange={(e) => patch({ title: e.target.value })}
+            />
+          </div>
+          <div className="field">
+            <span className="field-caption">{t('event.calendarKind')}</span>
             <div className="seg">
               <button
                 type="button"
@@ -386,40 +583,41 @@ export function EventEditor({ open, initialDate, editing, onClose }: EventEditor
 
           <div className="section-label">{t('event.sectionTime')}</div>
           {isLunar ? (
-            <>
+            <div className="field">
+              <span className="field-caption">{t('event.lunarDay')} · {t('event.lunarMonth')}</span>
               <div className="field-row">
-                <span className="field-label">{t('event.lunarDay')}</span>
                 <input
-                  className="input small"
+                  className="input"
                   type="number"
                   min={1}
                   max={30}
                   value={form.lunarDay}
                   onChange={(e) => patch({ lunarDay: Number(e.target.value) })}
+                  aria-label={t('event.lunarDay')}
                 />
-                <span className="field-label">{t('event.lunarMonth')}</span>
                 <input
-                  className="input small"
+                  className="input"
                   type="number"
                   min={1}
                   max={12}
                   value={form.lunarMonth}
                   onChange={(e) => patch({ lunarMonth: Number(e.target.value) })}
+                  aria-label={t('event.lunarMonth')}
                 />
+                <button
+                  type="button"
+                  className={`chip${form.lunarLeap ? ' active' : ''}`}
+                  onClick={() => patch({ lunarLeap: !form.lunarLeap })}
+                >
+                  {t('event.lunarLeap')}
+                </button>
               </div>
-              <label className="field-row toggle-row">
-                <span className="field-label">{t('event.lunarLeap')}</span>
-                <input
-                  type="checkbox"
-                  checked={form.lunarLeap}
-                  onChange={(e) => patch({ lunarLeap: e.target.checked })}
-                />
-              </label>
-            </>
+            </div>
           ) : (
-            <div className="field-row">
-              <span className="field-label">{t('event.startDate')}</span>
+            <div className="field">
+              <label className="field-caption" htmlFor="ev-startdate">{t('event.startDate')}</label>
               <input
+                id="ev-startdate"
                 className="input"
                 type="date"
                 value={form.startDate}
@@ -430,166 +628,197 @@ export function EventEditor({ open, initialDate, editing, onClose }: EventEditor
               />
             </div>
           )}
-          <label className="field-row toggle-row">
-            <span className="field-label">{t('event.allDay')}</span>
-            <input
-              type="checkbox"
-              checked={form.allDay}
-              onChange={(e) => patch({ allDay: e.target.checked })}
-            />
-          </label>
+          <button
+            type="button"
+            className="field toggle-row as-button"
+            role="switch"
+            aria-checked={form.allDay}
+            onClick={() => patch({ allDay: !form.allDay })}
+          >
+            <span className="field-caption">{t('event.allDay')}</span>
+            <span className={`switch${form.allDay ? ' on' : ''}`}>
+              <span className="switch-knob" />
+            </span>
+          </button>
           {!form.allDay && (
-            <div className="field-row">
-              <input
-                className="input"
-                type="time"
-                value={form.startTime}
-                onChange={(e) => patch({ startTime: e.target.value })}
-                aria-label={t('event.startTime')}
-              />
-              <span className="field-label">→</span>
-              <input
-                className="input"
-                type="time"
-                value={form.endTime}
-                onChange={(e) => patch({ endTime: e.target.value })}
-                aria-label={t('event.endTime')}
-              />
+            <div className="field">
+              <span className="field-caption">{t('event.startTime')} – {t('event.endTime')}</span>
+              <div className="field-row">
+                <input
+                  className="input"
+                  type="time"
+                  value={form.startTime}
+                  onChange={(e) => patch({ startTime: e.target.value })}
+                  aria-label={t('event.startTime')}
+                />
+                <input
+                  className="input"
+                  type="time"
+                  value={form.endTime}
+                  onChange={(e) => patch({ endTime: e.target.value })}
+                  aria-label={t('event.endTime')}
+                />
+              </div>
             </div>
           )}
 
           <div className="section-label">{t('event.sectionRepeat')}</div>
           {isLunar ? (
             <>
-              <select
-                className="input"
-                value={form.lunarRepeat}
-                onChange={(e) => patch({ lunarRepeat: e.target.value as FormState['lunarRepeat'] })}
-                aria-label={t('event.repeat')}
-              >
-                <option value="none">{t('event.repeatLunarNone')}</option>
-                <option value="yearly">{t('event.repeatLunarYearly')}</option>
-                <option value="monthly">{t('event.repeatLunarMonthly')}</option>
-              </select>
+              <div className="field">
+                <span className="field-caption">{t('event.repeat')}</span>
+                <PickerButton
+                  label={t('event.repeat')}
+                  value={
+                    form.lunarRepeat === 'none'
+                      ? t('event.repeatLunarNone')
+                      : form.lunarRepeat === 'yearly'
+                        ? t('event.repeatLunarYearly')
+                        : t('event.repeatLunarMonthly')
+                  }
+                  onClick={() => setPicker('lunarRepeat')}
+                />
+              </div>
               {form.lunarRepeat !== 'none' && (
-                <>
-                  <select
-                    className="input"
-                    value={form.lunarLeapPolicy}
-                    onChange={(e) =>
-                      patch({ lunarLeapPolicy: e.target.value as FormState['lunarLeapPolicy'] })
-                    }
-                    aria-label={t('event.leapPolicy')}
-                  >
-                    <option value="regular_only">{t('event.leapRegular')}</option>
-                    <option value="leap_only">{t('event.leapOnly')}</option>
-                    <option value="both">{t('event.leapBoth')}</option>
-                  </select>
-                  <select
-                    className="input"
-                    value={form.day30}
-                    onChange={(e) => patch({ day30: e.target.value as FormState['day30'] })}
-                    aria-label={t('event.day30Policy')}
-                  >
-                    <option value="last_day">{t('event.day30Last')}</option>
-                    <option value="skip">{t('event.day30Skip')}</option>
-                  </select>
-                </>
+                <div className="field-row two">
+                  <div className="field">
+                    <span className="field-caption">{t('event.leapPolicy')}</span>
+                    <PickerButton
+                      label={t('event.leapPolicy')}
+                      value={
+                        form.lunarLeapPolicy === 'regular_only'
+                          ? t('event.leapRegular')
+                          : form.lunarLeapPolicy === 'leap_only'
+                            ? t('event.leapOnly')
+                            : t('event.leapBoth')
+                      }
+                      onClick={() => setPicker('leapPolicy')}
+                    />
+                  </div>
+                  <div className="field">
+                    <span className="field-caption">{t('event.day30Policy')}</span>
+                    <PickerButton
+                      label={t('event.day30Policy')}
+                      value={form.day30 === 'last_day' ? t('event.day30Last') : t('event.day30Skip')}
+                      onClick={() => setPicker('day30')}
+                    />
+                  </div>
+                </div>
               )}
             </>
           ) : (
             <>
-              <select
-                className="input"
-                value={form.repeatFreq}
-                onChange={(e) => patch({ repeatFreq: e.target.value as FormState['repeatFreq'] })}
-                aria-label={t('event.repeat')}
-              >
-                <option value="none">{t('event.repeatNone')}</option>
-                <option value="daily">{t('event.repeatDaily')}</option>
-                <option value="weekly">{t('event.repeatWeekly')}</option>
-                <option value="monthly">{t('event.repeatMonthly')}</option>
-                <option value="yearly">{t('event.repeatYearly')}</option>
-              </select>
-              {form.repeatFreq !== 'none' && (
+              <div className="field">
+                <span className="field-caption">{t('event.repeat')}</span>
+                <PickerButton label={t('event.repeat')} value={repeatLabel} onClick={() => setPicker('repeat')} />
+              </div>
+              {form.preset === 'custom' && (
                 <>
-                  <div className="field-row">
-                    <span className="field-label">{t('event.interval')}</span>
-                    <input
-                      className="input small"
-                      type="number"
-                      min={1}
-                      max={999}
-                      value={form.interval}
-                      onChange={(e) => patch({ interval: Number(e.target.value) })}
-                    />
-                    <span className="field-label">{t(intervalUnitKey)}</span>
+                  <div className="field-row two">
+                    <div className="field">
+                      <span className="field-caption">{t('event.customFreq')}</span>
+                      <PickerButton
+                        label={t('event.customFreq')}
+                        value={t(`event.customFreq${form.customFreq.charAt(0).toUpperCase()}${form.customFreq.slice(1)}` as TranslationKey)}
+                        onClick={() => setPicker('customFreq')}
+                      />
+                    </div>
+                    <div className="field">
+                      <span className="field-caption">{t('event.customEvery')}</span>
+                      <div className="stepper">
+                        <button type="button" className="stepper-btn" aria-label="−" onClick={() => patch({ interval: Math.max(1, form.interval - 1) })}>−</button>
+                        <span className="stepper-value">{form.interval}</span>
+                        <button type="button" className="stepper-btn" aria-label="+" onClick={() => patch({ interval: Math.min(999, form.interval + 1) })}>+</button>
+                      </div>
+                    </div>
                   </div>
-                  {form.repeatFreq === 'weekly' && (
-                    <div className="field-row wrap">
-                      <span className="field-label">{t('event.byDay')}</span>
+                  {form.customFreq === 'weekly' && (
+                    <div className="field">
+                      <span className="field-caption">{t('event.byDay')}</span>
                       <div className="chips">
-                        {weekdayLabels.map((w) => (
+                        {[1, 2, 3, 4, 5, 6, 0].map((dow) => (
                           <button
-                            key={w.dow}
+                            key={dow}
                             type="button"
-                            className={`chip${form.byDay.includes(w.dow) ? ' active' : ''}`}
+                            className={`chip${form.byDay.includes(dow) ? ' active' : ''}`}
                             onClick={() =>
                               patch({
-                                byDay: form.byDay.includes(w.dow)
-                                  ? form.byDay.filter((d) => d !== w.dow)
-                                  : [...form.byDay, w.dow].sort((a, b) => a - b),
+                                byDay: form.byDay.includes(dow)
+                                  ? form.byDay.filter((d) => d !== dow)
+                                  : [...form.byDay, dow].sort((a, b) => a - b),
                               })
                             }
                           >
-                            {w.label}
+                            {weekdayShort(dow)}
                           </button>
                         ))}
                       </div>
                     </div>
                   )}
-                  <label className="field-row toggle-row">
-                    <span className="field-label">{t('event.until')}</span>
-                    <input
-                      type="checkbox"
-                      checked={form.untilEnabled}
-                      onChange={(e) => patch({ untilEnabled: e.target.checked, countEnabled: e.target.checked ? false : form.countEnabled })}
+                  {form.customFreq === 'monthly' && (
+                    <div className="field">
+                      <span className="field-caption">{t('event.byDay')}</span>
+                      <div className="chips">
+                        <button
+                          type="button"
+                          className={`chip${form.byDay.length === 1 ? ' active' : ''}`}
+                          onClick={() => patch({ byDay: form.byDay.length === 1 ? [] : [startDate.getDay()] })}
+                        >
+                          {t('event.repeatPreset.monthlyNth', {
+                            nth: t(`event.nth${Math.min(5, form.monthlyNth)}` as TranslationKey),
+                            day: weekdayName(form.byDay.length === 1 ? (form.byDay[0] as number) : startDate.getDay()),
+                          })}
+                        </button>
+                        <button
+                          type="button"
+                          className={`chip${form.byDay.length === 0 ? ' active' : ''}`}
+                          onClick={() => patch({ byDay: [] })}
+                        >
+                          {t('event.repeatPreset.monthlyDate')}
+                        </button>
+                      </div>
+                      {form.byDay.length === 1 && (
+                        <PickerButton
+                          label={t('event.pickerSelect', { field: t('event.repeat') })}
+                          value={t(`event.nth${Math.min(5, form.monthlyNth)}` as TranslationKey)}
+                          onClick={() => setPicker('monthlyNth')}
+                        />
+                      )}
+                    </div>
+                  )}
+                  <div className="field">
+                    <span className="field-caption">{t('event.repeatEnd')}</span>
+                    <PickerButton
+                      label={t('event.repeatEnd')}
+                      value={
+                        form.endMode === 'never'
+                          ? t('event.repeatEndNever')
+                          : form.endMode === 'until'
+                            ? form.until || t('event.repeatEndUntil')
+                            : t('event.repeatEndCount', { n: form.count })
+                      }
+                      onClick={() => setPicker('endMode')}
                     />
-                    {form.untilEnabled && (
+                    {form.endMode === 'until' && (
                       <input
                         className="input"
                         type="date"
                         value={form.until}
                         onChange={(e) => patch({ until: e.target.value })}
+                        aria-label={t('event.until')}
                       />
                     )}
-                  </label>
-                  <label className="field-row toggle-row">
-                    <span className="field-label">{t('event.count')}</span>
-                    <input
-                      type="checkbox"
-                      checked={form.countEnabled}
-                      onChange={(e) => patch({ countEnabled: e.target.checked, untilEnabled: e.target.checked ? false : form.untilEnabled })}
-                    />
-                    {form.countEnabled && (
-                      <>
-                        <input
-                          className="input small"
-                          type="number"
-                          min={1}
-                          max={999}
-                          value={form.count}
-                          onChange={(e) => patch({ count: Number(e.target.value) })}
-                        />
-                        <span className="field-label">{t('event.countUnit')}</span>
-                      </>
+                    {form.endMode === 'count' && (
+                      <div className="stepper">
+                        <button type="button" className="stepper-btn" aria-label="−" onClick={() => patch({ count: Math.max(1, form.count - 1) })}>−</button>
+                        <span className="stepper-value">{form.count}</span>
+                        <button type="button" className="stepper-btn" aria-label="+" onClick={() => patch({ count: Math.min(999, form.count + 1) })}>+</button>
+                      </div>
                     )}
-                  </label>
-                  {!form.untilEnabled && !form.countEnabled && (
-                    <div className="field-hint">{t('event.endNever')}</div>
-                  )}
+                  </div>
                 </>
               )}
+              {summary && <div className="field-hint">{summary}</div>}
             </>
           )}
 
@@ -613,9 +842,9 @@ export function EventEditor({ open, initialDate, editing, onClose }: EventEditor
             ))}
           </div>
           <div className="field-row">
-            <span className="field-label">{t('event.reminderCustom')}</span>
+            <span className="field-caption">{t('event.reminderCustom')}</span>
             <input
-              className="input small"
+              className="input"
               type="number"
               min={0}
               value={form.customReminder}
@@ -625,8 +854,8 @@ export function EventEditor({ open, initialDate, editing, onClose }: EventEditor
           </div>
 
           <div className="section-label">{t('event.sectionAdvanced')}</div>
-          <div className="field-row wrap">
-            <span className="field-label">{t('event.color')}</span>
+          <div className="field">
+            <span className="field-caption">{t('event.color')}</span>
             <div className="chips">
               <button
                 type="button"
@@ -647,36 +876,35 @@ export function EventEditor({ open, initialDate, editing, onClose }: EventEditor
               ))}
             </div>
           </div>
-          <div className="field-row">
-            <span className="field-label">{t('event.category')}</span>
-            <select
-              className="input"
-              value={form.categoryId ?? ''}
-              onChange={(e) => patch({ categoryId: e.target.value || null })}
-            >
-              <option value="">—</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+          <div className="field">
+            <span className="field-caption">{t('event.category')}</span>
+            <PickerButton
+              label={t('event.category')}
+              value={categories.find((c) => c.id === form.categoryId)?.name ?? '—'}
+              onClick={() => setPicker('category')}
+            />
           </div>
-          <input
-            className="input"
-            value={form.location}
-            placeholder={t('event.location')}
-            onChange={(e) => patch({ location: e.target.value })}
-            aria-label={t('event.location')}
-          />
-          <textarea
-            className="input"
-            rows={2}
-            value={form.notes}
-            placeholder={t('event.notes')}
-            onChange={(e) => patch({ notes: e.target.value })}
-            aria-label={t('event.notes')}
-          />
+          <div className="field">
+            <label className="field-caption" htmlFor="ev-location">{t('event.location')}</label>
+            <input
+              id="ev-location"
+              className="input"
+              value={form.location}
+              placeholder={t('event.location')}
+              onChange={(e) => patch({ location: e.target.value })}
+            />
+          </div>
+          <div className="field">
+            <label className="field-caption" htmlFor="ev-notes">{t('event.notes')}</label>
+            <textarea
+              id="ev-notes"
+              className="input"
+              rows={2}
+              value={form.notes}
+              placeholder={t('event.notes')}
+              onChange={(e) => patch({ notes: e.target.value })}
+            />
+          </div>
 
           {error && <div className="form-error">{error}</div>}
         </div>
@@ -690,6 +918,92 @@ export function EventEditor({ open, initialDate, editing, onClose }: EventEditor
           </button>
         </div>
       </div>
+
+      {/* Pickers — style thống nhất app (thay select hệ thống) */}
+      <PickerSheet
+        open={picker === 'category'}
+        title={t('event.category')}
+        options={categories.map((c) => ({ value: c.id, label: c.name }))}
+        value={form.categoryId}
+        onSelect={(v) => patch({ categoryId: v })}
+        onClose={() => setPicker(null)}
+      />
+      <PickerSheet
+        open={picker === 'repeat'}
+        title={t('event.repeatSelect')}
+        options={repeatOptions}
+        value={form.preset}
+        onSelect={(v) => {
+          const preset = v as RepeatPreset;
+          if (preset === 'weekly' || preset === 'monthlyNth') {
+            patch({ preset, byDay: [startDate.getDay()], monthlyNth: nthOfWeek(startDate) });
+          } else {
+            patch({ preset });
+          }
+        }}
+        onClose={() => setPicker(null)}
+      />
+      <PickerSheet
+        open={picker === 'customFreq'}
+        title={t('event.customFreq')}
+        options={freqOptions}
+        value={form.customFreq}
+        onSelect={(v) => patch({ customFreq: v as CustomFreq })}
+        onClose={() => setPicker(null)}
+      />
+      <PickerSheet
+        open={picker === 'monthlyNth'}
+        title={t('event.pickerSelect', { field: t('event.repeat') })}
+        options={nthOptions}
+        value={form.monthlyNth}
+        onSelect={(v) => patch({ monthlyNth: v })}
+        onClose={() => setPicker(null)}
+      />
+      <PickerSheet
+        open={picker === 'endMode'}
+        title={t('event.repeatEnd')}
+        options={endOptions}
+        value={form.endMode}
+        onSelect={(v) => {
+          const mode = v as EndMode;
+          patch({
+            endMode: mode,
+            until: mode === 'until' && !form.until ? form.startDate : form.until,
+          });
+        }}
+        onClose={() => setPicker(null)}
+      />
+      <PickerSheet
+        open={picker === 'lunarRepeat'}
+        title={t('event.repeat')}
+        options={repeatOptions}
+        value={form.lunarRepeat}
+        onSelect={(v) => patch({ lunarRepeat: v as FormState['lunarRepeat'] })}
+        onClose={() => setPicker(null)}
+      />
+      <PickerSheet
+        open={picker === 'leapPolicy'}
+        title={t('event.leapPolicy')}
+        options={[
+          { value: 'regular_only', label: t('event.leapRegular') },
+          { value: 'leap_only', label: t('event.leapOnly') },
+          { value: 'both', label: t('event.leapBoth') },
+        ]}
+        value={form.lunarLeapPolicy}
+        onSelect={(v) => patch({ lunarLeapPolicy: v as FormState['lunarLeapPolicy'] })}
+        onClose={() => setPicker(null)}
+      />
+      <PickerSheet
+        open={picker === 'day30'}
+        title={t('event.day30Policy')}
+        options={[
+          { value: 'last_day', label: t('event.day30Last') },
+          { value: 'skip', label: t('event.day30Skip') },
+        ]}
+        value={form.day30}
+        onSelect={(v) => patch({ day30: v as FormState['day30'] })}
+        onClose={() => setPicker(null)}
+      />
     </div>
   );
 }

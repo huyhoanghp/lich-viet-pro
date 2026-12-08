@@ -33,11 +33,11 @@ const { chromium } = require('C:/Users/NGUYEN HUY HOANG/AppData/Local/npm-cache/
   const hasEvent = await page.locator('.event-item', { hasText: 'Họp live test' }).count();
   check('EVT-LIVE-03', 'Sự kiện vừa tạo hiện trong DayView', dayEvents >= 1 && hasEvent === 1, `events=${dayEvents}`);
 
-  // EVT-LIVE-04: sự kiện lặp hằng ngày → chấm event trên Month grid
+  // EVT-LIVE-04: sự kiện lặp hằng ngày → chip event trên Month grid (Phase 3.5: chips thay dots)
   await page.getByRole('tab', { name: 'Tháng' }).click();
   await page.waitForTimeout(400);
-  const monthDots = await page.locator('.cal-day .event-dot').count();
-  check('EVT-LIVE-04', 'Chấm sự kiện trên MonthView', monthDots >= 1, `dots=${monthDots}`);
+  const monthDots = await page.locator('.cal-day .event-chip').count();
+  check('EVT-LIVE-04', 'Chip sự kiện trên MonthView', monthDots >= 1, `chips=${monthDots}`);
 
   // EVT-LIVE-05: EventDetail mở khi tap sự kiện trong DayView
   await page.getByRole('tab', { name: 'Ngày' }).click();
@@ -71,8 +71,8 @@ const { chromium } = require('C:/Users/NGUYEN HUY HOANG/AppData/Local/npm-cache/
     await page.waitForTimeout(120);
   }
   const mar3 = page.locator('.cal-day[aria-label*="3/3/2026"]');
-  const mar3Dots = await mar3.locator('.event-dot').count();
-  check('EVT-LIVE-06', 'Sự kiện âm 15/1 hiện đúng 03/03/2026 (rằm Giêng)', mar3Dots >= 1, `dots=${mar3Dots}`);
+  const mar3Dots = await mar3.locator('.event-chip').count();
+  check('EVT-LIVE-06', 'Sự kiện âm 15/1 hiện đúng 03/03/2026 (rằm Giêng)', mar3Dots >= 1, `chips=${mar3Dots}`);
 
   // EVT-LIVE-07: Tasks CRUD
   await page.goto('http://localhost:4173/lich-viet-pro/#/tasks', { waitUntil: 'networkidle' });

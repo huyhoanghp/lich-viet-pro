@@ -36,7 +36,7 @@ export interface AppSettings {
     | 'teal'
     | 'red'
     | 'neutral';
-  fontSize: 'small' | 'medium' | 'large';
+  fontSize: 'small' | 'medium' | 'large' | 'xlarge' | 'huge';
   weekStart: 'monday' | 'sunday';
   timeFormat: '12h' | '24h';
   timezone: string;

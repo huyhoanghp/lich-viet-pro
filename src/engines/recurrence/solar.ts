@@ -8,8 +8,12 @@ export interface SolarRule {
   freq: 'daily' | 'weekly' | 'monthly' | 'yearly';
   /** Mỗi N ngày/tuần/tháng/năm (≥1) */
   interval: number;
-  /** Chỉ áp dụng weekly: ngày trong tuần (0=CN … 6=Bảy) */
+  /** Weekly: ngày trong tuần (0=CN … 6=Bảy); Monthly-nthWeekday: thứ áp dụng */
   byDay?: number[];
+  /** Monthly: 'sameDate' (cùng ngày) | 'nthWeekday' (thứ N của tháng) */
+  monthlyMode?: 'sameDate' | 'nthWeekday';
+  /** Monthly-nthWeekday: tuần thứ N (1–4), 5 = tuần cuối cùng */
+  nthWeek?: number;
   /** Kết thúc tại ngày (ISO YYYY-MM-DD, inclusive) */
   until?: string | null;
   /** Kết thúc sau N lần xuất hiện */
@@ -31,6 +35,8 @@ export function parseSolarRule(json: string | null): SolarRule | null {
       freq: obj.freq,
       interval: Math.max(1, obj.interval ?? 1),
       byDay: Array.isArray(obj.byDay) ? obj.byDay : undefined,
+      monthlyMode: obj.monthlyMode === 'nthWeekday' ? 'nthWeekday' : undefined,
+      nthWeek: typeof obj.nthWeek === 'number' ? Math.min(5, Math.max(1, obj.nthWeek)) : undefined,
       until: obj.until ?? null,
       count: obj.count ?? null,
     };
@@ -58,6 +64,27 @@ function addMonthsKeepDay(d: Date, n: number): Date | null {
   const last = new Date(y, m + 1, 0).getDate();
   if (day > last) return null; // tháng ngắn hơn (31 → tháng 30 ngày): bỏ qua lần này
   return new Date(y, m, day);
+}
+
+/**
+ * Ngày "thứ N của tháng" (nthWeek 1–4; 5 = tuần cuối cùng).
+ * Ví dụ: thứ Ba tuần thứ hai của tháng. Trả về null nếu tháng không có.
+ */
+function nthWeekdayOfMonth(year: number, month: number, weekday: number, nthWeek: number): Date | null {
+  const lastOfMonth = new Date(year, month + 1, 0).getDate();
+  if (nthWeek >= 5) {
+    // Tuần cuối: lùi từ ngày cuối tháng đến weekday
+    for (let day = lastOfMonth; day > lastOfMonth - 7; day--) {
+      const d = new Date(year, month, day);
+      if (d.getDay() === weekday) return d;
+    }
+    return null;
+  }
+  const firstDow = new Date(year, month, 1).getDay();
+  const firstOccurrence = 1 + ((weekday - firstDow + 7) % 7);
+  const day = firstOccurrence + 7 * (nthWeek - 1);
+  if (day > lastOfMonth) return null;
+  return new Date(year, month, day);
 }
 
 /**
@@ -113,9 +140,16 @@ export function expandSolarRule(
         break;
       }
       case 'monthly': {
-        const next = addMonthsKeepDay(cursor, 0);
-        if (next) {
-          if (!push(next)) return out;
+        if (rule.monthlyMode === 'nthWeekday') {
+          const d = nthWeekdayOfMonth(cursor.getFullYear(), cursor.getMonth(), rule.byDay?.[0] ?? cursor.getDay(), rule.nthWeek ?? 1);
+          if (d) {
+            if (!push(d)) return out;
+          }
+        } else {
+          const next = addMonthsKeepDay(cursor, 0);
+          if (next) {
+            if (!push(next)) return out;
+          }
         }
         break;
       }
@@ -147,25 +181,32 @@ export function expandSolarRule(
         break;
       }
       case 'monthly': {
-        const advanced = addMonthsKeepDay(cursor, rule.interval);
-        if (!advanced) {
-          // Tháng kế không có ngày này → dò tới tháng kế tiếp có
-          // (KIỂM TRA độ dài tháng TRƯỚC khi new Date để tránh auto-roll)
-          let probeMonth = cursor.getMonth() + rule.interval;
-          const probeYear = cursor.getFullYear();
-          let guard = 0;
-          while (guard < 240) {
-            const last = new Date(probeYear, probeMonth + 1, 0).getDate();
-            if (cursor.getDate() <= last) {
-              cursor = new Date(probeYear, probeMonth, cursor.getDate());
-              break;
-            }
-            probeMonth++;
-            guard++;
-          }
-          if (guard >= 240) return out;
+        if (rule.monthlyMode === 'nthWeekday') {
+          const nextMonth = new Date(cursor.getFullYear(), cursor.getMonth() + rule.interval, 1);
+          const d = nthWeekdayOfMonth(nextMonth.getFullYear(), nextMonth.getMonth(), rule.byDay?.[0] ?? cursor.getDay(), rule.nthWeek ?? 1);
+          if (!d) return out;
+          cursor = d;
         } else {
-          cursor = advanced;
+          const advanced = addMonthsKeepDay(cursor, rule.interval);
+          if (!advanced) {
+            // Tháng kế không có ngày này → dò tới tháng kế tiếp có
+            // (KIỂM TRA độ dài tháng TRƯỚC khi new Date để tránh auto-roll)
+            let probeMonth = cursor.getMonth() + rule.interval;
+            const probeYear = cursor.getFullYear();
+            let guard = 0;
+            while (guard < 240) {
+              const last = new Date(probeYear, probeMonth + 1, 0).getDate();
+              if (cursor.getDate() <= last) {
+                cursor = new Date(probeYear, probeMonth, cursor.getDate());
+                break;
+              }
+              probeMonth++;
+              guard++;
+            }
+            if (guard >= 240) return out;
+          } else {
+            cursor = advanced;
+          }
         }
         break;
       }

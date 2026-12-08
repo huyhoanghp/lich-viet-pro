@@ -1,0 +1,367 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { db } from '../../db/db';
+import type { Task } from '../../db/types';
+import { useI18n } from '../../i18n';
+import { useEventRange } from '../events/useEvents';
+import { solar2Lunar, lunar2Solar, dayCanChi, jdFromDate } from '../../engines/lunar';
+import type { EventDisplay } from '../events/eventService';
+import type { TranslationKey } from '../../i18n';
+
+function pad2(n: number): string {
+  return `${n}`.padStart(2, '0');
+}
+
+function isoOf(d: Date): string {
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
+type ToolTab = 'search' | 'jump' | 'calc' | 'convert';
+
+/** Tìm kiếm & Tiện ích — yêu cầu ND: tìm sự kiện, đến ngày, tính ngày, đổi âm–dương. */
+export function ToolsPage(): React.JSX.Element {
+  const { t } = useI18n();
+  const navigate = useNavigate();
+  const [tab, setTab] = useState<ToolTab>('search');
+
+  const tabs: Array<{ key: ToolTab; label: TranslationKey }> = [
+    { key: 'search', label: 'tools.tabSearch' },
+    { key: 'jump', label: 'tools.tabJump' },
+    { key: 'calc', label: 'tools.tabCalc' },
+    { key: 'convert', label: 'tools.tabConvert' },
+  ];
+
+  return (
+    <>
+      <header className="app-header">
+        <div className="app-header-row">
+          <div>
+            <div className="page-title">{t('tools.title')}</div>
+          </div>
+        </div>
+        <div className="seg cal-switch" role="tablist">
+          {tabs.map((tb) => (
+            <button
+              key={tb.key}
+              type="button"
+              role="tab"
+              aria-selected={tab === tb.key}
+              className={`seg-item${tab === tb.key ? ' active' : ''}`}
+              onClick={() => setTab(tb.key)}
+            >
+              {t(tb.label)}
+            </button>
+          ))}
+        </div>
+      </header>
+
+      {tab === 'search' && <SearchTab navigate={navigate} />}
+      {tab === 'jump' && <JumpTab />}
+      {tab === 'calc' && <CalcTab />}
+      {tab === 'convert' && <ConvertTab />}
+    </>
+  );
+}
+
+/* ======================= SEARCH ======================= */
+
+function SearchTab({
+  navigate,
+}: {
+  navigate: (path: string) => void;
+}): React.JSX.Element {
+  const { t } = useI18n();
+  const [query, setQuery] = useState('');
+  const from = useMemo(() => {
+    const d = new Date();
+    d.setMonth(d.getMonth() - 12);
+    return d;
+  }, []);
+  const to = useMemo(() => {
+    const d = new Date();
+    d.setMonth(d.getMonth() + 12);
+    return d;
+  }, []);
+  const events = useEventRange(from, to);
+  const [tasks, setTasks] = useState<Task[]>([]);
+
+  useEffect(() => {
+    void db.tasks.toArray().then(setTasks);
+  }, []);
+
+  const q = query.trim().toLowerCase();
+  const eventHits: EventDisplay[] = useMemo(() => {
+    if (q.length < 2 || !events) return [];
+    return events
+      .filter(
+        (ev) =>
+          ev.title.toLowerCase().includes(q) ||
+          (ev.location ?? '').toLowerCase().includes(q) ||
+          (ev.notes ?? '').toLowerCase().includes(q),
+      )
+      .slice(0, 50);
+  }, [events, q]);
+  const taskHits = useMemo(() => {
+    if (q.length < 2) return [];
+    return tasks.filter((tk) => tk.title.toLowerCase().includes(q)).slice(0, 20);
+  }, [tasks, q]);
+
+  return (
+    <>
+      <div className="card tools-card">
+        <input
+          className="input"
+          placeholder={t('tools.searchPlaceholder')}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          aria-label={t('tools.tabSearch')}
+        />
+        <div className="field-hint">{t('tools.searchHint')}</div>
+      </div>
+      {q.length >= 2 && eventHits.length === 0 && taskHits.length === 0 && (
+        <div className="card">
+          <div className="day-events-empty">
+            <span className="cs-icon">🔍</span>
+            <p>{t('tools.searchEmpty')}</p>
+          </div>
+        </div>
+      )}
+      {taskHits.length > 0 && (
+        <div className="card">
+          <div className="section-label">{t('tools.searchTasks')}</div>
+          <ul className="task-list">
+            {taskHits.map((tk) => (
+              <li key={tk.id} className="task-item">
+                <div className="task-main">
+                  <span className={`task-title${tk.done ? ' done' : ''}`}>{tk.title}</span>
+                  {tk.dueAt && <span className="task-sub">{tk.dueAt}</span>}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {groupHitsByDate(eventHits).map(([date, list]) => (
+        <div key={date} className="agenda-day">
+          <div className="section-label">{date}</div>
+          <div className="card">
+            <ul className="event-list">
+              {list.map((ev) => (
+                <li key={ev.id}>
+                  <button
+                    type="button"
+                    className="event-item"
+                    onClick={() => navigate(`/calendar?date=${ev.date}`)}
+                  >
+                    <span className="event-bar" style={{ background: ev.color ?? '#2563EB' }} />
+                    <span className="event-main">
+                      <span className="event-title">{ev.title}</span>
+                      <span className="event-sub">
+                        {ev.allDay
+                          ? t('dashboard.allDay')
+                          : ev.start.slice(11, 16)}
+                        {ev.location ? ` · ${ev.location}` : ''}
+                        {ev.isLunar ? ` · ${t('event.kindLunar')}` : ''}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}
+
+function groupHitsByDate(events: EventDisplay[]): Array<[string, EventDisplay[]]> {
+  const map = new Map<string, EventDisplay[]>();
+  for (const ev of events) {
+    const list = map.get(ev.date);
+    if (list) list.push(ev);
+    else map.set(ev.date, [ev]);
+  }
+  return [...map.entries()];
+}
+
+/* ======================= JUMP ======================= */
+
+function JumpTab(): React.JSX.Element {
+  const { t } = useI18n();
+  const navigate = useNavigate();
+  const [date, setDate] = useState<string>(() => isoOf(new Date()));
+
+  return (
+    <div className="card tools-card">
+      <div className="section-label">{t('tools.jumpTitle')}</div>
+      <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+      <button
+        type="button"
+        className="btn primary"
+        onClick={() => {
+          if (date) navigate(`/calendar?date=${date}`);
+        }}
+      >
+        {t('tools.jumpGo')}
+      </button>
+    </div>
+  );
+}
+
+/* ======================= CALC ======================= */
+
+function CalcTab(): React.JSX.Element {
+  const { t, language } = useI18n();
+  const today = useMemo(() => isoOf(new Date()), []);
+  const [from, setFrom] = useState(today);
+  const [to, setTo] = useState(today);
+  const [includeEnd, setIncludeEnd] = useState(false);
+
+  const result = useMemo((): { days: number; weeks: number; rest: number } | null => {
+    const a = new Date(`${from}T12:00:00`);
+    const b = new Date(`${to}T12:00:00`);
+    if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return null;
+    const diff = Math.round((b.getTime() - a.getTime()) / 86400000) + (includeEnd ? 1 : 0);
+    const abs = Math.abs(diff);
+    return { days: diff, weeks: Math.floor(abs / 7), rest: abs % 7 };
+  }, [from, to, includeEnd]);
+
+  const fmt = new Intl.DateTimeFormat(language === 'vi' ? 'vi-VN' : 'en-US', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
+  return (
+    <div className="card tools-card">
+      <div className="section-label">{t('tools.calcTitle')}</div>
+      <div className="field-row two">
+        <div className="field">
+          <label className="field-caption" htmlFor="calc-from">{t('tools.calcFrom')}</label>
+          <input id="calc-from" className="input" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+        </div>
+        <div className="field">
+          <label className="field-caption" htmlFor="calc-to">{t('tools.calcTo')}</label>
+          <input id="calc-to" className="input" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+        </div>
+      </div>
+      <label className="field toggle-row as-button" role="switch" aria-checked={includeEnd} onClick={() => setIncludeEnd((s) => !s)}>
+        <span className="field-caption">{t('tools.calcIncludeEnd')}</span>
+        <span className={`switch${includeEnd ? ' on' : ''}`}>
+          <span className="switch-knob" />
+        </span>
+      </label>
+      {result && (
+        <div className="calc-result">
+          <div className="calc-days">
+            {result.days === 0 ? t('tools.calcSameDay') : t('tools.calcResult', { days: result.days })}
+          </div>
+          {result.days !== 0 && (
+            <div className="field-hint">
+              {t('tools.calcDetail', {
+                weeks: result.weeks,
+                restDays: result.rest,
+                from: fmt.format(new Date(`${from}T12:00:00`)),
+                to: fmt.format(new Date(`${to}T12:00:00`)),
+              })}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ======================= CONVERT ======================= */
+
+function ConvertTab(): React.JSX.Element {
+  const { t, language } = useI18n();
+  const [mode, setMode] = useState<'s2l' | 'l2s'>('s2l');
+  const today = useMemo(() => new Date(), []);
+  const [solarDate, setSolarDate] = useState(() => isoOf(today));
+  const [lunarDay, setLunarDay] = useState(15);
+  const [lunarMonth, setLunarMonth] = useState(1);
+  const [lunarLeap, setLunarLeap] = useState(false);
+  const [lunarYear, setLunarYear] = useState(() => solar2Lunar(today.getDate(), today.getMonth() + 1, today.getFullYear()).year);
+
+  const s2l = useMemo(() => {
+    const d = new Date(`${solarDate}T12:00:00`);
+    if (Number.isNaN(d.getTime())) return null;
+    const l = solar2Lunar(d.getDate(), d.getMonth() + 1, d.getFullYear());
+    const chi = dayCanChi(jdFromDate(d.getDate(), d.getMonth() + 1, d.getFullYear()));
+    return { lunar: l, chi: chi.label };
+  }, [solarDate]);
+
+  const l2s = useMemo(() => {
+    const solar = lunar2Solar(lunarDay, lunarMonth, lunarYear, lunarLeap);
+    if (solar[0] === 0) return null;
+    return new Date(solar[2], solar[1] - 1, solar[0], 12);
+  }, [lunarDay, lunarMonth, lunarYear, lunarLeap]);
+
+  const locale = language === 'vi' ? 'vi-VN' : 'en-US';
+  const leapLabel = t('calendar.lunarLeap');
+
+  return (
+    <div className="card tools-card">
+      <div className="seg">
+        <button type="button" className={`seg-item${mode === 's2l' ? ' active' : ''}`} onClick={() => setMode('s2l')}>
+          {t('tools.convertSolarToLunar')}
+        </button>
+        <button type="button" className={`seg-item${mode === 'l2s' ? ' active' : ''}`} onClick={() => setMode('l2s')}>
+          {t('tools.convertLunarToSolar')}
+        </button>
+      </div>
+
+      {mode === 's2l' ? (
+        <>
+          <input className="input" type="date" value={solarDate} onChange={(e) => setSolarDate(e.target.value)} aria-label={t('tools.convertSolarToLunar')} />
+          {s2l && (
+            <div className="convert-result">
+              <div className="calc-days">
+                {t('tools.convertSolarResult', {
+                  day: s2l.lunar.day,
+                  month: s2l.lunar.month,
+                  year: s2l.lunar.year,
+                  leap: s2l.lunar.isLeapMonth ? ` (${leapLabel})` : '',
+                })}
+              </div>
+              <div className="field-hint">{t('tools.convertCanChi', { chi: s2l.chi })}</div>
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          <div className="field-row three">
+            <div className="field">
+              <label className="field-caption" htmlFor="cv-day">{t('event.lunarDay')}</label>
+              <input id="cv-day" className="input" type="number" min={1} max={30} value={lunarDay} onChange={(e) => setLunarDay(Number(e.target.value))} />
+            </div>
+            <div className="field">
+              <label className="field-caption" htmlFor="cv-month">{t('event.lunarMonth')}</label>
+              <input id="cv-month" className="input" type="number" min={1} max={12} value={lunarMonth} onChange={(e) => setLunarMonth(Number(e.target.value))} />
+            </div>
+            <div className="field">
+              <label className="field-caption" htmlFor="cv-year">{t('calendar.weekNumber')}</label>
+              <input id="cv-year" className="input" type="number" min={1200} max={2199} value={lunarYear} onChange={(e) => setLunarYear(Number(e.target.value))} />
+            </div>
+          </div>
+          <button
+            type="button"
+            className={`chip${lunarLeap ? ' active' : ''}`}
+            onClick={() => setLunarLeap((s) => !s)}
+          >
+            {t('event.lunarLeap')}
+          </button>
+          <div className="convert-result">
+            {l2s ? (
+              <div className="calc-days">
+                {t('tools.convertLunarResult', {
+                  date: new Intl.DateTimeFormat(locale, { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' }).format(l2s),
+                })}
+              </div>
+            ) : (
+              <div className="form-error">{t('event.dateInvalid')}</div>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

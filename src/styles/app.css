@@ -1009,3 +1009,123 @@ body {
 [data-theme="dark"] .event-count-pill,
 [data-theme="dark"] .detail-badge { background: #334155; }
 [data-theme="dark"] .sheet-handle { background: #475569; }
+
+/* ===== Phase 3.5: editor form, pickers, chips, day panel, tools ===== */
+
+/* Form field: caption trên, control dưới (yêu cầu ND #2) */
+.field { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; }
+.field-caption {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-sub, #64748b);
+}
+.field-row.two { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.field-row.three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.6rem; }
+.field-row.two .input,
+.field-row.three .input { width: 100%; box-sizing: border-box; }
+
+/* Toggle switch */
+.switch {
+  width: 2.6rem; height: 1.5rem; border-radius: 999px;
+  background: #cbd5e1; border: none; position: relative;
+  transition: background 0.15s ease; flex: 0 0 auto;
+}
+.switch.on { background: var(--accent, #2563eb); }
+.switch-knob {
+  position: absolute; top: 0.15rem; left: 0.15rem;
+  width: 1.2rem; height: 1.2rem; border-radius: 50%;
+  background: #fff; transition: left 0.15s ease;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.3);
+}
+.switch.on .switch-knob { left: 1.25rem; }
+.toggle-row.as-button {
+  display: flex; align-items: center; justify-content: space-between;
+  background: none; border: none; padding: 0.45rem 0; cursor: pointer; width: 100%;
+}
+
+/* Stepper (số lượng / khoảng cách lặp) */
+.stepper {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+}
+.stepper-btn {
+  width: 2.2rem; height: 2.2rem; border-radius: 0.6rem;
+  border: 1px solid var(--border, #cbd5e1);
+  background: var(--bg-card, #fff);
+  color: var(--text, #0f172a);
+  font-size: 1.1rem; font-weight: 700; line-height: 1;
+  cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+}
+.stepper-btn:disabled { opacity: 0.4; cursor: default; }
+.stepper-value {
+  min-width: 2.4rem; text-align: center;
+  font-weight: 700; color: var(--text, #0f172a);
+}
+
+/* Picker button (thay select native — yêu cầu ND #3) */
+.picker-button { display: flex; text-align: left; align-items: center; }
+.picker-button-value { flex: 1; min-width: 0; }
+.picker-button-caret { color: var(--text-sub, #64748b); font-size: 0.8rem; }
+.picker-sheet .sheet-body { gap: 0; padding: 0; }
+.picker-list { max-height: 60vh; overflow-y: auto; padding-bottom: 0.5rem; }
+.picker-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+  width: 100%; text-align: left;
+  background: none; border: none; cursor: pointer;
+  padding: 0.8rem 1rem;
+}
+.picker-row:active,
+.picker-row:hover { background: var(--bg-subtle, #f1f5f9); }
+.picker-row-main { display: flex; flex-direction: column; min-width: 0; }
+.picker-row-label { color: var(--text, #0f172a); font-weight: 500; }
+.picker-row-hint { font-size: 0.78rem; color: var(--text-sub, #64748b); }
+.picker-check { color: var(--accent, #2563eb); font-weight: 700; }
+
+/* Month event chips (yêu cầu ND #6) */
+.event-chips {
+  display: flex; flex-direction: column; gap: 1px;
+  margin-top: 1px; width: 100%; overflow: hidden;
+}
+.event-chip {
+  display: block; width: 100%; text-align: left;
+  border: none; cursor: pointer; padding: 1px 3px;
+  border-radius: 3px; font-size: 0.68rem; line-height: 1.25;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  color: #fff; background: var(--accent, #2563eb);
+}
+.event-chip.more { background: var(--bg-subtle, #f1f5f9); color: var(--text-sub, #64748b); font-weight: 600; }
+
+/* Month handle: vuốt lên → tuần (yêu cầu ND #6) */
+.month-handle {
+  display: flex; justify-content: center; width: 100%;
+  background: none; border: none; padding: 0.35rem 0 0.1rem; cursor: pointer;
+}
+.month-handle-bar {
+  width: 3rem; height: 4px; border-radius: 999px;
+  background: #cbd5e1;
+}
+
+/* Selected day panel (yêu cầu ND #5) */
+.selected-day-panel { display: flex; flex-direction: column; gap: 0.5rem; }
+.panel-head { display: flex; flex-direction: column; gap: 0.1rem; }
+.panel-date { font-weight: 700; color: var(--text, #0f172a); }
+.panel-lunar { font-size: 0.82rem; color: var(--text-sub, #64748b); }
+.panel-empty { font-size: 0.85rem; color: var(--text-sub, #64748b); padding: 0.25rem 0; }
+
+/* Tools */
+.tools-card { display: flex; flex-direction: column; gap: 0.6rem; }
+.calc-result, .convert-result { display: flex; flex-direction: column; gap: 0.25rem; }
+.calc-days { font-size: 1.15rem; font-weight: 700; color: var(--accent, #2563eb); }
+
+/* Dark theme: Phase 3.5 */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .event-chip.more,
+  :root:not([data-theme="light"]) .month-handle-bar { background: #475569; }
+  :root:not([data-theme="light"]) .picker-row:hover,
+  :root:not([data-theme="light"]) .picker-row:active { background: #334155; }
+  :root:not([data-theme="light"]) .stepper-btn { background: #1e293b; border-color: #475569; color: #e2e8f0; }
+}
+[data-theme="dark"] .event-chip.more,
+[data-theme="dark"] .month-handle-bar { background: #475569; }
+[data-theme="dark"] .picker-row:hover,
+[data-theme="dark"] .picker-row:active { background: #334155; }
+[data-theme="dark"] .stepper-btn { background: #1e293b; border-color: #475569; color: #e2e8f0; }

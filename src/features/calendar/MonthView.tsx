@@ -31,13 +31,15 @@ interface MonthViewProps {
   onSelect: (date: Date) => void;
   onPrev: () => void;
   onNext: () => void;
+  onSwipeUp?: () => void;
   eventsByDate?: Map<string, EventDisplay[]>;
+  onEventClick?: (ev: EventDisplay) => void;
 }
 
-export function MonthView({ anchor, selected, onSelect, onPrev, onNext, eventsByDate }: MonthViewProps): React.JSX.Element {
+export function MonthView({ anchor, selected, onSelect, onPrev, onNext, onSwipeUp, eventsByDate, onEventClick }: MonthViewProps): React.JSX.Element {
   const { t, language } = useI18n();
   const { settings } = useSettings();
-  const swipe = useSwipe(onPrev, onNext);
+  const swipe = useSwipe({ onPrev, onNext, onSwipeUp });
 
   const { cells, weekdayLabels, weeks } = useMemo(() => {
     const locale = language === 'vi' ? 'vi-VN' : 'en-US';
@@ -101,7 +103,8 @@ export function MonthView({ anchor, selected, onSelect, onPrev, onNext, eventsBy
                   : null;
               const dateKey = `${cell.date.getFullYear()}-${`${cell.date.getMonth() + 1}`.padStart(2, '0')}-${`${cell.date.getDate()}`.padStart(2, '0')}`;
               const dayEvents = eventsByDate?.get(dateKey) ?? [];
-              const firstEventColor = dayEvents[0]?.color ?? '#2563EB';
+              const chipEvents = dayEvents.slice(0, 2);
+              const moreCount = dayEvents.length - chipEvents.length;
               return (
                 <button
                   key={cell.date.getTime()}
@@ -130,11 +133,30 @@ export function MonthView({ anchor, selected, onSelect, onPrev, onNext, eventsBy
                       {holidays.length > 0 && <i className="holiday-dot" />}
                     </span>
                   )}
-                  {dayEvents.length > 0 && (
-                    <span className="event-dots" aria-hidden="true">
-                      {dayEvents.slice(0, 3).map((ev) => (
-                        <i key={ev.id} className="event-dot" style={{ background: ev.color ?? firstEventColor }} />
+                  {chipEvents.length > 0 && (
+                    <span className="event-chips">
+                      {chipEvents.map((ev) => (
+                        <span
+                          key={ev.id}
+                          className="event-chip"
+                          style={{
+                            background: `${ev.color ?? '#2563EB'}22`,
+                            color: ev.color ?? '#2563EB',
+                            borderColor: `${ev.color ?? '#2563EB'}55`,
+                          }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onEventClick?.(ev);
+                          }}
+                        >
+                          {ev.title}
+                        </span>
                       ))}
+                      {moreCount > 0 && (
+                        <span className="event-chip more">
+                          {t('month.moreEvents', { n: moreCount })}
+                        </span>
+                      )}
                     </span>
                   )}
                 </button>
@@ -143,6 +165,14 @@ export function MonthView({ anchor, selected, onSelect, onPrev, onNext, eventsBy
           </div>
         ))}
       </div>
+      <button
+        type="button"
+        className="month-handle"
+        aria-label={t('month.swipeHint')}
+        onClick={() => onSwipeUp?.()}
+      >
+        <span className="month-handle-bar" />
+      </button>
       <div className="month-caption">
         {`${new Intl.DateTimeFormat(language === 'vi' ? 'vi-VN' : 'en-US', { month: 'long', year: 'numeric' }).format(anchor)} · ${year}${month + 1}`}
       </div>

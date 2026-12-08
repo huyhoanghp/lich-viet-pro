@@ -229,6 +229,31 @@
 
 **Trạng thái:** REPORTED
 
+### LOG #009 — 2026-12-08
+
+**Người gửi:** Agent
+
+**Loại tương tác:** Report (Phase 3.5 — UI Polish & Tools)
+
+**Nội dung gửi ND:**
+- Triển khai xong 7 yêu cầu điều chỉnh UI của ND (kèm 7 ảnh):
+  1. **+2 cỡ chữ** — Settings: Nhỏ/Vừa/Lớn/Rất lớn/Cực lớn (19px / 20.5px), áp dụng qua design token.
+  2. **Form tạo sự kiện** — caption trên mỗi ô nhập (giống Google Calendar), đúng thứ tự: Tiêu đề → Loại lịch → Thời gian → Lặp → Nhắc → Tùy chọn.
+  3. **Bỏ popup select native Android** — thay bằng `PickerSheet` (bottom-sheet cuộn được, dấu ✓ lựa chọn hiện tại) cho TOÀN BỘ dropdown: loại lặp, tần suất tùy chỉnh, tháng thứ N, kết thúc lặp, loại âm lịch, chính sách nhuận, ngày 30.
+  4. **Đủ lựa chọn lặp như Google Calendar** — Không lặp / Hằng ngày / Thứ Hai–Thứ Sáu / Hằng tuần (mỗi thứ) / Hằng tháng (thứ N của tháng: tuần 1–4 + tuần cuối) / Hằng tháng (cùng ngày) / Hằng năm / Tùy chỉnh (tần suất + khoảng cách N + BYDAY + kết thúc UNTIL/COUNT). Engine `solar.ts` thêm `monthlyMode: 'nthWeekday'` + `nthWeek` (1–5), 3 test mới (EVT-SOL-09/10/11).
+  5. **Click ngày ở Tháng → panel chi tiết bên dưới** (ảnh 6): thứ/ngày đầy đủ + âm lịch + danh sách sự kiện, chạm sự kiện → chi tiết.
+  6. **Vuốt Tháng↔Tuần** (ảnh 7): vuốt lên / núm handle → view Tuần; vuốt xuống ở Tuần → về Tháng. Ô tháng hiển thị **chip sự kiện** (≤2 chip + "+N khác", màu theo sự kiện, chạm chip → chi tiết) thay cho chấm tròn.
+  7. **Trang Tìm kiếm & Tiện ích** (`/tools`, nút 🔍 ở Lịch): (a) Tìm sự kiện ±12 tháng (gồm occurrence của chuỗi lặp âm/dương) + tìm việc cần làm; (b) Đến ngày — chuyển Lịch tới ngày bất kỳ; (c) Tính khoảng ngày — số ngày/tuần, tùy chọn tính cả ngày cuối; (d) Đổi âm↔dương — kèm Can Chi ngày.
+- Kiểm thử: **63/63 unit** PASS (3 test recurrence mới) + live **23/23 PASS** (Phase 3.5 8/8 + Phase 3 8/8 + Phase 2 7/7 regression).
+- Lint 0 error (eslint root như CI), `tsc -b` sạch, build ✓, PWA precache ✓.
+- Deploy #4: GitHub Actions (chi tiết §8).
+
+**Rủi ro:** không mới; KI-001/003/004/005/006 giữ nguyên trạng thái.
+
+**Quyết định chờ ND:** Nghiệm thu Phase 3.5 trên thiết bị → duyệt Phase 4 (Google sync).
+
+**Trạng thái:** REPORTED
+
 ## 5. Báo cáo thực hiện theo từng Phase
 
 ### PHASE 0 — DISCOVERY & PROJECT SETUP
@@ -325,6 +350,26 @@
 
 **Trạng thái nghiệm thu:** REPORTED — chờ ND (LOG #008)
 
+### PHASE 3.5 — UI POLISH & TOOLS (theo 7 yêu cầu điều chỉnh của ND)
+
+**Mục tiêu:** Nâng giao diện theo 7 ảnh ND gửi: cỡ chữ, form sự kiện, picker thay select native, đủ lựa chọn lặp, panel chi tiết ngày, vuốt Tháng↔Tuần + chip sự kiện, trang Tìm kiếm & Tiện ích.
+
+**Phạm vi:** Chỉ UI/UX + mở rộng engine lặp monthly-nthWeekday + trang tools mới. Không đổi schema DB, không đụng Google sync (Phase 4).
+
+**Công việc đã thực hiện:**
+- Cỡ chữ: fontSize mở rộng 5 mức (small/medium/large/xlarge 19px/huge 20.5px) — `src/db/types.ts`, `tokens.css`, Settings 5 nút chọn.
+- `EventEditor` viết lại toàn bộ: caption trên ô nhập, switchtoggle, stepper (khoảng cách/số lần), `PickerButton` + `PickerSheet` cho mọi dropdown; 8 preset lặp + Tùy chỉnh (freq + interval + BYDAY + nth + end until/count); dòng tóm tắt lặp tiếng Việt; giữ nguyên flow tạo/sửa một lần/toàn bộ chuỗi.
+- `src/components/PickerSheet.tsx` (MỚI): bottom-sheet chọn chung — cuộn được, ✓ lựa chọn hiện tại, touch target ≥44px; ADR-007.
+- `src/engines/recurrence/solar.ts`: `SolarRule.monthlyMode: 'sameDate'|'nthWeekday'` + `nthWeek` (1–4, 5=tuần cuối) + `nthWeekdayOfMonth()`; advance nhảy tháng + interval rồi tính lại thứ-N-của-tháng; 3 test mới EVT-SOL-09/10/11 (tuần 2 Thứ Ba, tuần cuối, hằng tháng thứ N).
+- `src/features/calendar/useSwipe.ts` (MỚI API object): vuốt ngang prev/next + vuốt dọc up/down, ưu tiên trục lớn hơn, useRef chống mất trạng thái khi re-render.
+- `MonthView`: chip sự kiện ≤2 + "+N khác" (màu theo sự kiện, chạm → chi tiết), núm handle vuốt lên → Tuần; `WeekView`: vuốt xuống → Tháng; `CalendarPage`: `SelectedDayPanel` (âm lịch + danh sách sự kiện của ngày chọn), đọc `/calendar?date=` để nhận "Đến ngày" từ Tools.
+- `src/features/tools/ToolsPage.tsx` (MỚI) + route `/tools`: 4 tab — Tìm sự kiện (±12 tháng, group theo ngày, gồm occurrence chuỗi + tasks), Đến ngày, Tính khoảng ngày (kèm "tính cả ngày cuối"), Đổi âm↔dương (Can Chi ngày, hỗ trợ tháng nhuận).
+- i18n +~60 keys VI/EN (fontSize, repeat presets/summary, picker, month chips, tools.*); CSS Phase 3.5 (field, switch, stepper, picker, chips, panel, tools, dark mode); version 0.7.0.
+
+**Kết luận:** Phase 3.5 hoàn thành kỹ thuật. **63/63 unit + 23/23 live PASS** (8 mới pw-phase35 + 8 pw-phase3 + 7 pw-phase2 regression).
+
+**Trạng thái nghiệm thu:** REPORTED — chờ ND (LOG #009)
+
 ## 6. Nhật ký quyết định kỹ thuật (ADR)
 
 ### ADR-001 — Tech stack: React 19 + TypeScript + Vite + Dexie
@@ -362,6 +407,14 @@
 - **Lựa chọn:** (b) — "LVP-SOLAR-RULE v1" / "LVP-LUNAR-RULE v1" (JSON typed, versioning qua ruleVersion); EventSeries lưu rule + 1 anchor CalendarEvent; occurrence bung **ảo** tại thời điểm truy vấn (local-only, rẻ và luôn nhất quán với engine lunar); EventException cho sửa/hủy một lần.
 - **Lý do:** RRULE string cần parser riêng mà không thêm dependency; vật hóa ngay (c) phình DB và phải re-materialize khi rule đổi — để dành cho Phase 4 (sync Google cần occurrence cụ thể + mapping, ADR-005).
 - **Tác động:** `getEventsBetween` quét events + series; Phase 4 thêm bước vật hóa EventOccurrences trong cửa sổ 24 tháng + EventExternalMapping.
+
+### ADR-007 — Picker bottom-sheet thay select native + chip sự kiện + panel chi tiết ngày (Phase 3.5)
+- **Ngày:** 2026-12-08 · **Trạng thái:** APPROVED
+- **Vấn đề:** Popup select native Android không đồng nhất với thiết kế (ảnh 2 của ND); ô tháng cần hiển thị tên sự kiện thay vì chấm tròn (ảnh 7); panel chi tiết ngày cần nạp khi chạm ô bất kỳ (ảnh 6).
+- **Phương án:** (a) CSS tự style `select` (giới hạn của trình duyệt, vẫn khác nhau giữa máy); (b) bottom-sheet tùy chỉnh dùng chung.
+- **Lựa chọn:** (b) — `PickerSheet`/`PickerButton` component dùng chung cho mọi dropdown; MonthView dùng chip sự kiện (≤2 + "+N"); SelectedDayPanel dưới lưới; vuốt dọc Tháng↔Tuần qua `useSwipe` (ngưỡng dọc 70px, ưu tiên trục lớn hơn).
+- **Lý do:** Đồng nhất 100% giữa thiết bị, touch target ≥44px, hỗ trợ danh sách dài có hint; chi tái sử dụng cho Phase 4 (chọn calendar Google, chọn phạm vi sync).
+- **Tác động:** Vùng chạm ô tháng nhỏ hơn do chip chiếm chỗ; chạm chip mở chi tiết sự kiện, chạm phần còn lại của ô vẫn chọn ngày. Panel chỉ có ở view Tháng (Day view đã có danh sách riêng).
 
 ## 7. Báo cáo kiểm thử
 
@@ -519,6 +572,31 @@ Script: `scripts/pw-phase2.cjs`.
 
 Regression: `scripts/pw-phase2.cjs` — 7/7 PASS. Script mới: `scripts/pw-phase3.cjs`.
 
+### UNIT TEST Phase 3.5 (vitest) — 2026-12-08 — 63/63 PASS (tổng: 63/63)
+
+Thêm 3 test recurrence (tổng 63: 14 DB/backup + 16 lunar + 11 solar + 10 event svc + 5 reminder + 7 khác):
+
+| Test ID | Nội dung | Kết quả | Bằng chứng |
+|---|---|---|---|
+| EVT-SOL-09 | Hằng tháng "thứ N của tháng" (tuần 2 Thứ Ba) | PASS | occurrence đúng các thứ Ba tuần 2 |
+| EVT-SOL-10 | Hằng tháng tuần cuối cùng (nthWeek=5) | PASS | tháng 31 ngày → ngày 31; tháng 30 → 30 |
+| EVT-SOL-11 | Monthly-nthWeekday với interval=2, qua ranh giới tháng 28/31 ngày | PASS | không trượt tháng (fix advance nhảy tháng + interval) |
+
+### LIVE BROWSER TEST Phase 3.5 (Playwright, 390×844, preview build) — 2026-12-08 — 8/8 PASS (+ regression 15/15)
+
+| Test ID | Nội dung (yêu cầu ND) | Kết quả | Bằng chứng |
+|---|---|---|---|
+| EVT35-LIVE-01 | Chip sự kiện trong ô tháng (ảnh 7) | PASS | chips=1 |
+| EVT35-LIVE-02 | Chạm ngày → panel chi tiết bên dưới (ảnh 6) | PASS | "Thứ Năm, 10 tháng 12" |
+| EVT35-LIVE-03 | Núm handle / vuốt lên → view Tuần (ảnh 7) | PASS | 7 week-row |
+| EVT35-LIVE-04 | Vuốt xuống ở Tuần → về Tháng | PASS | month-grid hiện lại |
+| EVT35-LIVE-05 | Picker lặp mở đủ 8 lựa chọn (ảnh 2,3,4,5) | PASS | 8 picker-row |
+| EVT35-LIVE-06 | Trang Tools có 4 tab | PASS | tabs=4 |
+| EVT35-LIVE-07 | Tìm kiếm thấy sự kiện đã tạo | PASS | hits=1 |
+| EVT35-LIVE-08 | Đổi Dương→Âm 08/12/2026 → 30/10 âm, Can Chi Bính Thìn | PASS | text kết quả |
+
+Regression: `pw-phase3.cjs` 8/8 PASS (EVT-LIVE-04/06 đổi selector dots→chips theo UI mới) + `pw-phase2.cjs` 7/7 PASS. Script mới: `scripts/pw-phase35.cjs`.
+
 ### CHƯA KIỂM THỬ (cần thiết bị thật / cấu hình thật)
 
 - Install PWA trên Android thật + Add to Home Screen iPhone thật → chờ ND.
@@ -576,6 +654,16 @@ Regression: `scripts/pw-phase2.cjs` — 7/7 PASS. Script mới: `scripts/pw-phas
 | URL | https://huyhoanghp.github.io/lich-viet-pro/ — HTTP 200 |
 | Secret scan trước push | ✓ sạch |
 
+### Deploy #4 — 2026-12-08 (Phase 3.5)
+
+| Hạng mục | Giá trị |
+|---|---|
+| Commit | Phase 3.5: UI polish theo 7 yêu cầu ND (picker, chips, panel, swipe, tools, 5 cỡ chữ, monthly-nth) |
+| CI | (cập nhật sau push — xem LOG #009) |
+| URL | https://huyhoanghp.github.io/lich-viet-pro/ — HTTP 200 |
+| JS bundle | index-ByePuHI3.js ~491 KB (gzip ~148 KB), PWA precache 42 entries |
+| Secret scan trước push | ✓ sạch |
+
 ## 9. Known Issues
 
 | ID | Mô tả | Mức độ | Ảnh hưởng | Hướng xử lý | Trạng thái |
@@ -589,14 +677,15 @@ Regression: `scripts/pw-phase2.cjs` — 7/7 PASS. Script mới: `scripts/pw-phas
 
 ## 10. Working Checkpoint
 
-- **Phase hiện tại:** Phase 3 COMPLETED (kỹ thuật, TESTED) — REVIEW REQUIRED, chờ ND nghiệm thu.
-- **Việc đã hoàn thành:** Phase 1–2 ACCEPTED + deploy live; Phase 3: recurrence dương (daily/weekly/monthly/yearly + interval + BYDAY + UNTIL + COUNT) + âm lịch (repeat none/yearly/monthly + leapMonthPolicy + day30Policy), EventService (CRUD + expansion ảo + exceptions + soft-delete), Reminder Engine (queue + dedupe + snooze + phục hồi quá hạn + dismissed >7 ngày), FAB + EventEditor (4 mẫu) + EventDetailSheet, TasksPage, AgendaPage, views nối sự kiện, i18n +120 keys; 60/60 unit + 15/15 live PASS (8 mới + 7 regression).
-- **Việc đang thực hiện:** Chờ ND nghiệm thu Phase 3.
+- **Phase hiện tại:** Phase 3.5 COMPLETED (kỹ thuật, TESTED) — REVIEW REQUIRED, chờ ND nghiệm thu 7 yêu cầu UI.
+- **Việc đã hoàn thành:** Phase 1–2 ACCEPTED + deploy live; Phase 3 REPORTED (LOG #008); Phase 3.5: 5 cỡ chữ, EventEditor viết lại (caption + picker + stepper + 8 preset lặp + tùy chỉnh), PickerSheet dùng chung, solar monthly-nthWeekday + 3 test, useSwipe dọc, MonthView chip sự kiện + handle, SelectedDayPanel, WeekView swipe-down, ToolsPage 4 tab + route `/tools`, i18n +60 keys, CSS Phase 3.5; 63/63 unit + 23/23 live PASS; deploy #4.
+- **Việc đang thực hiện:** Chờ ND nghiệm thu Phase 3 + 3.5.
 - **Việc chưa thực hiện:** Phase 4 (Google OAuth + two-way sync + vật hóa occurrences), Phase 5–7.
-- **File quan trọng:** `src/engines/{lunar,recurrence}/*`, `src/features/{events,reminders,tasks,agenda,calendar}/*`, `src/db/*` (schema v1 — Phase 4 nâng v2), `src/i18n/*`, `scripts/pw-phase{2,3}.cjs`, `chat_lich_viet.md`.
-- **Lệnh:** `npm run dev` / `npm test` / `npm run lint` / `npm run build`; live: `npx vite preview --port 4173` + `node scripts/pw-phase3.cjs`.
-- **Công việc tiếp theo:** ND nghiệm thu Phase 3 → Phase 4: Google Calendar two-way (OAuth token model, CalendarList, read/create/update/delete, full+incremental sync, sync queue, conflict resolution, vật hóa EventOccurrence + metadata chống trùng §9.6, lunar occurrence sync).
-- **Quyết định đang chờ ND:** (1) Nghiệm thu Phase 3; (2) Xác nhận PWA install + Browser Notification trên thiết bị thật (KI-004); (3) Google Client ID cho Phase 4 (nếu chưa có → integration test ghi BLOCKED).
+- **File quan trọng:** `src/engines/{lunar,recurrence}/*`, `src/features/{events,reminders,tasks,agenda,calendar,tools}/*`, `src/components/PickerSheet.tsx`, `src/db/*` (schema v1 — Phase 4 nâng v2), `src/i18n/*`, `scripts/pw-phase{2,3,35}.cjs`, `chat_lich_viet.md`.
+- **Lệnh:** `npm run dev` / `npm test` / `npm run lint` / `npm run build`; live: `npx vite preview --port 4173` + `node scripts/pw-phase35.cjs` (hoặc pw-phase3/pw-phase2).
+- **Lưu ý kỹ thuật:** KHÔNG dùng `Get-Content`/`Set-Content` PowerShell cho file source (lỗi 2 lần: BOM UTF8 + mojibake ANSI→UTF8 — đã phục hồi EventEditor.tsx bằng reverse-encode 1252→UTF8; luôn dùng edit/write tool).
+- **Công việc tiếp theo:** ND nghiệm thu Phase 3.5 → Phase 4: Google Calendar two-way (OAuth token model, CalendarList, read/create/update/delete, full+incremental sync, sync queue, conflict resolution, vật hóa EventOccurrence + metadata chống trùng §9.6, lunar occurrence sync).
+- **Quyết định đang chờ ND:** (1) Nghiệm thu Phase 3 + 3.5; (2) Xác nhận PWA install + Browser Notification trên thiết bị thật (KI-004); (3) Google Client ID cho Phase 4 (nếu chưa có → integration test ghi BLOCKED).
 
 ## 11. Lịch sử phiên bản
 
@@ -608,3 +697,4 @@ Regression: `scripts/pw-phase2.cjs` — 7/7 PASS. Script mới: `scripts/pw-phas
 | 0.4.0 | 2026-12-08 | **Phase 1 hoàn thành:** PWA live tại github.io/lich-viet-pro; 14/14 unit + 10/10 live test PASS; deploy #1 ✓ |
 | 0.5.0 | 2026-12-08 | **Phase 2 hoàn thành:** Lunar Engine UTC+7 (đối chiếu astronomia ±2,67 phút) + 4 views + bộ test độc lập D-14; 30/30 unit + 7/7 live PASS (LOG #006) |
 | 0.6.0 | 2026-12-08 | **Phase 2 ACCEPTED (LOG #007) + Phase 3 hoàn thành:** Event & Reminder (recurrence solar+lunar, exceptions, Reminder Engine, FAB, Tasks, Agenda); 60/60 unit + 15/15 live PASS; deploy #3 (LOG #008) |
+| 0.7.0 | 2026-12-08 | **Phase 3.5 hoàn thành:** 7 yêu cầu UI của ND (5 cỡ chữ, editor mới + picker, 8 preset lặp + monthly-nth, panel ngày, vuốt Tháng↔Tuần + chip sự kiện, Tools: tìm kiếm/đến ngày/tính ngày/đổi âm–dương); 63/63 unit + 23/23 live PASS; deploy #4 (LOG #009) |

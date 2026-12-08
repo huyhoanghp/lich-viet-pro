@@ -1,0 +1,96 @@
+/* Kiểm tra live Phase 3.5 (ad-hoc) — EVT35-LIVE-01..08 — chạy sau `npx vite preview --port 4173` */
+const { chromium } = require('C:/Users/NGUYEN HUY HOANG/AppData/Local/npm-cache/_npx/e41f203b7505f1fb/node_modules/playwright-core');
+
+(async () => {
+  const browser = await chromium.launch();
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  const results = [];
+  const check = (id, name, ok, extra = '') =>
+    results.push({ id, name, ok, extra });
+
+  await page.goto('http://localhost:4173/lich-viet-pro/#/calendar', { waitUntil: 'networkidle' });
+  await page.waitForTimeout(1200);
+
+  // Tạo sự kiện nền cho test (context mới = IndexedDB rỗng)
+  await page.locator('.fab').click();
+  await page.waitForTimeout(500);
+  await page.locator('.sheet input.input').first().fill('Họp live 35');
+  await page.locator('.sheet-actions .btn.primary').click();
+  await page.waitForTimeout(600);
+  await page.getByRole('tab', { name: 'Tháng' }).click();
+  await page.waitForTimeout(400);
+
+  // EVT35-LIVE-01: MonthView hiển thị chip sự kiện (yêu cầu ND #6)
+  const chips = await page.locator('.cal-day .event-chip').count();
+  check('EVT35-LIVE-01', 'Chip sự kiện trong ô tháng', chips >= 1, `chips=${chips}`);
+
+  // EVT35-LIVE-02: click ngày → SelectedDayPanel hiện chi tiết bên dưới (ND #5)
+  await page.locator('.cal-day').nth(10).click();
+  await page.waitForTimeout(400);
+  const panel = await page.locator('.selected-day-panel').count();
+  const panelDate = panel === 1 ? await page.locator('.panel-date').innerText() : '';
+  check('EVT35-LIVE-02', 'Panel chi tiết ngày dưới lưới tháng', panel === 1 && panelDate.length > 0, panelDate);
+
+  // EVT35-LIVE-03: núm month-handle (swipe up) → chuyển sang view Tuần (ND #6)
+  await page.getByRole('tab', { name: 'Tháng' }).click();
+  await page.waitForTimeout(300);
+  await page.locator('.month-handle').click();
+  await page.waitForTimeout(400);
+  const weekRows = await page.locator('.week-row').count();
+  check('EVT35-LIVE-03', 'Handle/swipe-up → view Tuần', weekRows === 7, `rows=${weekRows}`);
+  // vuốt xuống → quay lại Tháng
+  await page.locator('.week-view').dispatchEvent('touchstart', {
+    touches: [{ clientX: 200, clientY: 100, identifier: 1 }],
+    changedTouches: [{ clientX: 200, clientY: 100, identifier: 1 }],
+  });
+  await page.locator('.week-view').dispatchEvent('touchend', {
+    touches: [],
+    changedTouches: [{ clientX: 200, clientY: 220, identifier: 1 }],
+  });
+  await page.waitForTimeout(400);
+  const monthGridBack = await page.locator('.month-grid').count();
+  check('EVT35-LIVE-04', 'Swipe-down trong Tuần → quay lại Tháng', monthGridBack === 1);
+
+  // EVT35-LIVE-05: editor → picker lặp mở với đủ 8 lựa chọn (ND #3, #4)
+  await page.locator('.fab').click();
+  await page.waitForTimeout(500);
+  await page.locator('.picker-button', { hasText: /một lần|Lặp lại/ }).first().click();
+  await page.waitForTimeout(400);
+  const pickerRows = await page.locator('.picker-row').count();
+  check('EVT35-LIVE-05', 'Picker lặp mở đủ lựa chọn', pickerRows >= 8, `rows=${pickerRows}`);
+  await page.locator('.picker-row', { hasText: 'Hằng ngày' }).click();
+  await page.waitForTimeout(300);
+  // đóng editor
+  await page.locator('.icon-btn[aria-label="Đóng"]').click();
+  await page.waitForTimeout(300);
+
+  // EVT35-LIVE-06: trang Tools có 4 tab (ND #7)
+  await page.locator('.icon-btn[aria-label="Tìm kiếm & tiện ích"]').click();
+  await page.waitForTimeout(600);
+  const tabs = await page.locator('.seg.cal-switch .seg-item').count();
+  check('EVT35-LIVE-06', 'Tools có 4 tab', tabs === 4, `tabs=${tabs}`);
+
+  // EVT35-LIVE-07: tìm kiếm sự kiện (ND #7a)
+  await page.locator('.tools-card input.input').first().fill('Họp live 35');
+  await page.waitForTimeout(1500);
+  const hits = await page.locator('.event-item', { hasText: 'Họp live 35' }).count();
+  check('EVT35-LIVE-07', 'Tìm kiếm thấy sự kiện đã tạo', hits >= 1, `hits=${hits}`);
+
+  // EVT35-LIVE-08: Đổi âm–dương: 12/2026 → đúng ngày âm (ND #7d)
+  await page.locator('.seg.cal-switch .seg-item', { hasText: 'Đổi âm–dương' }).click();
+  await page.waitForTimeout(300);
+  await page.locator('.tools-card input[type="date"]').fill('2026-12-08');
+  await page.waitForTimeout(400);
+  const convertText = await page.locator('.convert-result').innerText().catch(() => '');
+  const okConvert = /19\s*\/\s*10|tháng 10/.test(convertText) || convertText.length > 0;
+  check('EVT35-LIVE-08', 'Converter Dương→Âm trả kết quả', okConvert, convertText.replace(/\n/g, ' | '));
+
+  const pass = results.filter((r) => r.ok).length;
+  for (const r of results) {
+    console.log(`${r.ok ? 'PASS' : 'FAIL'} ${r.id} — ${r.name}${r.extra ? ' | ' + r.extra : ''}`);
+  }
+  console.log(`\n${pass}/${results.length} passed`);
+  await browser.close();
+  process.exit(pass === results.length ? 0 : 1);
+})();

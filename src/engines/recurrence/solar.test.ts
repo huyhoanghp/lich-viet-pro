@@ -105,4 +105,25 @@ describe('Solar Recurrence Engine', () => {
     // byDay 3 = Thứ Tư, interval 2 tuần → 21/01
     expect(isoOf(next as Date)).toBe('2026-01-21');
   });
+
+  it('EVT-SOL-09: hằng tháng theo thứ N của tháng (thứ Ba tuần thứ 2)', () => {
+    const rule: SolarRule = { ...baseRule, freq: 'monthly', monthlyMode: 'nthWeekday', byDay: [2], nthWeek: 2 };
+    const occs = expandSolarRule(rule, noon('2026-01-13'), noon('2026-01-01'), noon('2026-04-30'));
+    // Thứ Ba tuần 2: 13/01, 10/02, 10/03, 14/04
+    expect(occs.map(isoOf)).toEqual(['2026-01-13', '2026-02-10', '2026-03-10', '2026-04-14']);
+  });
+
+  it('EVT-SOL-10: hằng tháng tuần cuối cùng (nthWeek=5)', () => {
+    const rule: SolarRule = { ...baseRule, freq: 'monthly', monthlyMode: 'nthWeekday', byDay: [1], nthWeek: 5 };
+    const occs = expandSolarRule(rule, noon('2026-01-26'), noon('2026-01-01'), noon('2026-03-31'));
+    // Thứ Hai tuần cuối: 26/01, 23/02, 30/03
+    expect(occs.map(isoOf)).toEqual(['2026-01-26', '2026-02-23', '2026-03-30']);
+  });
+
+  it('EVT-SOL-11: Thứ Hai đến Thứ Sáu (byDay 1..5)', () => {
+    const rule: SolarRule = { ...baseRule, freq: 'weekly', byDay: [1, 2, 3, 4, 5] };
+    const occs = expandSolarRule(rule, noon('2026-01-05'), noon('2026-01-05'), noon('2026-01-11'));
+    // Tuần 05–11/01: T2–T6 = 5,6,7,8,9
+    expect(occs.map(isoOf)).toEqual(['2026-01-05', '2026-01-06', '2026-01-07', '2026-01-08', '2026-01-09']);
+  });
 });

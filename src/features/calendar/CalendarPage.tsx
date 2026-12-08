@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useI18n } from '../../i18n';
 import { useSettings } from '../settings/SettingsContext';
 import { MonthView } from './MonthView';
@@ -9,6 +10,7 @@ import { Fab } from '../../components/Fab';
 import { EventEditor, type EditingTarget } from '../events/EventEditor';
 import { EventDetailSheet } from '../events/EventDetailSheet';
 import { groupEventsByDate, useEventRange } from '../events/useEvents';
+import { lunarDayInfo } from './lunarDisplay';
 import type { EventDisplay } from '../events/eventService';
 import type { TranslationKey } from '../../i18n';
 
@@ -45,6 +47,22 @@ export function CalendarPage(): React.JSX.Element {
   const [editing, setEditing] = useState<EditingTarget | null>(null);
   const [detail, setDetail] = useState<EventDisplay | null>(null);
 
+  // ToolsPage "Đến ngày" điều hướng về /calendar?date=YYYY-MM-DD
+  const [searchParams, setSearchParams] = useSearchParams();
+  const jumpDate = searchParams.get('date');
+  const [appliedJump, setAppliedJump] = useState<string | null>(null);
+  if (jumpDate && jumpDate !== appliedJump) {
+    const d = new Date(`${jumpDate}T12:00:00`);
+    setAppliedJump(jumpDate);
+    if (!Number.isNaN(d.getTime())) {
+      setAnchor(d);
+      setSelected(d);
+    }
+  }
+  useEffect(() => {
+    if (jumpDate) setSearchParams({}, { replace: true });
+  }, [jumpDate, setSearchParams]);
+
   // Khoảng nạp sự kiện theo view hiện hành (thêm biên ±7 ngày cho an toàn)
   const range = useMemo((): [Date, Date] => {
     switch (view) {
@@ -64,6 +82,11 @@ export function CalendarPage(): React.JSX.Element {
 
   const events = useEventRange(range[0], range[1]);
   const eventsByDate = useMemo(() => groupEventsByDate(events), [events]);
+  const navigate = useNavigate();
+  const { formatTime } = useI18n();
+
+  const selectedKey = `${selected.getFullYear()}-${`${selected.getMonth() + 1}`.padStart(2, '0')}-${`${selected.getDate()}`.padStart(2, '0')}`;
+  const selectedEvents = eventsByDate.get(selectedKey) ?? [];
 
   const goToday = useCallback(() => {
     const now = new Date();
@@ -133,6 +156,14 @@ export function CalendarPage(): React.JSX.Element {
             <div className="page-sub">{periodTitle}</div>
           </div>
           <div className="header-actions">
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={t('tools.openTools')}
+              onClick={() => navigate('/tools')}
+            >
+              🔍
+            </button>
             <button type="button" className="icon-btn" aria-label={t('calendar.today')} onClick={goToday}>
               •
             </button>
@@ -167,14 +198,24 @@ export function CalendarPage(): React.JSX.Element {
       </div>
 
       {view === 'month' && (
-        <MonthView
-          anchor={anchor}
-          selected={selected}
-          onSelect={(d) => setSelected(d)}
-          onPrev={prev}
-          onNext={next}
-          eventsByDate={eventsByDate}
-        />
+        <>
+          <MonthView
+            anchor={anchor}
+            selected={selected}
+            onSelect={(d) => setSelected(d)}
+            onPrev={prev}
+            onNext={next}
+            onSwipeUp={() => setView('week')}
+            eventsByDate={eventsByDate}
+            onEventClick={setDetail}
+          />
+          <SelectedDayPanel
+            date={selected}
+            events={selectedEvents}
+            onEventClick={setDetail}
+            formatTime={formatTime}
+          />
+        </>
       )}
       {view === 'day' && (
         <DayView
@@ -194,6 +235,7 @@ export function CalendarPage(): React.JSX.Element {
           }}
           onPrev={prev}
           onNext={next}
+          onSwipeDown={() => setView('month')}
           eventsByDate={eventsByDate}
         />
       )}
@@ -231,5 +273,60 @@ export function CalendarPage(): React.JSX.Element {
         }}
       />
     </>
+  );
+}
+
+interface PanelProps {
+  date: Date;
+  events: EventDisplay[];
+  onEventClick: (ev: EventDisplay) => void;
+  formatTime: (d: Date) => string;
+}
+
+/**
+ * Panel dưới lưới tháng: chi tiết ngày đang chọn (âm lịch + danh sách sự
+ * kiện) — yêu cầu ND hình 6: click ngày bất kỳ → hiện chi tiết bên dưới.
+ */
+function SelectedDayPanel({ date, events, onEventClick, formatTime }: PanelProps): React.JSX.Element {
+  const { t, language } = useI18n();
+  const dateKey = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+  const info = useMemo(() => lunarDayInfo(date, 7), [dateKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const locale = language === 'vi' ? 'vi-VN' : 'en-US';
+  const headDate = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' }).format(date);
+
+  return (
+    <div className="card selected-day-panel" role="region" aria-label={headDate}>
+      <div className="panel-head">
+        <div className="panel-date">{headDate}</div>
+        <div className="panel-lunar">
+          {t('dashboard.lunarDate', { day: info.lunar.day, month: info.lunar.month, year: info.lunar.year })}
+          {info.lunar.isLeapMonth && t('dashboard.lunarLeap')}
+        </div>
+      </div>
+      {events.length === 0 ? (
+        <div className="panel-empty">{t('event.panelNoEvents')}</div>
+      ) : (
+        <ul className="event-list">
+          {events.map((ev) => (
+            <li key={ev.id}>
+              <button type="button" className="event-item" onClick={() => onEventClick(ev)}>
+                <span className="event-bar" style={{ background: ev.color ?? '#2563EB' }} />
+                <span className="event-main">
+                  <span className="event-title">{ev.title}</span>
+                  <span className="event-sub">
+                    {ev.allDay
+                      ? t('dashboard.allDay')
+                      : `${formatTime(new Date(ev.start.length === 10 ? `${ev.start}T09:00:00` : ev.start))}${
+                          ev.end.length > 10 ? ` – ${formatTime(new Date(ev.end))}` : ''
+                        }`}
+                    {ev.location ? ` · ${ev.location}` : ''}
+                  </span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

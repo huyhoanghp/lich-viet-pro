@@ -84,6 +84,10 @@ export interface EventInput {
     freq: 'daily' | 'weekly' | 'monthly' | 'yearly';
     interval: number;
     byDay?: number[];
+    /** Monthly: 'sameDate' (mặc định, cùng ngày) | 'nthWeekday' (thứ N của tháng) */
+    monthlyMode?: 'sameDate' | 'nthWeekday';
+    /** Monthly-nthWeekday: tuần thứ N (1–4), 5 = tuần cuối */
+    nthWeek?: number;
     until: string | null;
     count: number | null;
   };
