@@ -30,6 +30,16 @@
   --radius-sheet: 24px;
   --nav-height: 64px;
 
+  /* Alias tên cũ dùng rải rác trong app.css — tự theo theme (var tham chiếu động) */
+  --text: var(--text-1);
+  --text-sub: var(--text-2);
+  --bg-card: var(--surface);
+  --bg-subtle: var(--surface-2);
+  --accent: var(--primary);
+  --accent-soft: var(--primary-soft);
+
+  color-scheme: light;
+
   /* Font scale (Settings: Nhỏ/Vừa/Lớn/Rất lớn/Cực lớn) */
   font-size: 16px;
 }
@@ -58,6 +68,7 @@ html[data-theme='dark'] {
   --success-soft: #12281f;
   --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.4);
   --shadow-fab: 0 6px 16px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
 }
 
 /* 8 màu chủ đạo (doc XII.5) — light */
@@ -100,6 +111,7 @@ html[data-theme='dark'][data-primary='neutral'] { --primary: #94a3b8; --primary-
     --success-soft: #12281f;
     --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.4);
     --shadow-fab: 0 6px 16px rgba(0, 0, 0, 0.5);
+    color-scheme: dark;
   }
   /* primary palettes cho theme system-dark */
   html[data-theme='system'][data-primary='blue'] { --primary: #6b9bff; --primary-soft: #1b2740; --on-primary: #0b1220; }

@@ -254,6 +254,29 @@
 
 **Trạng thái:** REPORTED
 
+### LOG #010 — 2026-12-08
+
+**Người gửi:** Agent
+
+**Loại tương tác:** Report (Phase 3.6 — Sửa 5 lỗi ND + tự audit)
+
+**Nội dung gửi ND:**
+- Xử lý xong 5 phản hồi (kèm hình 6–10):
+  1. **Tab Tuần xô lệch khi vuốt ngang** (hình 8): (a) gốc rễ thật do `.week-row { width:100% }` + margin card 1rem×2 → thẻ rộng hơn màn hình 32px (tồn tại từ Phase 2, font lớn thấy rõ); (b) thêm `touch-action: pan-y` + `overflow-x: hidden` cho view có vuốt; (c) `html/body overflow-x: hidden` chặn tràn ngang toàn cục. Audit AUD-04: 3 lần vuốt liên tiếp → 0/7 dòng tràn.
+  2. **Hiểu lại vuốt Tháng (hình 6/7)** — làm đúng ý mới: **3 trạng thái**: *co gọn* (mặc định, mỗi tuần 1 dòng, chấm màu — hình 6) → *vuốt nhẹ xuống* = **giãn** (ô cao, chip tên sự kiện — hình 7) → *vuốt lên* từ giãn = co gọn; *vuốt lên* từ co gọn = **co còn 1 dòng** (7 ngày tuần đang chọn nằm ngang) → *vuốt nhẹ xuống* từ 1 dòng = giãn lại. Núm handle chạm được ở mọi trạng thái; ở trạng thái 1 dòng, nút ‹ › chuyển theo tuần.
+  3. **Dark mode mờ/khó đọc** (hình 9): tìm ra **gốc rễ** — app.css dùng tên biến `--text/--text-sub/--bg-card/--bg-subtle/--accent` không tồn tại trong tokens (chỉ có `--text-1/--surface/...`) → mọi chỗ dùng biến "ma" luôn rơi về fallback màu SÁNG kể cả dark. Fix bằng alias trong tokens.css (tự theo theme cả 3 cơ chế light/dark/system) + `color-scheme: dark` cho control native + `.input` style thống nhất theo token + xóa 2 block dark-hardcode thừa. Audit AUD-02: tương phản picker label = **14.58:1** (chuẩn WCAG AA ≥ 4.5).
+  4. **Lặp tùy chỉnh hiện dạng mã**: 3 chỗ dựng key i18n động sai (`event.customFreqDaily` — key thật là `customFreqDay`) → hiển thị nguyên văn "event.customFreqDaily". Fix bằng helper `freqKey()` + dòng tóm tắt custom dựng câu hoàn chỉnh ("Lặp lại mỗi 2 tuần vào Thứ Ba…"). Thêm script `check-i18n-keys.cjs` quét toàn bộ key t()/động — 0 key thiếu.
+  5. **Tools sai lệch khi chữ lớn** (hình 10): do `.seg` tab không co được → tràn ngang → trang bị cuộn ngang lệch trái. Fix `flex-wrap` + `min-width:0` + text-ellipsis + overflow-x hidden. Audit AUD-03: cỡ Cực lớn → 0px tràn.
+- **Tự audit phát hiện thêm & đã xử lý:** (1) `.week-row` tràn 32px (nêu trên — lỗi ẩn từ Phase 2); (2) alias biến thiếu ở tokens; (3) 3 màu hard-code `#dc2626`/`#cbd5e1` → đổi sang token (dark đúng); (4) `useSwipe` mất trạng thái khi re-render (dùng object thường → chuyển `useRef`); (5) script test cũ còn selector dots/chips lệch UI mới.
+- Kiểm thử: **63/63 unit + 30/30 live** (10 pw-phase35 + 8 pw-phase3 + 7 pw-phase2 + 5 audit mới `pw-audit36.cjs`) PASS; tsc/eslint/build sạch.
+- Deploy #5 (chi tiết §8).
+
+**Rủi ro:** không mới. Vuốt dọc trên lưới Tháng chặn cuộn trang từ lưới (`touch-action: none`) — cuộn trang thực hiện bằng khu panel/danh sách bên dưới.
+
+**Quyết định chờ ND:** Nghiệm thu Phase 3.6 → duyệt Phase 4.
+
+**Trạng thái:** REPORTED
+
 ## 5. Báo cáo thực hiện theo từng Phase
 
 ### PHASE 0 — DISCOVERY & PROJECT SETUP
@@ -369,6 +392,22 @@
 **Kết luận:** Phase 3.5 hoàn thành kỹ thuật. **63/63 unit + 23/23 live PASS** (8 mới pw-phase35 + 8 pw-phase3 + 7 pw-phase2 regression).
 
 **Trạng thái nghiệm thu:** REPORTED — chờ ND (LOG #009)
+
+### PHASE 3.6 — SỬA 5 LỖI ND + TỰ AUDIT (hình 6–10)
+
+**Mục tiêu:** Xử lý 5 phản hồi: week swipe xô lệch, làm lại co/giãn tháng đúng ý, dark mode mờ, lặp tùy chỉnh dạng mã, Tools tràn khi chữ lớn; tự audit lỗi ẩn.
+
+**Công việc đã thực hiện:**
+- **MonthView 3 trạng thái** (`compact | expanded | strip`): compact = 1 dòng/tuần + chấm (hình 6, mặc định); swipe nhẹ xuống = giãn (chip tên sự kiện, ô cao — hình 7); swipe lên = co (expanded→compact→strip 1 dòng 7 ngày ngang); swipe xuống từ strip = giãn lại; handle chạm được; ở strip, ‹› chuyển tuần. `touch-action: none` trên lưới để cử chỉ dọc không xung đột cuộn trang.
+- **Dark mode gốc rễ:** alias token trong `tokens.css` (`--text→--text-1`, `--text-sub→--text-2`, `--bg-card→--surface`, `--bg-subtle→--surface-2`, `--accent→--primary`) + `color-scheme` light/dark; `.input` thống nhất (border/bg/text theo token); xóa 2 block dark-hardcode; đổi màu cứng → token.
+- **Week swipe:** sửa `.week-row` tràn 32px (width:100%+margin → align-self:stretch); `touch-action: pan-y` + `overflow-x: hidden` cho week/day view; `html,body overflow-x: hidden`.
+- **i18n:** helper `freqKey()` sửa 3 chỗ key động sai; tóm tắt custom hoàn chỉnh; script `scripts/check-i18n-keys.cjs` (0 key thiếu); keys mới `month.expandHint/collapseHint/stripHint`.
+- **Tools chữ lớn:** `.seg` wrap + ellipsis; audit cỡ Cực lớn không tràn.
+- **useSwipe** dùng `useRef` (chống mất điểm chạm khi re-render).
+
+**Kết luận:** 63/63 unit + 30/30 live PASS (10 pw-phase35 + 8 pw-phase3 + 7 pw-phase2 + 5 audit `pw-audit36.cjs`: overflow ngang, contrast WCAG, week swipe, input dark). Version 0.8.0.
+
+**Trạng thái nghiệm thu:** REPORTED — chờ ND (LOG #010)
 
 ## 6. Nhật ký quyết định kỹ thuật (ADR)
 
@@ -597,6 +636,30 @@ Thêm 3 test recurrence (tổng 63: 14 DB/backup + 16 lunar + 11 solar + 10 even
 
 Regression: `pw-phase3.cjs` 8/8 PASS (EVT-LIVE-04/06 đổi selector dots→chips theo UI mới) + `pw-phase2.cjs` 7/7 PASS. Script mới: `scripts/pw-phase35.cjs`.
 
+### LIVE BROWSER TEST Phase 3.6 (Playwright, 390×844, preview build) — 2026-12-08 — 10/10 + audit 5/5 PASS (+ regression 15/15)
+
+| Test ID | Nội dung | Kết quả | Bằng chứng |
+|---|---|---|---|
+| EVT35-LIVE-01 | Mặc định compact + chấm sự kiện (hình 6) | PASS | dots=1, mode-compact |
+| EVT35-LIVE-02 | Chạm ngày → panel chi tiết bên dưới | PASS | "Thứ Năm, 10 tháng 12" |
+| EVT35-LIVE-03 | Handle → giãn (chip tên sự kiện, hình 7) | PASS | chips=1, mode-expanded |
+| EVT35-LIVE-04a | Vuốt lên: giãn → co gọn | PASS | mode-compact |
+| EVT35-LIVE-04b | Vuốt lên: co còn 1 dòng (7 ngày ngang) | PASS | week-strip, 7 ô |
+| EVT35-LIVE-04c | Vuốt nhẹ xuống từ 1 dòng → tháng gọn | PASS | mode-compact |
+| EVT35-LIVE-05..08 | Picker 8 lựa chọn / Tools 4 tab / Tìm kiếm / Đổi âm–dương | PASS | như Phase 3.5 |
+
+**AUDIT tự động (`scripts/pw-audit36.cjs`, dark + cỡ Cực lớn):**
+
+| Audit ID | Nội dung | Kết quả | Bằng chứng |
+|---|---|---|---|
+| AUD-01 | Trang Lịch không tràn ngang | PASS | scrollWidth 390 = clientWidth 390 |
+| AUD-02 | Tương phản picker label dark | PASS | 14.58:1 (WCAG AA ≥ 4.5) |
+| AUD-03 | Tools không tràn ngang ở Cực lớn | PASS | sw=cw=390 |
+| AUD-04 | 3 lần vuốt ngang Tuần → 0 dòng tràn viewport | PASS | overflowRows=0/7 (trước fix: 7/7 — bug ẩn width+margin) |
+| AUD-05 | Input editor có style token ở dark | PASS | color rgb(233,236,241) ≠ bg rgb(23,27,34) |
+
+Regression: `pw-phase3.cjs` 8/8 + `pw-phase2.cjs` 7/7 PASS.
+
 ### CHƯA KIỂM THỬ (cần thiết bị thật / cấu hình thật)
 
 - Install PWA trên Android thật + Add to Home Screen iPhone thật → chờ ND.
@@ -665,6 +728,15 @@ Regression: `pw-phase3.cjs` 8/8 PASS (EVT-LIVE-04/06 đổi selector dots→chip
 | JS bundle | ✓ 200 (index-ZjNZJmJ1.js), sw.js ✓ 200, PWA precache 42 entries |
 | Secret scan trước push | ✓ sạch |
 
+### Deploy #5 — 2026-12-08 (Phase 3.6)
+
+| Hạng mục | Giá trị |
+|---|---|
+| Commit | Phase 3.6: sửa 5 lỗi ND + tự audit (month 3 trạng thái, dark token alias, week overflow, i18n keys, tools wrap) |
+| CI | (cập nhật sau push — xem LOG #010) |
+| URL | https://huyhoanghp.github.io/lich-viet-pro/ — HTTP 200 |
+| Secret scan trước push | ✓ sạch |
+
 ## 9. Known Issues
 
 | ID | Mô tả | Mức độ | Ảnh hưởng | Hướng xử lý | Trạng thái |
@@ -678,15 +750,15 @@ Regression: `pw-phase3.cjs` 8/8 PASS (EVT-LIVE-04/06 đổi selector dots→chip
 
 ## 10. Working Checkpoint
 
-- **Phase hiện tại:** Phase 3.5 COMPLETED (kỹ thuật, TESTED) — REVIEW REQUIRED, chờ ND nghiệm thu 7 yêu cầu UI.
-- **Việc đã hoàn thành:** Phase 1–2 ACCEPTED + deploy live; Phase 3 REPORTED (LOG #008); Phase 3.5: 5 cỡ chữ, EventEditor viết lại (caption + picker + stepper + 8 preset lặp + tùy chỉnh), PickerSheet dùng chung, solar monthly-nthWeekday + 3 test, useSwipe dọc, MonthView chip sự kiện + handle, SelectedDayPanel, WeekView swipe-down, ToolsPage 4 tab + route `/tools`, i18n +60 keys, CSS Phase 3.5; 63/63 unit + 23/23 live PASS; deploy #4.
-- **Việc đang thực hiện:** Chờ ND nghiệm thu Phase 3 + 3.5.
+- **Phase hiện tại:** Phase 3.6 COMPLETED (kỹ thuật, TESTED) — REVIEW REQUIRED, chờ ND nghiệm thu 5 lỗi sửa + audit.
+- **Việc đã hoàn thành:** Phase 1–2 ACCEPTED; Phase 3 REPORTED (LOG #008); Phase 3.5 REPORTED (LOG #009); Phase 3.6: MonthView 3 trạng thái (co gọn/giãn/1 dòng — đúng lại ý ND hình 6/7), fix week swipe xô lệch (width+margin bug ẩn Phase 2 + touch-action), dark mode fix gốc rễ (token alias + color-scheme + .input thống nhất), i18n key động sai → freqKey + check-i18n-keys.cjs, Tools .seg wrap, useSwipe useRef; 63/63 unit + 30/30 live PASS; deploy #5.
+- **Việc đang thực hiện:** Chờ ND nghiệm thu Phase 3 + 3.5 + 3.6.
 - **Việc chưa thực hiện:** Phase 4 (Google OAuth + two-way sync + vật hóa occurrences), Phase 5–7.
-- **File quan trọng:** `src/engines/{lunar,recurrence}/*`, `src/features/{events,reminders,tasks,agenda,calendar,tools}/*`, `src/components/PickerSheet.tsx`, `src/db/*` (schema v1 — Phase 4 nâng v2), `src/i18n/*`, `scripts/pw-phase{2,3,35}.cjs`, `chat_lich_viet.md`.
-- **Lệnh:** `npm run dev` / `npm test` / `npm run lint` / `npm run build`; live: `npx vite preview --port 4173` + `node scripts/pw-phase35.cjs` (hoặc pw-phase3/pw-phase2).
-- **Lưu ý kỹ thuật:** KHÔNG dùng `Get-Content`/`Set-Content` PowerShell cho file source (lỗi 2 lần: BOM UTF8 + mojibake ANSI→UTF8 — đã phục hồi EventEditor.tsx bằng reverse-encode 1252→UTF8; luôn dùng edit/write tool).
-- **Công việc tiếp theo:** ND nghiệm thu Phase 3.5 → Phase 4: Google Calendar two-way (OAuth token model, CalendarList, read/create/update/delete, full+incremental sync, sync queue, conflict resolution, vật hóa EventOccurrence + metadata chống trùng §9.6, lunar occurrence sync).
-- **Quyết định đang chờ ND:** (1) Nghiệm thu Phase 3 + 3.5; (2) Xác nhận PWA install + Browser Notification trên thiết bị thật (KI-004); (3) Google Client ID cho Phase 4 (nếu chưa có → integration test ghi BLOCKED).
+- **File quan trọng:** `src/engines/{lunar,recurrence}/*`, `src/features/{events,reminders,tasks,agenda,calendar,tools}/*`, `src/components/PickerSheet.tsx`, `src/styles/{tokens,app}.css`, `src/db/*` (schema v1 — Phase 4 nâng v2), `src/i18n/*`, `scripts/pw-phase{2,3,35}.cjs`, `scripts/pw-audit36.cjs`, `scripts/check-i18n-keys.cjs`, `chat_lich_viet.md`.
+- **Lệnh:** `npm run dev` / `npm test` / `npm run lint` / `npm run build` / `node scripts/check-i18n-keys.cjs`; live: `npx vite preview --port 4173` + `node scripts/pw-phase35.cjs` / `pw-phase3.cjs` / `pw-phase2.cjs` / `pw-audit36.cjs`.
+- **Lưu ý kỹ thuật:** (1) KHÔNG dùng `Get-Content`/`Set-Content` PowerShell cho file source (BOM + mojibake — dùng edit/write tool); (2) KHÔNG đặt `width:100%` cho phần tử có margin ngang (tràn 32px — AUD-04); (3) tên biến CSS phải có trong tokens.css (`--text-1/--surface/...`) — alias `--text/--bg-card/...` đã thêm ở tokens, component mới dùng thẳng token chuẩn; (4) key i18n động phải qua helper (`freqKey`, `event.nth${n}`) — chạy `check-i18n-keys.cjs` trước push.
+- **Công việc tiếp theo:** ND nghiệm thu → Phase 4: Google Calendar two-way (OAuth token model, CalendarList, CRUD, full+incremental sync, sync queue, conflict resolution, vật hóa EventOccurrence + metadata chống trùng §9.6, lunar occurrence sync).
+- **Quyết định đang chờ ND:** (1) Nghiệm thu Phase 3/3.5/3.6; (2) Xác nhận PWA install + Browser Notification trên thiết bị thật (KI-004); (3) Google Client ID cho Phase 4.
 
 ## 11. Lịch sử phiên bản
 
@@ -699,3 +771,4 @@ Regression: `pw-phase3.cjs` 8/8 PASS (EVT-LIVE-04/06 đổi selector dots→chip
 | 0.5.0 | 2026-12-08 | **Phase 2 hoàn thành:** Lunar Engine UTC+7 (đối chiếu astronomia ±2,67 phút) + 4 views + bộ test độc lập D-14; 30/30 unit + 7/7 live PASS (LOG #006) |
 | 0.6.0 | 2026-12-08 | **Phase 2 ACCEPTED (LOG #007) + Phase 3 hoàn thành:** Event & Reminder (recurrence solar+lunar, exceptions, Reminder Engine, FAB, Tasks, Agenda); 60/60 unit + 15/15 live PASS; deploy #3 (LOG #008) |
 | 0.7.0 | 2026-12-08 | **Phase 3.5 hoàn thành:** 7 yêu cầu UI của ND (5 cỡ chữ, editor mới + picker, 8 preset lặp + monthly-nth, panel ngày, vuốt Tháng↔Tuần + chip sự kiện, Tools: tìm kiếm/đến ngày/tính ngày/đổi âm–dương); 63/63 unit + 23/23 live PASS; deploy #4 (LOG #009) |
+| 0.8.0 | 2026-12-08 | **Phase 3.6 hoàn thành:** sửa 5 lỗi ND (week swipe, co/giãn tháng 3 trạng thái đúng hình 6/7, dark mode token alias, lặp tùy chỉnh dạng mã, Tools chữ lớn) + tự audit 5 lỗi ẩn (week-row tràn 32px, useSwipe useRef, màu hard-code); 63/63 unit + 30/30 live PASS; deploy #5 (LOG #010) |

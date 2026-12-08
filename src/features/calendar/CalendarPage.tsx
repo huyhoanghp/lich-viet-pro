@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useI18n } from '../../i18n';
 import { useSettings } from '../settings/SettingsContext';
-import { MonthView } from './MonthView';
+import { MonthView, type MonthMode } from './MonthView';
 import { DayView } from './DayView';
 import { WeekView } from './WeekView';
 import { YearView } from './YearView';
@@ -43,6 +43,7 @@ export function CalendarPage(): React.JSX.Element {
   const [view, setView] = useState<View>(settings.defaultCalendarView === 'agenda' ? 'month' : settings.defaultCalendarView);
   const [anchor, setAnchor] = useState<Date>(() => new Date());
   const [selected, setSelected] = useState<Date>(() => new Date());
+  const [monthMode, setMonthMode] = useState<MonthMode>('compact');
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<EditingTarget | null>(null);
   const [detail, setDetail] = useState<EventDisplay | null>(null);
@@ -203,9 +204,9 @@ export function CalendarPage(): React.JSX.Element {
             anchor={anchor}
             selected={selected}
             onSelect={(d) => setSelected(d)}
-            onPrev={prev}
-            onNext={next}
-            onSwipeUp={() => setView('week')}
+            onPrev={monthMode === 'strip' ? () => setAnchor((a) => addDays(a, -7)) : prev}
+            onNext={monthMode === 'strip' ? () => setAnchor((a) => addDays(a, 7)) : next}
+            onModeChange={setMonthMode}
             eventsByDate={eventsByDate}
             onEventClick={setDetail}
           />

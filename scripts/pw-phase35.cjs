@@ -21,9 +21,10 @@ const { chromium } = require('C:/Users/NGUYEN HUY HOANG/AppData/Local/npm-cache/
   await page.getByRole('tab', { name: 'Tháng' }).click();
   await page.waitForTimeout(400);
 
-  // EVT35-LIVE-01: MonthView hiển thị chip sự kiện (yêu cầu ND #6)
-  const chips = await page.locator('.cal-day .event-chip').count();
-  check('EVT35-LIVE-01', 'Chip sự kiện trong ô tháng', chips >= 1, `chips=${chips}`);
+  // EVT35-LIVE-01: mặc định compact — chấm sự kiện trong ô tháng (hình 6)
+  const dots = await page.locator('.cal-day .event-dot').count();
+  const modeCompact = await page.locator('.month-view.mode-compact').count();
+  check('EVT35-LIVE-01', 'MonthView mặc định compact + chấm sự kiện', dots >= 1 && modeCompact === 1, `dots=${dots}`);
 
   // EVT35-LIVE-02: click ngày → SelectedDayPanel hiện chi tiết bên dưới (ND #5)
   await page.locator('.cal-day').nth(10).click();
@@ -32,25 +33,49 @@ const { chromium } = require('C:/Users/NGUYEN HUY HOANG/AppData/Local/npm-cache/
   const panelDate = panel === 1 ? await page.locator('.panel-date').innerText() : '';
   check('EVT35-LIVE-02', 'Panel chi tiết ngày dưới lưới tháng', panel === 1 && panelDate.length > 0, panelDate);
 
-  // EVT35-LIVE-03: núm month-handle (swipe up) → chuyển sang view Tuần (ND #6)
-  await page.getByRole('tab', { name: 'Tháng' }).click();
-  await page.waitForTimeout(300);
+  // EVT35-LIVE-03: handle → giãn (chips hiện tên sự kiện, hình 7)
   await page.locator('.month-handle').click();
   await page.waitForTimeout(400);
-  const weekRows = await page.locator('.week-row').count();
-  check('EVT35-LIVE-03', 'Handle/swipe-up → view Tuần', weekRows === 7, `rows=${weekRows}`);
-  // vuốt xuống → quay lại Tháng
-  await page.locator('.week-view').dispatchEvent('touchstart', {
-    touches: [{ clientX: 200, clientY: 100, identifier: 1 }],
-    changedTouches: [{ clientX: 200, clientY: 100, identifier: 1 }],
+  const chips = await page.locator('.cal-day .event-chip').count();
+  const modeExpanded = await page.locator('.month-view.mode-expanded').count();
+  check('EVT35-LIVE-03', 'Handle → giãn lịch (chip tên sự kiện)', chips >= 1 && modeExpanded === 1, `chips=${chips}`);
+
+  // EVT35-LIVE-04: máy trạng thái co/giãn — vuốt lên: expanded → compact → strip 1 dòng
+  await page.locator('.month-view').dispatchEvent('touchstart', {
+    touches: [{ clientX: 200, clientY: 400, identifier: 1 }],
+    changedTouches: [{ clientX: 200, clientY: 400, identifier: 1 }],
   });
-  await page.locator('.week-view').dispatchEvent('touchend', {
+  await page.locator('.month-view').dispatchEvent('touchend', {
     touches: [],
-    changedTouches: [{ clientX: 200, clientY: 220, identifier: 1 }],
+    changedTouches: [{ clientX: 200, clientY: 300, identifier: 1 }],
   });
   await page.waitForTimeout(400);
-  const monthGridBack = await page.locator('.month-grid').count();
-  check('EVT35-LIVE-04', 'Swipe-down trong Tuần → quay lại Tháng', monthGridBack === 1);
+  const backCompact = await page.locator('.month-view.mode-compact').count();
+  check('EVT35-LIVE-04a', 'Vuốt lên: giãn → co gọn', backCompact === 1);
+  await page.locator('.month-view').dispatchEvent('touchstart', {
+    touches: [{ clientX: 200, clientY: 400, identifier: 1 }],
+    changedTouches: [{ clientX: 200, clientY: 400, identifier: 1 }],
+  });
+  await page.locator('.month-view').dispatchEvent('touchend', {
+    touches: [],
+    changedTouches: [{ clientX: 200, clientY: 300, identifier: 1 }],
+  });
+  await page.waitForTimeout(400);
+  const strip = await page.locator('.month-view.mode-strip .week-strip').count();
+  const stripCells = await page.locator('.week-strip .cal-day').count();
+  check('EVT35-LIVE-04b', 'Vuốt lên: co còn 1 dòng (7 ngày ngang)', strip === 1 && stripCells === 7, `cells=${stripCells}`);
+  // vuốt nhẹ xuống từ strip → giãn lại thành tháng đầy đủ (yêu cầu ND)
+  await page.locator('.week-strip').dispatchEvent('touchstart', {
+    touches: [{ clientX: 200, clientY: 200, identifier: 1 }],
+    changedTouches: [{ clientX: 200, clientY: 200, identifier: 1 }],
+  });
+  await page.locator('.week-strip').dispatchEvent('touchend', {
+    touches: [],
+    changedTouches: [{ clientX: 200, clientY: 320, identifier: 1 }],
+  });
+  await page.waitForTimeout(400);
+  const reExpanded = await page.locator('.month-view.mode-compact').count();
+  check('EVT35-LIVE-04c', 'Vuốt nhẹ xuống từ strip → tháng gọn', reExpanded === 1);
 
   // EVT35-LIVE-05: editor → picker lặp mở với đủ 8 lựa chọn (ND #3, #4)
   await page.locator('.fab').click();

@@ -337,7 +337,7 @@ export function SettingsPage(): React.JSX.Element {
       <div className="card settings-card">
         <div className="settings-row">
           <span>{t('about.version')}</span>
-          <span className="settings-value">0.7.0</span>
+          <span className="settings-value">0.8.0</span>
         </div>
         <div className="settings-row">
           <span>{t('about.phase')}</span>

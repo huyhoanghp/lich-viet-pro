@@ -384,6 +384,37 @@ export function EventEditor({ open, initialDate, editing, onClose }: EventEditor
     patch({ ...initialForm(initialDate), ...tpl.apply() } as Partial<FormState>);
   };
 
+  /** Key tần suất tùy chỉnh (customFreqDay/Week/Month/Year — tránh dựng key sai). */
+  const freqKey = (freq: FormState['customFreq']): TranslationKey =>
+    freq === 'daily' ? 'event.customFreqDay' : freq === 'weekly' ? 'event.customFreqWeek' : freq === 'monthly' ? 'event.customFreqMonth' : 'event.customFreqYear';
+
+  // Tóm tắt quy tắc tùy chỉnh — dùng chung cho label picker + dòng tóm tắt
+  const customSummary = useMemo((): string => {
+    const every = Math.max(1, form.interval);
+    switch (form.customFreq) {
+      case 'daily':
+        return t('event.repeatSummaryDaily', { n: every });
+      case 'weekly':
+        return t('event.repeatSummaryWeekly', {
+          n: every,
+          days: form.byDay.length > 0 ? form.byDay.map(weekdayName).join(', ') : weekdayName(startDate.getDay()),
+        });
+      case 'monthly':
+        return form.byDay.length === 1
+          ? t('event.repeatSummaryMonthlyNth', {
+              n: every,
+              nth: t(`event.nth${Math.min(5, form.monthlyNth)}` as TranslationKey),
+              day: weekdayName(form.byDay[0] as number),
+            })
+          : t('event.repeatSummaryMonthlyDate', { n: every, day: startDate.getDate() });
+      case 'yearly':
+        return t('event.repeatSummaryYearly', {
+          n: every,
+          date: new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }).format(startDate),
+        });
+    }
+  }, [form, startDate, t, locale, weekdayName]);
+
   // Nhãn preset hiện tại
   const repeatLabel = useMemo((): string => {
     if (isLunar) {
@@ -413,9 +444,9 @@ export function EventEditor({ open, initialDate, editing, onClose }: EventEditor
           date: new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }).format(startDate),
         });
       case 'custom':
-        return `${t('event.repeatPreset.custom')} · ${t(`event.customFreq${form.customFreq.charAt(0).toUpperCase()}${form.customFreq.slice(1)}` as TranslationKey)} ${form.interval > 1 ? form.interval : ''}`.trim();
+        return `${t('event.repeatPreset.custom')} · ${customSummary}`;
     }
-  }, [form, isLunar, startDate, t, locale, weekdayName]);
+  }, [form, isLunar, startDate, t, locale, weekdayName, customSummary]);
 
   const repeatOptions: Array<PickerOption<string>> = isLunar
     ? [
@@ -472,30 +503,8 @@ export function EventEditor({ open, initialDate, editing, onClose }: EventEditor
           return null;
       }
     }
-    const every = form.interval;
-    switch (form.customFreq) {
-      case 'daily':
-        return t('event.repeatSummaryDaily', { n: every });
-      case 'weekly':
-        return t('event.repeatSummaryWeekly', {
-          n: every,
-          days: form.byDay.length > 0 ? form.byDay.map(weekdayName).join(', ') : weekdayName(startDate.getDay()),
-        });
-      case 'monthly':
-        return form.byDay.length === 1
-          ? t('event.repeatSummaryMonthlyNth', {
-              n: every,
-              nth: t(`event.nth${Math.min(5, form.monthlyNth)}` as TranslationKey),
-              day: weekdayName(form.byDay[0] as number),
-            })
-          : t('event.repeatSummaryMonthlyDate', { n: every, day: startDate.getDate() });
-      case 'yearly':
-        return t('event.repeatSummaryYearly', {
-          n: every,
-          date: new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }).format(startDate),
-        });
-    }
-  }, [form, isLunar, startDate, t, locale, weekdayName]);
+    return customSummary;
+  }, [form, isLunar, startDate, t, locale, weekdayName, customSummary]);
 
   if (!open) return null;
 
@@ -719,7 +728,7 @@ export function EventEditor({ open, initialDate, editing, onClose }: EventEditor
                       <span className="field-caption">{t('event.customFreq')}</span>
                       <PickerButton
                         label={t('event.customFreq')}
-                        value={t(`event.customFreq${form.customFreq.charAt(0).toUpperCase()}${form.customFreq.slice(1)}` as TranslationKey)}
+                        value={t(freqKey(form.customFreq))}
                         onClick={() => setPicker('customFreq')}
                       />
                     </div>
