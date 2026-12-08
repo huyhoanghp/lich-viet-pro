@@ -4,11 +4,11 @@ PWA lịch cá nhân **mobile-first**: dương lịch + **lịch âm Việt Nam 
 quản lý sự kiện & công việc, nhắc lịch, **đồng bộ Google Calendar hai chiều**,
 hoạt động **offline** (local-first, IndexedDB).
 
-**Trạng thái:** Phase 1 — PWA Foundation (đang phát triển, xem [chat_lich_viet.md](./chat_lich_viet.md))
+**Trạng thái:** Phase 1 — PWA Foundation ✅ **Đã deploy** (xem [chat_lich_viet.md](./chat_lich_viet.md))
 
 ## 🌐 Sử dụng
 
-- **Web:** https://huyhoanghp.github.io/lich-viet-pro/ *(sau khi deploy Phase 1)*
+- **Web:** https://huyhoanghp.github.io/lich-viet-pro/
 - **Cài đặt lên điện thoại:**
   - Android (Chrome): menu → *Thêm vào màn hình chính / Cài đặt ứng dụng*
   - iPhone (Safari): nút Chia sẻ → *Thêm vào Màn hình chính*
