@@ -658,10 +658,11 @@ Regression: `pw-phase3.cjs` 8/8 PASS (EVT-LIVE-04/06 đổi selector dots→chip
 
 | Hạng mục | Giá trị |
 |---|---|
-| Commit | Phase 3.5: UI polish theo 7 yêu cầu ND (picker, chips, panel, swipe, tools, 5 cỡ chữ, monthly-nth) |
-| CI | (cập nhật sau push — xem LOG #009) |
+| Commit | `a987580` — Phase 3.5: UI polish theo 7 yêu cầu ND (picker, chips, panel, swipe, tools, 5 cỡ chữ, monthly-nth) |
+| Run | https://github.com/huyhoanghp/lich-viet-pro/actions/runs/48082159799 |
+| CI | ✓ lint 0 error → test 63/63 → build ✓ (22s build + 10s deploy) |
 | URL | https://huyhoanghp.github.io/lich-viet-pro/ — HTTP 200 |
-| JS bundle | index-ByePuHI3.js ~491 KB (gzip ~148 KB), PWA precache 42 entries |
+| JS bundle | ✓ 200 (index-ZjNZJmJ1.js), sw.js ✓ 200, PWA precache 42 entries |
 | Secret scan trước push | ✓ sạch |
 
 ## 9. Known Issues
