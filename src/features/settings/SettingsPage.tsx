@@ -1,0 +1,365 @@
+import { useRef, useState } from 'react';
+import { useI18n } from '../../i18n';
+import { useSettings } from './SettingsContext';
+import {
+  PRIMARY_COLOR_OPTIONS,
+  PRIMARY_COLOR_SWATCH,
+  type PrimaryColorOption,
+} from './types';
+import {
+  createBackup,
+  restoreBackup,
+  validateBackupFile,
+  BackupValidationError,
+  type BackupFile,
+} from '../../db/backup';
+
+type Toast = { kind: 'ok' | 'err'; text: string } | null;
+
+function Seg<T extends string>({
+  value,
+  options,
+  onChange,
+  labels,
+}: {
+  value: T;
+  options: readonly T[];
+  onChange: (v: T) => void;
+  labels: Record<T, string>;
+}): React.JSX.Element {
+  return (
+    <div className="seg" role="radiogroup">
+      {options.map((opt) => (
+        <button
+          key={opt}
+          type="button"
+          role="radio"
+          aria-checked={value === opt}
+          className={`seg-item${value === opt ? ' active' : ''}`}
+          onClick={() => onChange(opt)}
+        >
+          {labels[opt]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function ToggleRow({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}): React.JSX.Element {
+  return (
+    <div className="settings-row">
+      <span>{label}</span>
+      <button
+        type="button"
+        className="toggle"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        onClick={() => onChange(!checked)}
+      />
+    </div>
+  );
+}
+
+export function SettingsPage(): React.JSX.Element {
+  const { t } = useI18n();
+  const { settings, updateSettings } = useSettings();
+
+  const [toast, setToast] = useState<Toast>(null);
+  const [pendingRestore, setPendingRestore] = useState<BackupFile | null>(null);
+  const [restoring, setRestoring] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleBackup = async (): Promise<void> => {
+    try {
+      const json = await createBackup(undefined, { reason: 'manual' });
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const stamp = new Date().toISOString().slice(0, 19).replaceAll(':', '-');
+      a.href = url;
+      a.download = `lich-viet-pro-backup-${stamp}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setToast({ kind: 'ok', text: t('backup.downloaded') });
+    } catch {
+      setToast({ kind: 'err', text: t('backup.downloadFailed') });
+    }
+  };
+
+  const handleFileChosen = async (
+    ev: React.ChangeEvent<HTMLInputElement>,
+  ): Promise<void> => {
+    const file = ev.target.files?.[0];
+    ev.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const validated = await validateBackupFile(text);
+      setPendingRestore(validated);
+    } catch (err) {
+      const reason =
+        err instanceof BackupValidationError ? err.message : t('common.error');
+      setToast({ kind: 'err', text: t('backup.restoreFailed', { reason }) });
+    }
+  };
+
+  const doRestore = async (): Promise<void> => {
+    if (!pendingRestore) return;
+    setRestoring(true);
+    try {
+      const count = await restoreBackup(pendingRestore);
+      setPendingRestore(null);
+      setToast({ kind: 'ok', text: t('backup.restored', { count }) });
+      // reload settings từ DB sau restore
+      window.location.reload();
+    } catch (err) {
+      const reason =
+        err instanceof Error ? err.message : t('common.error');
+      setToast({ kind: 'err', text: t('backup.restoreFailed', { reason }) });
+    } finally {
+      setRestoring(false);
+    }
+  };
+
+  const fileRecordCount = pendingRestore
+    ? Object.values(pendingRestore.data).reduce((sum, rows) => sum + rows.length, 0)
+    : 0;
+
+  return (
+    <>
+      <header className="app-header">
+        <div className="app-header-row">
+          <div className="page-title">{t('settings.title')}</div>
+        </div>
+      </header>
+
+      <div className="section-label">{t('settings.group.general')}</div>
+      <div className="card settings-card">
+        <div className="settings-row">
+          <span>{t('settings.language')}</span>
+          <Seg
+            value={settings.language}
+            options={['vi', 'en'] as const}
+            labels={{ vi: t('settings.language.vi'), en: t('settings.language.en') }}
+            onChange={(v) => void updateSettings({ language: v })}
+          />
+        </div>
+        <div className="settings-row">
+          <span>{t('settings.theme')}</span>
+          <Seg
+            value={settings.theme}
+            options={['light', 'dark', 'system'] as const}
+            labels={{
+              light: t('settings.theme.light'),
+              dark: t('settings.theme.dark'),
+              system: t('settings.theme.system'),
+            }}
+            onChange={(v) => void updateSettings({ theme: v })}
+          />
+        </div>
+        <div className="settings-row" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
+          <span style={{ marginBottom: '0.5rem' }}>{t('settings.primaryColor')}</span>
+          <div className="swatches">
+            {PRIMARY_COLOR_OPTIONS.map((c) => (
+              <button
+                key={c}
+                type="button"
+                className={`swatch${settings.primaryColor === c ? ' selected' : ''}`}
+                style={{ background: PRIMARY_COLOR_SWATCH[c] }}
+                aria-label={c}
+                aria-pressed={settings.primaryColor === c}
+                onClick={() => void updateSettings({ primaryColor: c as PrimaryColorOption })}
+              />
+            ))}
+          </div>
+        </div>
+        <div className="settings-row">
+          <span>{t('settings.fontSize')}</span>
+          <Seg
+            value={settings.fontSize}
+            options={['small', 'medium', 'large'] as const}
+            labels={{
+              small: t('settings.fontSize.small'),
+              medium: t('settings.fontSize.medium'),
+              large: t('settings.fontSize.large'),
+            }}
+            onChange={(v) => void updateSettings({ fontSize: v })}
+          />
+        </div>
+        <div className="settings-row">
+          <span>{t('settings.weekStart')}</span>
+          <Seg
+            value={settings.weekStart}
+            options={['monday', 'sunday'] as const}
+            labels={{
+              monday: t('settings.weekStart.monday'),
+              sunday: t('settings.weekStart.sunday'),
+            }}
+            onChange={(v) => void updateSettings({ weekStart: v })}
+          />
+        </div>
+        <div className="settings-row">
+          <span>{t('settings.timeFormat')}</span>
+          <Seg
+            value={settings.timeFormat}
+            options={['24h', '12h'] as const}
+            labels={{ '24h': t('settings.timeFormat.24h'), '12h': t('settings.timeFormat.12h') }}
+            onChange={(v) => void updateSettings({ timeFormat: v })}
+          />
+        </div>
+        <div className="settings-row">
+          <span>
+            {t('settings.timezone')}
+            <small>{t('settings.timezoneNote')}</small>
+          </span>
+          <span className="settings-value">{settings.timezone}</span>
+        </div>
+      </div>
+
+      <div className="section-label">{t('settings.group.lunar')}</div>
+      <div className="card settings-card">
+        <ToggleRow
+          label={t('settings.showLunar')}
+          checked={settings.showLunar}
+          onChange={(v) => void updateSettings({ showLunar: v })}
+        />
+        <ToggleRow
+          label={t('settings.showCanChi')}
+          checked={settings.showCanChi}
+          onChange={(v) => void updateSettings({ showCanChi: v })}
+        />
+        <ToggleRow
+          label={t('settings.showTietKhi')}
+          checked={settings.showTietKhi}
+          onChange={(v) => void updateSettings({ showTietKhi: v })}
+        />
+        <ToggleRow
+          label={t('settings.showHolidays')}
+          checked={settings.showHolidays}
+          onChange={(v) => void updateSettings({ showHolidays: v })}
+        />
+        <ToggleRow
+          label={t('settings.showWeekNumbers')}
+          checked={settings.showWeekNumbers}
+          onChange={(v) => void updateSettings({ showWeekNumbers: v })}
+        />
+      </div>
+
+      <div className="section-label">{t('settings.group.google')}</div>
+      <div className="card settings-card">
+        <div className="settings-row">
+          <span>
+            {t('settings.googleStatus')}
+            <small>{t('settings.googlePhase4')}</small>
+          </span>
+          <span className="pill off">{t('settings.googleNotConnected')}</span>
+        </div>
+      </div>
+
+      <div className="section-label">{t('settings.group.data')}</div>
+      <div className="card settings-card">
+        <div className="settings-row">
+          <span>{t('settings.backupNow')}</span>
+          <button type="button" className="btn secondary" onClick={() => void handleBackup()}>
+            ↓ {t('settings.backupNow')}
+          </button>
+        </div>
+        <div className="settings-row">
+          <span>{t('settings.restore')}</span>
+          <button
+            type="button"
+            className="btn secondary"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            ⬆ {t('backup.chooseFile')}
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            hidden
+            onChange={(ev) => void handleFileChosen(ev)}
+            aria-label={t('backup.selectFile')}
+          />
+        </div>
+        <div className="settings-row">
+          <span className="page-sub">{t('settings.backupNote')}</span>
+        </div>
+      </div>
+
+      <div className="section-label">{t('settings.group.about')}</div>
+      <div className="card settings-card">
+        <div className="settings-row">
+          <span>{t('about.version')}</span>
+          <span className="settings-value">0.1.0</span>
+        </div>
+        <div className="settings-row">
+          <span>{t('about.phase')}</span>
+          <span className="settings-value">{t('about.phaseValue')}</span>
+        </div>
+        <div className="settings-row">
+          <span>{t('about.offline')}</span>
+          <span className="settings-value">{t('about.offlineValue')}</span>
+        </div>
+        <div className="settings-row">
+          <span>{t('about.google')}</span>
+          <span className="settings-value">{t('about.googleValue')}</span>
+        </div>
+      </div>
+
+      {pendingRestore && (
+        <div className="confirm-overlay">
+          <div className="confirm-sheet" role="dialog" aria-modal="true">
+            <h3>{t('backup.confirmTitle')}</h3>
+            <p>{t('backup.confirmBody')}</p>
+            <pre>
+              {t('backup.fileInfo', {
+                time: pendingRestore.exportedAt,
+                version: pendingRestore.schemaVersion,
+                count: fileRecordCount,
+              })}
+            </pre>
+            <div className="confirm-actions">
+              <button
+                type="button"
+                className="btn secondary"
+                disabled={restoring}
+                onClick={() => setPendingRestore(null)}
+              >
+                {t('backup.cancel')}
+              </button>
+              <button
+                type="button"
+                className="btn danger"
+                disabled={restoring}
+                onClick={() => void doRestore()}
+              >
+                {t('backup.confirmRestore')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {toast && (
+        <div className="toast" role="status">
+          <div className="toast-text">
+            {toast.kind === 'ok' ? '✅' : '⚠️'} {toast.text}
+          </div>
+          <button type="button" className="toast-close" onClick={() => setToast(null)}>
+            ✕
+          </button>
+        </div>
+      )}
+    </>
+  );
+}

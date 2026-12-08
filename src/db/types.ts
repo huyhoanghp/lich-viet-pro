@@ -1,0 +1,274 @@
+/**
+ * LỊCH VIỆT PRO — Data model v1
+ * Theo đặc tả App_Lich_Viet.md §XIV (20 entity) + UI/UX spec.
+ * Tất cả id là string (crypto.randomUUID) trừ syncQueue (auto ++seq).
+ * Nguyên tắc dữ liệu: write-DB-first, không xóa dữ liệu không liên quan.
+ */
+
+export type SyncStatus =
+  | 'synced'
+  | 'pending'
+  | 'offline'
+  | 'conflict'
+  | 'failed'
+  | 'local_only'
+  | 'reconnect_required';
+
+export type EventSource = 'local' | 'google';
+export type CalendarType = 'local' | 'google';
+
+export interface UserProfile {
+  id: string;
+  displayName: string;
+  createdAt: string;
+}
+
+export interface AppSettings {
+  id: 'app';
+  language: 'vi' | 'en';
+  theme: 'light' | 'dark' | 'system';
+  primaryColor:
+    | 'blue'
+    | 'cobalt'
+    | 'indigo'
+    | 'purple'
+    | 'green'
+    | 'teal'
+    | 'red'
+    | 'neutral';
+  fontSize: 'small' | 'medium' | 'large';
+  weekStart: 'monday' | 'sunday';
+  timeFormat: '12h' | '24h';
+  timezone: string;
+  showLunar: boolean;
+  showCanChi: boolean;
+  showTietKhi: boolean;
+  showHolidays: boolean;
+  showWeekNumbers: boolean;
+  defaultCalendarView: 'day' | 'week' | 'month' | 'year' | 'agenda';
+  updatedAt: string;
+}
+
+export interface CalendarSource {
+  id: string;
+  type: CalendarType;
+  /** googleCalendarId nếu type='google' */
+  externalId: string | null;
+  name: string;
+  color: string;
+  visible: boolean;
+  sortOrder: number;
+  createdAt: string;
+}
+
+export interface GoogleAccount {
+  id: string;
+  email: string;
+  displayName: string;
+  connectedAt: string;
+  /** Không bao giờ lưu access/refresh token trong DB (ADR-003). */
+}
+
+export interface CalendarEvent {
+  id: string;
+  calendarId: string;
+  seriesId: string | null;
+  title: string;
+  /** ISO 8601 local time (không UTC cho all-day để tránh lệch ngày — §14.1) */
+  start: string;
+  end: string;
+  allDay: boolean;
+  timezone: string;
+  recurrenceRule: string | null;
+  lunarRuleId: string | null;
+  categoryId: string | null;
+  color: string | null;
+  location: string | null;
+  notes: string | null;
+  reminders: number[];
+  source: EventSource;
+  syncStatus: SyncStatus;
+  dirty: boolean;
+  deleted: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type SeriesRuleType = 'solar' | 'lunar';
+
+export interface EventSeries {
+  id: string;
+  title: string;
+  ruleType: SeriesRuleType;
+  /** Quy tắc gốc (RRULE cho solar; JSON lunar rule cho lunar) */
+  rule: string;
+  ruleVersion: number;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface EventOccurrence {
+  id: string;
+  seriesId: string;
+  /** Lần xuất hiện cụ thể (ngày dương) */
+  date: string;
+  eventId: string | null;
+  /** Khóa nhận diện chống trùng khi sync Google (§9.6) */
+  occurrenceKey: string;
+  status: 'planned' | 'synced' | 'cancelled';
+  ruleVersion: number;
+}
+
+export interface EventException {
+  id: string;
+  seriesId: string;
+  occurrenceDate: string;
+  type: 'cancelled' | 'modified';
+  modifiedEventId: string | null;
+  createdAt: string;
+}
+
+export interface LunarRule {
+  id: string;
+  seriesId: string;
+  /** Ngày âm 1–30 */
+  lunarDay: number;
+  /** Tháng âm 1–12 */
+  lunarMonth: number;
+  /** true = tháng nhuận */
+  isLeapMonth: boolean;
+  leapMonthPolicy: 'regular_only' | 'leap_only' | 'both';
+  /** Ngày 30 không tồn tại: 'last_day' | 'skip' (§9.5) */
+  day30Policy: 'last_day' | 'skip';
+  repeat: 'none' | 'yearly' | 'monthly';
+  createdAt: string;
+}
+
+export interface ReminderRule {
+  id: string;
+  eventId: string | null;
+  seriesId: string | null;
+  /** Phút trước sự kiện: 0 = đúng giờ, 5, 15, 60, 1440… */
+  offsetMinutes: number;
+  createdAt: string;
+}
+
+export type ReminderState =
+  | 'pending'
+  | 'fired'
+  | 'dismissed'
+  | 'snoozed'
+  | 'completed';
+
+export interface ReminderJob {
+  id: string;
+  eventId: string;
+  ruleId: string;
+  fireAt: string;
+  state: ReminderState;
+  snoozedUntil: string | null;
+  firedAt: string | null;
+}
+
+export interface NotificationHistory {
+  id: string;
+  reminderJobId: string | null;
+  eventId: string | null;
+  channel: 'in_app' | 'browser' | 'google';
+  firedAt: string;
+  seen: boolean;
+}
+
+export interface EventCategory {
+  id: string;
+  name: string;
+  color: string;
+  sortOrder: number;
+  system: boolean;
+}
+
+export interface GoogleSyncState {
+  /** googleCalendarId */
+  calendarId: string;
+  accountId: string;
+  /** Chỉ lưu nextSyncToken sau khi xử lý đầy đủ dữ liệu (§7.3) */
+  nextSyncToken: string | null;
+  lastFullSyncAt: string | null;
+  lastIncrementalSyncAt: string | null;
+}
+
+export type SyncOp = 'create' | 'update' | 'delete';
+
+export interface SyncQueueItem {
+  seq?: number;
+  op: SyncOp;
+  entityType: 'event' | 'task';
+  entityId: string;
+  payload: unknown;
+  attempts: number;
+  lastError: string | null;
+  createdAt: string;
+}
+
+export interface SyncConflict {
+  id: string;
+  localEventId: string;
+  googleCalendarId: string;
+  googleEventId: string;
+  localSnapshot: unknown;
+  googleSnapshot: unknown;
+  state: 'open' | 'resolved_keep_local' | 'resolved_keep_remote' | 'resolved_keep_both';
+  createdAt: string;
+  resolvedAt: string | null;
+}
+
+export interface EventExternalMapping {
+  id: string;
+  localEventId: string;
+  googleCalendarId: string;
+  googleEventId: string;
+  etag: string | null;
+  /** metadata chống trùng sự kiện âm lịch (§9.6) */
+  appId: string;
+  localSeriesId: string | null;
+  lunarOccurrenceKey: string | null;
+  ruleVersion: number | null;
+  lastSyncedAt: string;
+}
+
+export interface BackupHistory {
+  id: string;
+  createdAt: string;
+  /** 'manual' | 'pre-migration' | 'pre-import' */
+  reason: 'manual' | 'pre-migration' | 'pre-import';
+  schemaVersion: number;
+  sizeBytes: number;
+  /** JSON string của bản backup đầy đủ */
+  payload: string;
+}
+
+export interface Task {
+  id: string;
+  title: string;
+  notes: string | null;
+  dueAt: string | null;
+  /** âm lịch nếu cần nhắc theo ngày âm */
+  lunarDue: { day: number; month: number; isLeap: boolean } | null;
+  priority: 'low' | 'medium' | 'high';
+  categoryId: string | null;
+  done: boolean;
+  completedAt: string | null;
+  reminderAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AppMetadata {
+  key: string;
+  value: unknown;
+}
+
+export const APP_METADATA_KEYS = {
+  schemaVersion: 'schemaVersion',
+} as const;

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#2563EB" />
+    <title>Lịch Việt Pro — Không có kết nối</title>
+    <style>
+      :root { color-scheme: light dark; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      body {
+        font-family: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        min-height: 100dvh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #f6f7f9;
+        color: #1a1d21;
+        padding: 24px;
+      }
+      @media (prefers-color-scheme: dark) {
+        body { background: #0e1116; color: #e9ecf1; }
+      }
+      .card {
+        max-width: 340px;
+        text-align: center;
+      }
+      .icon {
+        width: 72px; height: 72px;
+        margin: 0 auto 20px;
+        border-radius: 22px;
+        background: #eaf1fe;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 34px;
+      }
+      @media (prefers-color-scheme: dark) {
+        .icon { background: #1b2740; }
+      }
+      h1 { font-size: 20px; margin-bottom: 10px; }
+      p { font-size: 14px; line-height: 1.6; color: #5d6572; }
+      @media (prefers-color-scheme: dark) {
+        p { color: #9aa5b4; }
+      }
+      button {
+        margin-top: 20px;
+        border: 0;
+        background: #2563eb;
+        color: #fff;
+        font: inherit;
+        font-weight: 600;
+        padding: 12px 28px;
+        border-radius: 12px;
+        min-height: 44px;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="icon">📡</div>
+      <h1>Không có kết nối</h1>
+      <p>
+        Ứng dụng chạy ở chế độ ngoại tuyến. Dữ liệu đã lưu trên thiết bị vẫn an toàn
+        và có thể xem khi mở lại ứng dụng.
+      </p>
+      <button onclick="location.reload()">Thử lại</button>
+    </div>
+  </body>
+</html>

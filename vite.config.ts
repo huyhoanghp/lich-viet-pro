@@ -1,0 +1,53 @@
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
+
+const BASE = process.env.VITE_BASE_PATH ?? '/lich-viet-pro/';
+
+export default defineConfig({
+  base: BASE,
+  plugins: [
+    react(),
+    VitePWA({
+      registerType: 'prompt',
+      includeAssets: ['favicon.svg', 'offline.html'],
+      manifest: {
+        id: BASE,
+        name: 'Lịch Việt Pro — Professional Calendar',
+        short_name: 'Lịch Việt',
+        description:
+          'Lịch cá nhân mobile-first: dương lịch, lịch âm Việt Nam, quản lý sự kiện, nhắc lịch và đồng bộ Google Calendar hai chiều.',
+        lang: 'vi',
+        dir: 'ltr',
+        start_url: './',
+        scope: './',
+        display: 'standalone',
+        orientation: 'portrait-primary',
+        theme_color: '#2563EB',
+        background_color: '#F6F7F9',
+        categories: ['productivity', 'lifestyle', 'utilities'],
+        icons: [
+          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icons/maskable-192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
+          { src: 'icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2}'],
+        navigateFallback: 'index.html',
+        cleanupOutdatedCaches: true,
+        clientsClaim: true,
+      },
+    }),
+  ],
+  build: {
+    sourcemap: false,
+    target: 'es2020',
+  },
+  test: {
+    environment: 'node',
+    include: ['src/**/*.test.ts'],
+    setupFiles: ['src/test/setup.ts'],
+  } as never,
+});

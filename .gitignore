@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dev-dist/
+coverage/
+
+# Environment & secrets — KHÔNG BAO GIỜ commit
+.env
+.env.local
+.env.*.local
+
+# User data / backups — KHÔNG commit dữ liệu cá nhân
+backups/
+*.backup.json
+*backup-*.json
+db-dump/
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Misc
+*.local
+*.tsbuildinfo
