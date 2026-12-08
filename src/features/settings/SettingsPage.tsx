@@ -13,6 +13,7 @@ import {
   BackupValidationError,
   type BackupFile,
 } from '../../db/backup';
+import { GoogleSyncSection } from './GoogleSyncSection';
 
 type Toast = { kind: 'ok' | 'err'; text: string } | null;
 
@@ -292,15 +293,7 @@ export function SettingsPage(): React.JSX.Element {
       </div>
 
       <div className="section-label">{t('settings.group.google')}</div>
-      <div className="card settings-card">
-        <div className="settings-row">
-          <span>
-            {t('settings.googleStatus')}
-            <small>{t('settings.googlePhase4')}</small>
-          </span>
-          <span className="pill off">{t('settings.googleNotConnected')}</span>
-        </div>
-      </div>
+      <GoogleSyncSection />
 
       <div className="section-label">{t('settings.group.data')}</div>
       <div className="card settings-card">
@@ -337,7 +330,7 @@ export function SettingsPage(): React.JSX.Element {
       <div className="card settings-card">
         <div className="settings-row">
           <span>{t('about.version')}</span>
-          <span className="settings-value">0.8.0</span>
+          <span className="settings-value">0.9.0</span>
         </div>
         <div className="settings-row">
           <span>{t('about.phase')}</span>

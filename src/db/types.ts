@@ -46,6 +46,8 @@ export interface AppSettings {
   showHolidays: boolean;
   showWeekNumbers: boolean;
   defaultCalendarView: 'day' | 'week' | 'month' | 'year' | 'agenda';
+  /** OAuth Client ID do ND tự tạo (§XV — không hardcode, không client secret) */
+  googleClientId: string | null;
   updatedAt: string;
 }
 

@@ -294,6 +294,37 @@
 
 **Trạng thái:** ACKNOWLEDGED
 
+### LOG #012 — 2026-12-08
+
+**Người gửi:** ND
+
+**Loại tương tác:** Phê duyệt kế hoạch Phase 4
+
+**Nội dung ND:**
+- Duyệt toàn bộ kế hoạch Phase 4 (12 task P4-01…P4-12) không chỉnh sửa.
+- ND **chưa có Google Client ID** — yêu cầu hướng dẫn tạo từng bước; phần tích hợp thật xem là BLOCKED, implement với mock trước.
+
+**Xử lý của Agent:**
+- Ghi nhận phê duyệt; Phase 4 vào IMPLEMENT theo kế hoạch.
+- Đã cung cấp hướng dẫn tạo OAuth Client ID (Google Cloud Console → project → OAuth consent screen (External + test user) → Credentials → OAuth Client ID Web, origins `https://huyhoanghp.github.io` + `http://localhost:4173`) — ND tự thao tác vì lý do bảo mật (không đưa secret/tài khoản qua agent).
+
+**Trạng thái:** ACKNOWLEDGED
+
+### LOG #013 — 2026-12-08
+
+**Người gửi:** Agent
+
+**Loại tương tác:** Báo cáo hoàn thành Phase 4
+
+**Nội dung:**
+- Hoàn thành 12/12 task Phase 4 (chi tiết ở §5 — PHASE 4): gis/googleApi/mapping/materialize/rrule/syncEngine (pull + queue + conflict), UI Cài đặt nhóm Google (GoogleSyncSection), badge sự kiện, auto-sync AppShell, i18n.
+- Kiểm thử: unit 83/83 PASS (20 test mới cho sync), E2E Phase 4 9/9 PASS (GIS/fetch stub), regression 8/8 + 10/10 + 5/5 PASS; tsc/eslint/i18n/build PASS.
+- Version 0.9.0; deploy #6 (github.io).
+- **BLOCKED (cần ND):** tạo Google OAuth Client ID theo hướng dẫn LOG #012 rồi dán vào Cài đặt → Google để chạy sync thật.
+- Lưu ý: trong quá trình code có 1 lần vi phạm quy trình (dùng PowerShell Set-Content sửa syncEngine.ts gây mojibake) — đã phát hiện và viết lại file bằng write tool, chạy lại tsc/eslint/test toàn bộ PASS.
+
+**Trạng thái:** REPORTED — chờ ND nghiệm thu
+
 ## 5. Báo cáo thực hiện theo từng Phase
 
 ### PHASE 0 — DISCOVERY & PROJECT SETUP
@@ -426,7 +457,7 @@
 
 **Trạng thái nghiệm thu:** ACCEPTED — tạm duyệt (LOG #011)
 
-### PHASE 4 — GOOGLE CALENDAR TWO-WAY SYNC (KẾ HOẠCH — CHỜ ND DUYỆT)
+### PHASE 4 — GOOGLE CALENDAR TWO-WAY SYNC
 
 **Mục tiêu:** Đồng bộ hai chiều Google Calendar theo §7/§8/§9.6: OAuth GIS (ADR-003), full+incremental sync, vật hóa occurrence âm lịch, chống trùng/vòng lặp, xung đột, hàng đợi offline.
 
@@ -451,7 +482,24 @@
 
 **Kèm theo (nếu kịp, phục vụ KI-006):** "Sửa từ lần hiện tại trở đi" khi đã có vật hóa occurrences.
 
-**Trạng thái:** PLANNING — chờ ND duyệt (LOG #012)
+**Kết quả thực hiện (2026-12-08):**
+- **P4-01** `src/features/google/gis.ts`: loadGis/initTokenClient/requestAccessToken(prompt=''|'consent')/revokeAccessToken; token ngắn hạn trong sessionStorage (`lvp.gis.token`/`lvp.gis.expiresAt`); scopes `calendar.events` + `calendar.readonly` (§XV, ADR-003).
+- **P4-02** `googleApi.ts`: CalendarList, Events.list (pagination + syncToken + showDeleted, 410 → GoogleApiError), instances, insert/patch/delete; **transport injectable** (`setApiTransport`) cho unit test không gọi mạng.
+- **P4-03** `mapping.ts`: upsert idempotent — khóa `(localEventId, calendarId)` cho one-off/recurring, khóa `lunarOccurrenceKey` cho occurrence âm (N occurrence dùng chung anchor, không đè mapping nhau); `occurrenceExtendedProps` metadata §9.6 (appId, localSeriesId, occurrenceKey, ruleVersion, lunarDay/Month/Leap).
+- **P4-04** `materialize.ts`: vật hóa chuỗi ÂM cửa sổ [tháng trước − 1, +24 tháng] qua `expandLunarRule` (occurrenceKey từ engine `L{day}-{month}{L}-{year}`), giữ status 'synced' khi re-materialize, đánh dấu 'cancelled' theo exceptions. Chuỗi dương RRULE chuẩn không vật hóa (sync 1 recurring).
+- **P4-05** `rrule.ts`: parse/build RRULE↔SolarRule; FREQ/INTERVAL/BYDAY (thường + `2MO`→monthlyMode nthWeekday)/UNTIL/COUNT; BYMONTH/BYMONTHDAY/BYSETPOS/BYDAY-thường-trong-MONTHLY → `exact=false` (google-raw).
+- **P4-06** `syncEngine.ts`: connectGoogle (CalendarList → calendarSources + googleSyncStates + googleAccounts, không lưu token); pullCalendar full→incremental (syncToken), **410 → tự full lại an toàn**; applyGoogleEvent idempotent: cancelled→soft-delete + gỡ mapping (occurrence âm chỉ hủy 1 lần), etag không đổi→skip (chống vòng lặp §7.4), local dirty→SyncConflict §7.5; **nextSyncToken chỉ lưu sau khi xử lý xong toàn bộ trang** (§7.3).
+- **P4-07** hàng đợi trong `syncEngine.ts`: `enqueueEvent` gộp op liên tiếp (create+update+update → 1 item update); `drainQueue` theo seq: 404/410→bỏ item, offline/5xx→dừng giữ item retry, 4xx lặp 5 lần→'failed'; push one-off (insert/patch), chuỗi dương (1 recurring + RRULE), chuỗi âm (vật hóa + push từng occurrence + metadata, hủy occurrence riêng).
+- **P4-08** trong `syncEngine.ts`: `recordConflict` (Snapshot local + google, state 'open', không trùng lặp) + `resolveConflict(keep_local|keep_remote|keep_both)`; `openConflicts()` cho UI.
+- **P4-09** `SettingsPage` + `GoogleSyncSection.tsx`: nhập/lưu Client ID (DB settings, **không hardcode**, fallback env `VITE_GOOGLE_CLIENT_ID`), Kết nối (consent popup)/Ngắt kết nối (revoke), pill trạng thái + lần đồng bộ cuối, danh sách lịch Google với toggle visible, "Đồng bộ ngay", danh sách xung đột + 3 nút giải quyết, ghi chú trung thực D-08 (sự kiện Google dùng nhắc của Google app).
+- **P4-10** `EventDetailSheet`: badge `Local/Google · Synced/Pending/Offline/Conflict/Failed/Local-only/Reconnect` (class `sync-badge.<status>`, màu token).
+- **P4-11** `AppShell`: auto-sync silent khi mở app + sự kiện `online` (chỉ dùng token cache — không popup tự nhiên); i18n vi/en +9 badge keys + ~20 settings.google/conflict keys; `check-i18n-keys` PASS.
+- **P4-12** Kiểm thử: **unit 83/83 PASS** (63 cũ + 20 mới: RRULE roundtrip/unsupported, connectGoogle, full pull + nextSyncToken, incremental etag→0 applied, 410→full, conflict, cancelled, queue gộp + drain 1 POST, offline giữ item, chuỗi âm vật hóa + metadata + idempotent, syncAll); **E2E pw-phase4.cjs 9/9 PASS** (GIS + fetch googleapis stub trong page context — không mạng thật, không Client ID thật); regression pw-phase3 8/8, pw-phase35 10/10, pw-audit36 5/5; tsc/eslint (0 error)/i18n/build PASS.
+- **Client ID thật: BLOCKED** — ND chưa có, đã hướng dẫn tạo Google Cloud OAuth Client ID (Web, origins github.io + localhost). App hoạt động đầy đủ với stub; khi ND dán Client ID thật vào Cài đặt là chạy ngay.
+
+**Hạn chế v1 đã ghi nhận (tự khai báo, trung thực):** (1) chuỗi ÂM chưa lan sang thiết bị mới chưa có series (pull occurrence với series lạ bị skip) — cần sync chuỗi qua thiết bị gốc; (2) RRULE google-raw (ngoài subset) mới lưu metadata raw + event lần đầu, mở đầy đủ qua instances để làm giai đoạn polish; (3) sửa/hủy 1 lần của chuỗi trên Google chưa map ngược về exception local.
+
+**Trạng thái:** COMPLETED — chờ ND nghiệm thu (LOG #013). Client ID thật: BLOCKED chờ ND.
 
 ## 6. Nhật ký quyết định kỹ thuật (ADR)
 
@@ -792,20 +840,23 @@ Regression: `pw-phase3.cjs` 8/8 + `pw-phase2.cjs` 7/7 PASS.
 | KI-003 | 2 warning ESLint react-refresh (context files export hook) | Info | Chỉ ảnh hưởng Fast Refresh dev | Chuẩn pattern, chấp nhận | OPEN |
 | KI-004 | PWA install trên thiết bị thật chưa xác minh | Medium | Nghiệm thu Phase 1 | ND test trên Android/iPhone | OPEN |
 | KI-005 | Tên Can Chi / tiết khí / tên lễ giữ tiếng Việt khi ở chế độ EN | Info | Người dùng EN thấy tên riêng VN | Chấp nhận (tên riêng truyền thống); đã dịch 24 tên lễ sang EN | OPEN |
-| KI-006 | "Sửa từ lần hiện tại trở đi" (split series) chưa có | Low | §10.3 nêu "nếu phù hợp" | Hoãn Phase 4 khi vật hóa EventOccurrences; hiện có: sửa một lần / sửa toàn bộ chuỗi | OPEN |
+| KI-006 | "Sửa từ lần hiện tại trở đi" (split series) chưa có | Low | §10.3 nêu "nếu phù hợp" | Hoãn; hiện có: sửa một lần / sửa toàn bộ chuỗi; vật hóa occurrence đã có từ Phase 4 | OPEN |
 | KI-007 | Cử chỉ vuốt Tháng (co/giãn) chưa thoả mãn ND (tạm duyệt kèm điều chỉnh) | Medium | UX vuốt chưa mượt | Cải thiện animation/độ nhạy ở giai đoạn polish; ND gợi ý thêm nếu có | OPEN |
+| KI-008 | Chuỗi ÂM chưa lan thiết bị mới (pull occurrence với series lạ bị skip v1) | Low | Sync đa thiết bị cho chuỗi âm 1 chiều kém | Cần thiết bị gốc push series trước; đánh giá lại khi có sync thật | OPEN |
+| KI-009 | RRULE google-raw (ngoài subset) mới hiển thị lần đầu; instances đầy đủ chưa mở | Low | Sự kiện định kỳ Google phức tạp thiếu lần lặp | Mở qua events.instances ở giai đoạn polish | OPEN |
+| KI-010 | Google sync thật chưa test (chưa có Client ID) | Medium | Đặc tính thật (consent, quota, 410 thật) chưa xác minh | ND tạo Client ID (LOG #012) → test trên live | OPEN |
 
 ## 10. Working Checkpoint
 
-- **Phase hiện tại:** **PHASE 4 — GOOGLE CALENDAR TWO-WAY SYNC** (THINK/PLAN — chờ ND duyệt kế hoạch, LOG #012).
-- **Việc đã hoàn thành:** Phase 1–2 ACCEPTED; Phase 3/3.5/3.6 ACCEPTED tạm duyệt (LOG #011, KI-007 vuốt); 63/63 unit + 30/30 live PASS; deploy #5 live.
-- **Việc đang thực hiện:** Phase 4 — khảo sát đặc tả xong (§7, §8, §9.6, §XIV — schema v1 đã có đủ 20 bảng sync); lập kế hoạch 4 nhóm công việc.
-- **Việc chưa thực hiện:** Phase 4 implement (Google API layer, sync engine, vật hóa occurrence, conflict, queue, UI kết nối); Phase 5–7.
-- **File quan trọng:** `src/engines/{lunar,recurrence}/*`, `src/features/{events,reminders,tasks,agenda,calendar,tools}/*`, `src/components/PickerSheet.tsx`, `src/styles/{tokens,app}.css`, `src/db/*` (schema v1 — Phase 4 nâng v2), `src/i18n/*`, `scripts/pw-phase{2,3,35}.cjs`, `scripts/pw-audit36.cjs`, `scripts/check-i18n-keys.cjs`, `chat_lich_viet.md`.
-- **Lệnh:** `npm run dev` / `npm test` / `npm run lint` / `npm run build` / `node scripts/check-i18n-keys.cjs`; live: `npx vite preview --port 4173` + `node scripts/pw-phase35.cjs` / `pw-phase3.cjs` / `pw-phase2.cjs` / `pw-audit36.cjs`.
-- **Lưu ý kỹ thuật:** (1) KHÔNG dùng `Get-Content`/`Set-Content` PowerShell cho file source (BOM + mojibake — dùng edit/write tool); (2) KHÔNG đặt `width:100%` cho phần tử có margin ngang (tràn 32px — AUD-04); (3) tên biến CSS phải có trong tokens.css (`--text-1/--surface/...`) — alias `--text/--bg-card/...` đã thêm ở tokens, component mới dùng thẳng token chuẩn; (4) key i18n động phải qua helper (`freqKey`, `event.nth${n}`) — chạy `check-i18n-keys.cjs` trước push.
-- **Công việc tiếp theo:** ND nghiệm thu → Phase 4: Google Calendar two-way (OAuth token model, CalendarList, CRUD, full+incremental sync, sync queue, conflict resolution, vật hóa EventOccurrence + metadata chống trùng §9.6, lunar occurrence sync).
-- **Quyết định đang chờ ND:** (1) Nghiệm thu Phase 3/3.5/3.6; (2) Xác nhận PWA install + Browser Notification trên thiết bị thật (KI-004); (3) Google Client ID cho Phase 4.
+- **Phase hiện tại:** **PHASE 4 — GOOGLE CALENDAR TWO-WAY SYNC** (COMPLETED — chờ ND nghiệm thu, LOG #013).
+- **Việc đã hoàn thành:** Phase 1–2 ACCEPTED; Phase 3/3.5/3.6 ACCEPTED tạm duyệt (LOG #011); Phase 4 COMPLETED (LOG #012 duyệt kế hoạch, 83/83 unit + 9/9 E2E + regression 23/23 PASS); deploy #6 live.
+- **Việc đang thực hiện:** Chờ ND nghiệm thu Phase 4 + ND tạo Google Client ID thật (hướng dẫn đã cung cấp) để bật sync thật.
+- **Việc chưa thực hiện:** Polish KI-007 (vuốt), KI-006 (split series), Phase 5–7.
+- **File quan trọng:** `src/engines/{lunar,recurrence}/*`, `src/features/google/{gis,googleApi,mapping,rrule}.ts`, `src/features/sync/{syncEngine,materialize,syncBridge}.ts`, `src/features/settings/{SettingsPage,GoogleSyncSection}.tsx`, `src/features/events/EventDetailSheet.tsx`, `src/db/*` (schema v1 — đủ 20 bảng), `src/i18n/*`, `scripts/pw-phase{2,3,35,4}.cjs`, `scripts/pw-audit36.cjs`, `scripts/check-i18n-keys.cjs`, `chat_lich_viet.md`.
+- **Lệnh:** `npm run dev` / `npm test` / `npm run lint` / `npm run build` / `node scripts/check-i18n-keys.cjs`; live: `npx vite preview --port 4173` + `node scripts/pw-phase4.cjs` / `pw-phase35.cjs` / `pw-phase3.cjs` / `pw-audit36.cjs`.
+- **Lưu ý kỹ thuật:** (1) KHÔNG dùng `Get-Content`/`Set-Content` PowerShell cho file source (BOM + mojibake — dùng edit/write tool); (2) KHÔNG đặt `width:100%` cho phần tử có margin ngang; (3) component mới dùng thẳng token chuẩn (`--text-1/--surface/...`, alias đã có); (4) key i18n động phải qua helper — chạy `check-i18n-keys.cjs` trước push; (5) upsertMapping khóa theo `lunarOccurrenceKey` khi có (N occurrence/chuỗi âm dùng chung anchor); (6) token Google chỉ ở memory + sessionStorage — KHÔNG localStorage, KHÔNG DB; (7) schema DB KHÔNG nâng version khi chỉ thêm cột không đánh index (Dexie lưu props tự do).
+- **Công việc tiếp theo:** ND nghiệm thu Phase 4 → dán Client ID thật → test sync thật (pull + push + conflict) trên live → Phase 5 hoặc polish KI-007.
+- **Quyết định đang chờ ND:** (1) Nghiệm thu Phase 4; (2) Tạo Google Client ID (LOG #012) + test sync thật; (3) PWA install + Notification trên thiết bị thật (KI-004).
 
 ## 11. Lịch sử phiên bản
 
@@ -819,3 +870,4 @@ Regression: `pw-phase3.cjs` 8/8 + `pw-phase2.cjs` 7/7 PASS.
 | 0.6.0 | 2026-12-08 | **Phase 2 ACCEPTED (LOG #007) + Phase 3 hoàn thành:** Event & Reminder (recurrence solar+lunar, exceptions, Reminder Engine, FAB, Tasks, Agenda); 60/60 unit + 15/15 live PASS; deploy #3 (LOG #008) |
 | 0.7.0 | 2026-12-08 | **Phase 3.5 hoàn thành:** 7 yêu cầu UI của ND (5 cỡ chữ, editor mới + picker, 8 preset lặp + monthly-nth, panel ngày, vuốt Tháng↔Tuần + chip sự kiện, Tools: tìm kiếm/đến ngày/tính ngày/đổi âm–dương); 63/63 unit + 23/23 live PASS; deploy #4 (LOG #009) |
 | 0.8.0 | 2026-12-08 | **Phase 3.6 hoàn thành:** sửa 5 lỗi ND (week swipe, co/giãn tháng 3 trạng thái đúng hình 6/7, dark mode token alias, lặp tùy chỉnh dạng mã, Tools chữ lớn) + tự audit 5 lỗi ẩn (week-row tràn 32px, useSwipe useRef, màu hard-code); 63/63 unit + 30/30 live PASS; deploy #5 (LOG #010) |
+| 0.9.0 | 2026-12-08 | **Phase 4 hoàn thành:** Google Calendar two-way sync (GIS token model, REST API v3, full+incremental + 410→full, vật hóa occurrence âm lịch + metadata §9.6, hàng đợi idempotent, xung đột 3 lựa chọn, UI Cài đặt Google, badge sự kiện, auto-sync online); 83/83 unit + 9/9 E2E stub + regression 23/23 PASS; sync thật BLOCKED chờ ND tạo Client ID (LOG #012/#013) |

@@ -29,6 +29,7 @@ import {
   type LunarRule,
 } from '../../engines/recurrence/lunar';
 import { lunar2Solar } from '../../engines/lunar';
+import { enqueueEvent } from '../sync/syncEngine';
 
 const REMINDER_WINDOW_DAYS = 60;
 const EVENT_CHANGED_EVENT = 'lichviet:events-changed';
@@ -186,6 +187,7 @@ export async function createEvent(input: EventInput): Promise<string> {
   };
   await db.events.put(event);
   await saveReminderConfigs(event);
+  await enqueueEvent('create', eventId, null);
   notifyEventsChanged();
   return eventId;
 }
@@ -479,6 +481,7 @@ export async function updateEvent(
       await saveReminderConfigs(updated);
       if (ev.seriesId) await db.eventSeries.update(ev.seriesId, { title: updated.title, updatedAt: now });
     }
+    await enqueueEvent('update', eventId, null);
     notifyEventsChanged();
     return;
   }
@@ -537,6 +540,7 @@ export async function updateEvent(
   await db.eventExceptions.put(exception);
   await db.events.put(replacementEvent);
   await saveReminderConfigs(replacementEvent);
+  await enqueueEvent('create', replacementId, null);
   notifyEventsChanged();
 }
 
@@ -552,6 +556,7 @@ export async function deleteEvent(
   if (!ev.seriesId) {
     await db.events.update(eventId, { deleted: true, updatedAt: now, dirty: true });
     await cancelPendingJobsOfEvent(eventId);
+    await enqueueEvent('delete', eventId, null);
     notifyEventsChanged();
     return;
   }
@@ -582,6 +587,7 @@ export async function deleteEvent(
   for (const a of anchors) {
     await db.events.update(a.id, { deleted: true, updatedAt: now, dirty: true });
     await cancelPendingJobsOfEvent(a.id);
+    await enqueueEvent('delete', a.id, null);
   }
   notifyEventsChanged();
 }

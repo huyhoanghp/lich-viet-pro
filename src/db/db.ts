@@ -39,6 +39,7 @@ export const DEFAULT_SETTINGS: Omit<AppSettings, 'id' | 'updatedAt'> = {
   showHolidays: true,
   showWeekNumbers: false,
   defaultCalendarView: 'month',
+  googleClientId: null,
 };
 
 export const DEFAULT_CATEGORIES: Array<Omit<EventCategory, 'id'>> = [

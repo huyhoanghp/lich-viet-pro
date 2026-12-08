@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { db } from '../../db/db';
 import { useI18n } from '../../i18n';
+import type { EventSource, SyncStatus } from '../../db/types';
 import {
   deleteEvent,
   type EventDisplay,
@@ -24,18 +25,28 @@ export function EventDetailSheet({ event, onClose, onEdit }: EventDetailSheetPro
   const [anchorId, setAnchorId] = useState<string | null>(null);
   const [lunarText, setLunarText] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<'single' | 'series' | null>(null);
+  const [syncInfo, setSyncInfo] = useState<{ source: EventSource; syncStatus: SyncStatus } | null>(null);
 
   useEffect(() => {
-    if (!event) return;
+    if (!event) {
+      void (async () => {
+        setSyncInfo(null);
+        setLunarText(null);
+      })();
+      return;
+    }
     void (async () => {
       if (event.eventId) {
         setAnchorId(event.eventId);
+        const row = await db.events.get(event.eventId);
+        if (row) setSyncInfo({ source: row.source, syncStatus: row.syncStatus });
         return;
       }
       if (!event.seriesId) return;
       const anchor = await db.events.where('seriesId').equals(event.seriesId).first();
       setAnchorId(anchor?.id ?? null);
       if (!anchor) return;
+      setSyncInfo({ source: anchor.source, syncStatus: anchor.syncStatus });
       const series = await db.eventSeries.get(event.seriesId as string);
       if (series?.ruleType === 'lunar') {
         try {
@@ -104,7 +115,14 @@ export function EventDetailSheet({ event, onClose, onEdit }: EventDetailSheetPro
               {event.title}
             </div>
             <div className="detail-time">{timeText}</div>
-            {isSeries && <div className="detail-badge">{t('event.seriesInfo')}</div>}
+            <div className="detail-badges">
+              {isSeries && <span className="detail-badge">{t('event.seriesInfo')}</span>}
+              {syncInfo && (
+                <span className={`detail-badge sync-badge ${syncInfo.syncStatus}`}>
+                  {t(`badge.${syncInfo.source}`)} · {t(`badge.${syncInfo.syncStatus}`)}
+                </span>
+              )}
+            </div>
             {event.location && <div className="detail-line">📍 {event.location}</div>}
             {event.notes && <div className="detail-line">📝 {event.notes}</div>}
             {event.reminders.length > 0 && (
