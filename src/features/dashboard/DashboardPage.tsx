@@ -1,19 +1,28 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useI18n, type TranslationKey } from '../../i18n';
 import { useSettings } from '../settings/SettingsContext';
 import { nextMajorHoliday } from '../../engines/lunar';
 import { lunarDayInfo } from '../calendar/lunarDisplay';
+import { Fab } from '../../components/Fab';
+import { EventEditor, type EditingTarget } from '../events/EventEditor';
+import { EventDetailSheet } from '../events/EventDetailSheet';
+import { useEventRange } from '../events/useEvents';
+import type { EventDisplay } from '../events/eventService';
 
 /**
- * Dashboard — Phase 2: thông tin hôm nay đầy đủ (dương + âm + Can Chi +
- * tiết khí + lễ gần nhất). Sự kiện & việc sẽ nối vào ở Phase 3.
+ * Dashboard — Phase 3: hôm nay (dương + âm + Can Chi + tiết khí + lễ gần
+ * nhất) + sự kiện hôm nay (tạo bằng FAB).
  */
 export function DashboardPage(): React.JSX.Element {
-  const { t } = useI18n();
+  const { t, formatTime } = useI18n();
   const { settings } = useSettings();
   const now = useMemo(() => new Date(), []);
   const info = useMemo(() => lunarDayInfo(now, 7), [now]);
   const upcoming = useMemo(() => nextMajorHoliday(now), [now]);
+  const todayEvents = useEventRange(now, now);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editing, setEditing] = useState<EditingTarget | null>(null);
+  const [detail, setDetail] = useState<EventDisplay | null>(null);
 
   return (
     <>
@@ -65,6 +74,37 @@ export function DashboardPage(): React.JSX.Element {
         </div>
       )}
 
+      <div className="section-label">{t('dashboard.todayEvents')}</div>
+      <div className="card">
+        {!todayEvents || todayEvents.length === 0 ? (
+          <div className="day-events-empty">
+            <span className="cs-icon">🗓️</span>
+            <p>{t('dashboard.noEvents')}</p>
+          </div>
+        ) : (
+          <ul className="event-list">
+            {todayEvents.map((ev) => (
+              <li key={ev.id}>
+                <button type="button" className="event-item" onClick={() => setDetail(ev)}>
+                  <span className="event-bar" style={{ background: ev.color ?? '#2563EB' }} />
+                  <span className="event-main">
+                    <span className="event-title">{ev.title}</span>
+                    <span className="event-sub">
+                      {ev.allDay
+                        ? t('dashboard.allDay')
+                        : `${formatTime(new Date(ev.start.length === 10 ? `${ev.start}T09:00:00` : ev.start))}${
+                            ev.end.length > 10 ? ` – ${formatTime(new Date(ev.end))}` : ''
+                          }`}
+                      {ev.location ? ` · ${ev.location}` : ''}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
       {settings.showHolidays && upcoming && (
         <div className="card">
           <div className="section-label">{t('dashboard.nextHoliday')}</div>
@@ -84,6 +124,28 @@ export function DashboardPage(): React.JSX.Element {
       <div className="card">
         <div className="status-note">{t('dashboard.localOnlyNote')}</div>
       </div>
+
+      <Fab ariaLabel={t('event.editorTitleNew')} onClick={() => { setEditing(null); setEditorOpen(true); }} />
+      <EventEditor
+        key={`editor-${editorOpen}-${editing?.eventId ?? 'new'}-${editing?.occurrenceDate ?? ''}`}
+        open={editorOpen}
+        initialDate={now}
+        editing={editing}
+        onClose={() => {
+          setEditorOpen(false);
+          setEditing(null);
+        }}
+      />
+      <EventDetailSheet
+        key={detail?.id ?? 'none'}
+        event={detail}
+        onClose={() => setDetail(null)}
+        onEdit={(target) => {
+          setDetail(null);
+          setEditing(target);
+          setEditorOpen(true);
+        }}
+      />
     </>
   );
 }

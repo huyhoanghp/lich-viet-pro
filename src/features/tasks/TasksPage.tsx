@@ -1,8 +1,129 @@
-import { ComingSoon } from '../../components/ComingSoon';
+import { useEffect, useMemo, useState } from 'react';
+import { db } from '../../db/db';
+import type { Task } from '../../db/types';
 import { useI18n } from '../../i18n';
+import { notifyEventsChanged } from '../events/eventService';
 
+function pad2(n: number): string {
+  return `${n}`.padStart(2, '0');
+}
+
+function isoOf(d: Date): string {
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
+/** Tasks — To-do cơ bản (Phase 3): CRUD + hạn + ưu tiên + hoàn thành. */
 export function TasksPage(): React.JSX.Element {
   const { t } = useI18n();
+  const [tasks, setTasks] = useState<Task[] | null>(null);
+  const [draft, setDraft] = useState('');
+  const [draftDue, setDraftDue] = useState('');
+  const [draftPriority, setDraftPriority] = useState<Task['priority']>('medium');
+  const [showDone, setShowDone] = useState(false);
+
+  const priorityRank = (p: Task['priority']): number => (p === 'high' ? 0 : p === 'medium' ? 1 : 2);
+
+  const load = (): void => {
+    void db.tasks.toArray().then((list) => {
+      list.sort((a, b) => {
+        if (a.done !== b.done) return a.done ? 1 : -1;
+        const da = a.dueAt ?? '9999-12-31';
+        const dbb = b.dueAt ?? '9999-12-31';
+        if (da !== dbb) return da < dbb ? -1 : 1;
+        const pr = priorityRank(a.priority) - priorityRank(b.priority);
+        return pr !== 0 ? pr : a.createdAt.localeCompare(b.createdAt);
+      });
+      setTasks(list);
+    });
+  };
+
+  useEffect(load, []);
+
+  const addTask = async (): Promise<void> => {
+    const title = draft.trim();
+    if (!title) return;
+    const now = new Date().toISOString();
+    const task: Task = {
+      id: crypto.randomUUID(),
+      title,
+      notes: null,
+      dueAt: draftDue || null,
+      lunarDue: null,
+      priority: draftPriority,
+      categoryId: null,
+      done: false,
+      completedAt: null,
+      reminderAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await db.tasks.put(task);
+    setDraft('');
+    setDraftDue('');
+    setDraftPriority('medium');
+    notifyEventsChanged();
+    load();
+  };
+
+  const toggle = async (task: Task): Promise<void> => {
+    const now = new Date().toISOString();
+    await db.tasks.update(task.id, { done: !task.done, completedAt: task.done ? null : now, updatedAt: now });
+    notifyEventsChanged();
+    load();
+  };
+
+  const remove = async (task: Task): Promise<void> => {
+    if (window.confirm(t('tasks.deleteConfirm'))) {
+      await db.tasks.delete(task.id);
+      notifyEventsChanged();
+      load();
+    }
+  };
+
+  const todayKey = isoOf(new Date());
+  const groups = useMemo(() => {
+    const list = tasks ?? [];
+    const today: Task[] = [];
+    const upcoming: Task[] = [];
+    const noDue: Task[] = [];
+    const done: Task[] = [];
+    for (const task of list) {
+      if (task.done) done.push(task);
+      else if (!task.dueAt) noDue.push(task);
+      else if (task.dueAt <= todayKey) today.push(task);
+      else upcoming.push(task);
+    }
+    return { today, upcoming, noDue, done };
+  }, [tasks, todayKey]);
+
+  const renderTask = (task: Task): React.JSX.Element => {
+    const overdue = !task.done && task.dueAt !== null && task.dueAt < todayKey;
+    return (
+      <li key={task.id} className="task-item">
+        <label className="task-check">
+          <input type="checkbox" checked={task.done} onChange={() => void toggle(task)} />
+        </label>
+        <div className="task-main">
+          <span className={`task-title${task.done ? ' done' : ''}`}>{task.title}</span>
+          <span className="task-sub">
+            {task.dueAt
+              ? `${t('tasks.due')} ${task.dueAt}${overdue ? ` · ${t('tasks.overdue')}` : ''}`
+              : t('tasks.noDue')}
+            {` · ${t(task.priority === 'high' ? 'tasks.priorityHigh' : task.priority === 'medium' ? 'tasks.priorityMedium' : 'tasks.priorityLow')}`}
+          </span>
+        </div>
+        <button type="button" className="icon-btn danger" aria-label={t('event.delete')} onClick={() => void remove(task)}>
+          🗑
+        </button>
+      </li>
+    );
+  };
+
+  const sectionLabel = (key: 'tasks.today' | 'tasks.upcoming' | 'tasks.noDue' | 'tasks.completed', list: Task[]): React.JSX.Element | null =>
+    list.length > 0 ? (
+      <div className="section-label">{t(key)}</div>
+    ) : null;
+
   return (
     <>
       <header className="app-header">
@@ -10,7 +131,63 @@ export function TasksPage(): React.JSX.Element {
           <div className="page-title">{t('nav.tasks')}</div>
         </div>
       </header>
-      <ComingSoon icon="☑" bodyKey="comingSoon.tasksPhase3" />
+
+      <div className="card task-compose">
+        <input
+          className="input"
+          placeholder={t('tasks.addPlaceholder')}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') void addTask();
+          }}
+        />
+        <div className="field-row">
+          <input className="input" type="date" value={draftDue} onChange={(e) => setDraftDue(e.target.value)} aria-label={t('tasks.due')} />
+          <select
+            className="input"
+            value={draftPriority}
+            onChange={(e) => setDraftPriority(e.target.value as Task['priority'])}
+            aria-label={t('tasks.priority')}
+          >
+            <option value="low">{t('tasks.priorityLow')}</option>
+            <option value="medium">{t('tasks.priorityMedium')}</option>
+            <option value="high">{t('tasks.priorityHigh')}</option>
+          </select>
+          <button type="button" className="btn primary" onClick={() => void addTask()}>
+            {t('tasks.add')}
+          </button>
+        </div>
+      </div>
+
+      {tasks === null ? null : (
+        <div className="task-groups">
+          {sectionLabel('tasks.today', groups.today)}
+          {groups.today.length > 0 && <ul className="task-list">{groups.today.map(renderTask)}</ul>}
+          {sectionLabel('tasks.upcoming', groups.upcoming)}
+          {groups.upcoming.length > 0 && <ul className="task-list">{groups.upcoming.map(renderTask)}</ul>}
+          {sectionLabel('tasks.noDue', groups.noDue)}
+          {groups.noDue.length > 0 && <ul className="task-list">{groups.noDue.map(renderTask)}</ul>}
+
+          {groups.done.length > 0 && (
+            <>
+              <button type="button" className="section-label as-link" onClick={() => setShowDone((s) => !s)}>
+                {t('tasks.completed')} ({groups.done.length}) {showDone ? '▾' : '▸'}
+              </button>
+              {showDone && <ul className="task-list">{groups.done.map(renderTask)}</ul>}
+            </>
+          )}
+
+          {tasks.length === 0 && (
+            <div className="card">
+              <div className="day-events-empty">
+                <span className="cs-icon">☑</span>
+                <p>{t('tasks.empty')}</p>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </>
   );
 }

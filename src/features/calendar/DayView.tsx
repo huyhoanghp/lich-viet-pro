@@ -3,15 +3,18 @@ import { useI18n, type TranslationKey } from '../../i18n';
 import { useSettings } from '../settings/SettingsContext';
 import { lunarDayInfo } from './lunarDisplay';
 import { useSwipe } from './useSwipe';
+import type { EventDisplay } from '../events/eventService';
 
 interface DayViewProps {
   anchor: Date;
   onPrev: () => void;
   onNext: () => void;
+  events?: EventDisplay[];
+  onEventClick?: (ev: EventDisplay) => void;
 }
 
-export function DayView({ anchor, onPrev, onNext }: DayViewProps): React.JSX.Element {
-  const { t, language, formatDateLong } = useI18n();
+export function DayView({ anchor, onPrev, onNext, events = [], onEventClick }: DayViewProps): React.JSX.Element {
+  const { t, language, formatTime, formatDateLong } = useI18n();
   const { settings } = useSettings();
   const swipe = useSwipe(onPrev, onNext);
 
@@ -72,10 +75,39 @@ export function DayView({ anchor, onPrev, onNext }: DayViewProps): React.JSX.Ele
       )}
 
       <div className="card">
-        <div className="day-events-empty">
-          <span className="cs-icon">🗓️</span>
-          <p>{t('calendar.noEvents')}</p>
-        </div>
+        <div className="section-label">{t('dashboard.today')}</div>
+        {events.length === 0 ? (
+          <div className="day-events-empty">
+            <span className="cs-icon">🗓️</span>
+            <p>{t('calendar.noEvents')}</p>
+          </div>
+        ) : (
+          <ul className="event-list">
+            {events.map((ev) => (
+              <li key={ev.id}>
+                <button
+                  type="button"
+                  className="event-item"
+                  onClick={() => onEventClick?.(ev)}
+                >
+                  <span className="event-bar" style={{ background: ev.color ?? '#2563EB' }} />
+                  <span className="event-main">
+                    <span className="event-title">{ev.title}</span>
+                    <span className="event-sub">
+                      {ev.allDay
+                        ? t('dashboard.allDay')
+                        : `${formatTime(new Date(ev.start.length === 10 ? `${ev.start}T09:00:00` : ev.start))}${
+                            ev.end.length > 10 ? ` – ${formatTime(new Date(ev.end))}` : ''
+                          }`}
+                      {ev.location ? ` · ${ev.location}` : ''}
+                      {ev.seriesId ? ` · ${t('event.seriesInfo')}` : ''}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </div>
   );

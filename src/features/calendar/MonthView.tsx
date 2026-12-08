@@ -7,6 +7,7 @@ import {
   solar2Lunar,
 } from '../../engines/lunar';
 import { useSwipe } from './useSwipe';
+import type { EventDisplay } from '../events/eventService';
 
 function isoWeekNumber(date: Date): number {
   const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
@@ -30,9 +31,10 @@ interface MonthViewProps {
   onSelect: (date: Date) => void;
   onPrev: () => void;
   onNext: () => void;
+  eventsByDate?: Map<string, EventDisplay[]>;
 }
 
-export function MonthView({ anchor, selected, onSelect, onPrev, onNext }: MonthViewProps): React.JSX.Element {
+export function MonthView({ anchor, selected, onSelect, onPrev, onNext, eventsByDate }: MonthViewProps): React.JSX.Element {
   const { t, language } = useI18n();
   const { settings } = useSettings();
   const swipe = useSwipe(onPrev, onNext);
@@ -97,6 +99,9 @@ export function MonthView({ anchor, selected, onSelect, onPrev, onNext }: MonthV
                     ? `${LUNAR_MONTH_NAMES_VI[lunar.month - 1]}${lunar.isLeapMonth ? ' (N)' : ''}`
                     : `1${lunar.isLeapMonth ? '*' : ''}`
                   : null;
+              const dateKey = `${cell.date.getFullYear()}-${`${cell.date.getMonth() + 1}`.padStart(2, '0')}-${`${cell.date.getDate()}`.padStart(2, '0')}`;
+              const dayEvents = eventsByDate?.get(dateKey) ?? [];
+              const firstEventColor = dayEvents[0]?.color ?? '#2563EB';
               return (
                 <button
                   key={cell.date.getTime()}
@@ -110,10 +115,11 @@ export function MonthView({ anchor, selected, onSelect, onPrev, onNext }: MonthV
                     holidays.length > 0 ? 'has-holiday' : '',
                     lunar.day === 1 ? 'lunar-first' : '',
                     lunar.day === 15 ? 'lunar-fullmoon' : '',
+                    dayEvents.length > 0 ? 'has-events' : '',
                   ]
                     .filter(Boolean)
                     .join(' ')}
-                  aria-label={`${cell.date.getDate()}/${cell.date.getMonth() + 1}/${cell.date.getFullYear()}`}
+                  aria-label={`${cell.date.getDate()}/${cell.date.getMonth() + 1}/${cell.date.getFullYear()}${dayEvents.length > 0 ? ` · ${dayEvents.length}` : ''}`}
                   aria-current={isToday ? 'date' : undefined}
                   onClick={() => onSelect(cell.date)}
                 >
@@ -122,6 +128,13 @@ export function MonthView({ anchor, selected, onSelect, onPrev, onNext }: MonthV
                     <span className="lunar-sub">
                       {lunarLabel ?? lunar.day}
                       {holidays.length > 0 && <i className="holiday-dot" />}
+                    </span>
+                  )}
+                  {dayEvents.length > 0 && (
+                    <span className="event-dots" aria-hidden="true">
+                      {dayEvents.slice(0, 3).map((ev) => (
+                        <i key={ev.id} className="event-dot" style={{ background: ev.color ?? firstEventColor }} />
+                      ))}
                     </span>
                   )}
                 </button>

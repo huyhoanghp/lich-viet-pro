@@ -5,6 +5,11 @@ import { MonthView } from './MonthView';
 import { DayView } from './DayView';
 import { WeekView } from './WeekView';
 import { YearView } from './YearView';
+import { Fab } from '../../components/Fab';
+import { EventEditor, type EditingTarget } from '../events/EventEditor';
+import { EventDetailSheet } from '../events/EventDetailSheet';
+import { groupEventsByDate, useEventRange } from '../events/useEvents';
+import type { EventDisplay } from '../events/eventService';
 import type { TranslationKey } from '../../i18n';
 
 type View = 'day' | 'week' | 'month' | 'year';
@@ -22,6 +27,13 @@ function addMonths(d: Date, n: number): Date {
   return out;
 }
 
+function startOfWeek(d: Date, weekStart: 'monday' | 'sunday'): Date {
+  const order = weekStart === 'monday' ? 1 : 0;
+  const out = new Date(d);
+  out.setDate(out.getDate() - ((7 + out.getDay() - order) % 7));
+  return out;
+}
+
 export function CalendarPage(): React.JSX.Element {
   const { t, formatDateLong } = useI18n();
   const { settings } = useSettings();
@@ -29,6 +41,29 @@ export function CalendarPage(): React.JSX.Element {
   const [view, setView] = useState<View>(settings.defaultCalendarView === 'agenda' ? 'month' : settings.defaultCalendarView);
   const [anchor, setAnchor] = useState<Date>(() => new Date());
   const [selected, setSelected] = useState<Date>(() => new Date());
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editing, setEditing] = useState<EditingTarget | null>(null);
+  const [detail, setDetail] = useState<EventDisplay | null>(null);
+
+  // Khoảng nạp sự kiện theo view hiện hành (thêm biên ±7 ngày cho an toàn)
+  const range = useMemo((): [Date, Date] => {
+    switch (view) {
+      case 'day':
+        return [selected, selected];
+      case 'week': {
+        const s = startOfWeek(anchor, settings.weekStart);
+        return [s, addDays(s, 6)];
+      }
+      case 'year':
+        return [new Date(anchor.getFullYear(), 0, 1), new Date(anchor.getFullYear(), 11, 31)];
+      case 'month':
+      default:
+        return [addDays(new Date(anchor.getFullYear(), anchor.getMonth(), 1), -7), addDays(new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0), 7)];
+    }
+  }, [view, anchor, selected, settings.weekStart]);
+
+  const events = useEventRange(range[0], range[1]);
+  const eventsByDate = useMemo(() => groupEventsByDate(events), [events]);
 
   const goToday = useCallback(() => {
     const now = new Date();
@@ -138,9 +173,18 @@ export function CalendarPage(): React.JSX.Element {
           onSelect={(d) => setSelected(d)}
           onPrev={prev}
           onNext={next}
+          eventsByDate={eventsByDate}
         />
       )}
-      {view === 'day' && <DayView anchor={selected} onPrev={() => setSelected((s) => addDays(s, -1))} onNext={() => setSelected((s) => addDays(s, 1))} />}
+      {view === 'day' && (
+        <DayView
+          anchor={selected}
+          onPrev={() => setSelected((s) => addDays(s, -1))}
+          onNext={() => setSelected((s) => addDays(s, 1))}
+          events={eventsByDate.get(`${selected.getFullYear()}-${`${selected.getMonth() + 1}`.padStart(2, '0')}-${`${selected.getDate()}`.padStart(2, '0')}`) ?? []}
+          onEventClick={setDetail}
+        />
+      )}
       {view === 'week' && (
         <WeekView
           anchor={anchor}
@@ -150,6 +194,7 @@ export function CalendarPage(): React.JSX.Element {
           }}
           onPrev={prev}
           onNext={next}
+          eventsByDate={eventsByDate}
         />
       )}
       {view === 'year' && (
@@ -163,6 +208,28 @@ export function CalendarPage(): React.JSX.Element {
           onNext={next}
         />
       )}
+
+      <Fab ariaLabel={t('event.editorTitleNew')} onClick={() => { setEditing(null); setEditorOpen(true); }} />
+      <EventEditor
+        key={`editor-${editorOpen}-${editing?.eventId ?? 'new'}-${editing?.occurrenceDate ?? ''}`}
+        open={editorOpen}
+        initialDate={selected}
+        editing={editing}
+        onClose={() => {
+          setEditorOpen(false);
+          setEditing(null);
+        }}
+      />
+      <EventDetailSheet
+        key={detail?.id ?? 'none'}
+        event={detail}
+        onClose={() => setDetail(null)}
+        onEdit={(target) => {
+          setDetail(null);
+          setEditing(target);
+          setEditorOpen(true);
+        }}
+      />
     </>
   );
 }

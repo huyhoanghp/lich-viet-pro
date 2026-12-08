@@ -1,0 +1,182 @@
+import { useEffect, useState } from 'react';
+import { db } from '../../db/db';
+import { useI18n } from '../../i18n';
+import {
+  deleteEvent,
+  type EventDisplay,
+} from './eventService';
+import type { EditingTarget } from './EventEditor';
+
+interface EventDetailSheetProps {
+  event: EventDisplay | null;
+  onClose: () => void;
+  /** onEdit(target) — AppPage mở EventEditor với target này */
+  onEdit: (target: EditingTarget) => void;
+}
+
+/**
+ * Bottom sheet chi tiết sự kiện + hành động (§10.3):
+ * sự kiện đơn → sửa/xóa trực tiếp; occurrence của chuỗi → chọn
+ * "chỉ lần này" hoặc "toàn bộ chuỗi" cho cả sửa và xóa.
+ */
+export function EventDetailSheet({ event, onClose, onEdit }: EventDetailSheetProps): React.JSX.Element | null {
+  const { t, formatTime } = useI18n();
+  const [anchorId, setAnchorId] = useState<string | null>(null);
+  const [lunarText, setLunarText] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<'single' | 'series' | null>(null);
+
+  useEffect(() => {
+    if (!event) return;
+    void (async () => {
+      if (event.eventId) {
+        setAnchorId(event.eventId);
+        return;
+      }
+      if (!event.seriesId) return;
+      const anchor = await db.events.where('seriesId').equals(event.seriesId).first();
+      setAnchorId(anchor?.id ?? null);
+      if (!anchor) return;
+      const series = await db.eventSeries.get(event.seriesId as string);
+      if (series?.ruleType === 'lunar') {
+        try {
+          const { parseLunarRule } = await import('../../engines/recurrence/lunar');
+          const rule = parseLunarRule(series.rule);
+          if (rule) {
+            setLunarText(
+              t('event.lunarInfo', {
+                day: rule.lunarDay,
+                month: rule.lunarMonth,
+                leap: rule.isLeapMonth ? ' (N)' : '',
+              }),
+            );
+          }
+        } catch {
+          // bỏ qua hiển thị quy tắc
+        }
+      }
+    })();
+  }, [event, t]);
+
+  if (!event) return null;
+
+  const isSeries = event.seriesId !== null;
+
+  const timeText = event.allDay
+    ? t('dashboard.allDay')
+    : `${formatTime(new Date(event.start.length === 10 ? `${event.start}T09:00:00` : event.start))}${
+        event.end && event.end.length > 10 ? ` – ${formatTime(new Date(event.end))}` : ''
+      }`;
+
+  const doDelete = async (): Promise<void> => {
+    if (!confirming || !anchorId) {
+      onClose();
+      return;
+    }
+    await deleteEvent(anchorId, {
+      mode: confirming === 'single' ? 'single' : 'series',
+      occurrenceDate: event.date,
+    });
+    setConfirming(null);
+    onClose();
+  };
+
+  return (
+    <div className="sheet-backdrop" onClick={onClose} role="presentation">
+      <div
+        className="sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('event.detailTitle')}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="sheet-handle" />
+        <div className="sheet-head">
+          <div className="sheet-title">{t('event.detailTitle')}</div>
+          <button type="button" className="icon-btn" aria-label={t('event.close')} onClick={onClose}>
+            ✕
+          </button>
+        </div>
+
+        <div className="sheet-body">
+          <div className="detail-card">
+            <div className="detail-title">
+              {event.color && <span className="detail-color" style={{ background: event.color }} />}
+              {event.title}
+            </div>
+            <div className="detail-time">{timeText}</div>
+            {isSeries && <div className="detail-badge">{t('event.seriesInfo')}</div>}
+            {event.location && <div className="detail-line">📍 {event.location}</div>}
+            {event.notes && <div className="detail-line">📝 {event.notes}</div>}
+            {event.reminders.length > 0 && (
+              <div className="detail-line">🔔 {event.reminders.map((r) => `${r}′`).join(', ')}</div>
+            )}
+            {lunarText && <div className="field-hint">{lunarText}</div>}
+          </div>
+        </div>
+
+        {confirming === null ? (
+          <div className="sheet-actions column">
+            {isSeries ? (
+              <>
+                <div className="sheet-actions">
+                  <button
+                    type="button"
+                    className="btn primary"
+                    disabled={!anchorId}
+                    onClick={() => anchorId && onEdit({ eventId: anchorId, occurrenceDate: event.date, scope: 'single' })}
+                  >
+                    {t('event.editSingle')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn secondary"
+                    disabled={!anchorId}
+                    onClick={() => anchorId && onEdit({ eventId: anchorId, occurrenceDate: null, scope: 'series' })}
+                  >
+                    {t('event.editSeries')}
+                  </button>
+                </div>
+                <div className="sheet-actions">
+                  <button type="button" className="btn danger" disabled={!anchorId} onClick={() => setConfirming('single')}>
+                    {t('event.deleteSingle')}
+                  </button>
+                  <button type="button" className="btn danger" disabled={!anchorId} onClick={() => setConfirming('series')}>
+                    {t('event.deleteSeries')}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="sheet-actions">
+                <button
+                  type="button"
+                  className="btn primary"
+                  disabled={!anchorId}
+                  onClick={() => anchorId && onEdit({ eventId: anchorId, occurrenceDate: null, scope: 'series' })}
+                >
+                  {t('event.edit')}
+                </button>
+                <button type="button" className="btn danger" disabled={!anchorId} onClick={() => setConfirming('single')}>
+                  {t('event.delete')}
+                </button>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="sheet-actions column">
+            <div className="form-error">
+              {t('event.confirmDeleteTitle')} {t('event.confirmDeleteBody')}
+            </div>
+            <div className="sheet-actions">
+              <button type="button" className="btn secondary" onClick={() => setConfirming(null)}>
+                {t('event.cancel')}
+              </button>
+              <button type="button" className="btn danger" onClick={() => void doDelete()}>
+                {t('event.delete')}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -76,7 +76,19 @@ export function SettingsPage(): React.JSX.Element {
   const [toast, setToast] = useState<Toast>(null);
   const [pendingRestore, setPendingRestore] = useState<BackupFile | null>(null);
   const [restoring, setRestoring] = useState(false);
+  const [notifState, setNotifState] = useState<'default' | 'granted' | 'denied' | 'unsupported'>(() =>
+    typeof Notification === 'undefined' ? 'unsupported' : Notification.permission,
+  );
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleEnableNotifications = async (): Promise<void> => {
+    if (typeof Notification === 'undefined') {
+      setNotifState('unsupported');
+      return;
+    }
+    const result = await Notification.requestPermission();
+    setNotifState(result);
+  };
 
   const handleBackup = async (): Promise<void> => {
     try {
@@ -254,6 +266,29 @@ export function SettingsPage(): React.JSX.Element {
         />
       </div>
 
+      <div className="section-label">{t('settings.group.notifications')}</div>
+      <div className="card settings-card">
+        <div className="settings-row">
+          <span>
+            {t('settings.notificationsEnable')}
+            <small>
+              {notifState === 'granted'
+                ? t('settings.notificationsGranted')
+                : notifState === 'denied'
+                  ? t('settings.notificationsDenied')
+                  : t('settings.notificationsNote')}
+            </small>
+          </span>
+          {notifState === 'granted' ? (
+            <span className="pill on">{t('common.on')}</span>
+          ) : (
+            <button type="button" className="btn secondary" onClick={() => void handleEnableNotifications()}>
+              {t('common.on')}
+            </button>
+          )}
+        </div>
+      </div>
+
       <div className="section-label">{t('settings.group.google')}</div>
       <div className="card settings-card">
         <div className="settings-row">
@@ -300,7 +335,7 @@ export function SettingsPage(): React.JSX.Element {
       <div className="card settings-card">
         <div className="settings-row">
           <span>{t('about.version')}</span>
-          <span className="settings-value">0.1.0</span>
+          <span className="settings-value">0.6.0</span>
         </div>
         <div className="settings-row">
           <span>{t('about.phase')}</span>

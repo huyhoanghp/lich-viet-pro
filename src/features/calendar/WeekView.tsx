@@ -3,15 +3,17 @@ import { useI18n, type TranslationKey } from '../../i18n';
 import { useSettings } from '../settings/SettingsContext';
 import { getHolidays, solar2Lunar, LUNAR_MONTH_NAMES_VI } from '../../engines/lunar';
 import { useSwipe } from './useSwipe';
+import type { EventDisplay } from '../events/eventService';
 
 interface WeekViewProps {
   anchor: Date;
   onSelect: (date: Date) => void;
   onPrev: () => void;
   onNext: () => void;
+  eventsByDate?: Map<string, EventDisplay[]>;
 }
 
-export function WeekView({ anchor, onSelect, onPrev, onNext }: WeekViewProps): React.JSX.Element {
+export function WeekView({ anchor, onSelect, onPrev, onNext, eventsByDate }: WeekViewProps): React.JSX.Element {
   const { t, language } = useI18n();
   const { settings } = useSettings();
   const swipe = useSwipe(onPrev, onNext);
@@ -41,6 +43,8 @@ export function WeekView({ anchor, onSelect, onPrev, onNext }: WeekViewProps): R
           d.getFullYear() === today.getFullYear() &&
           d.getMonth() === today.getMonth() &&
           d.getDate() === today.getDate();
+        const dateKey = `${d.getFullYear()}-${`${d.getMonth() + 1}`.padStart(2, '0')}-${`${d.getDate()}`.padStart(2, '0')}`;
+        const dayEvents = eventsByDate?.get(dateKey) ?? [];
         return (
           <button
             key={d.getTime()}
@@ -61,6 +65,14 @@ export function WeekView({ anchor, onSelect, onPrev, onNext }: WeekViewProps): R
                     ? `${LUNAR_MONTH_NAMES_VI[lunar.month - 1]}${lunar.isLeapMonth ? ' (N)' : ''}`
                     : `${lunar.day}/${lunar.month}`}
                 </div>
+              )}
+            </div>
+            <div className="week-row-right">
+              {dayEvents.length > 0 && (
+                <span className="event-count-pill">
+                  {dayEvents.length}
+                  <i className="event-dot" style={{ background: dayEvents[0]?.color ?? '#2563EB' }} />
+                </span>
               )}
             </div>
             {holidays.length > 0 && settings.showHolidays && (

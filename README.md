@@ -4,7 +4,7 @@ PWA lịch cá nhân **mobile-first**: dương lịch + **lịch âm Việt Nam 
 quản lý sự kiện & công việc, nhắc lịch, **đồng bộ Google Calendar hai chiều**,
 hoạt động **offline** (local-first, IndexedDB).
 
-**Trạng thái:** Phase 1 — PWA Foundation ✅ **Đã deploy** (xem [chat_lich_viet.md](./chat_lich_viet.md))
+**Trạng thái:** Phase 3 — Event & Reminder ✅ **Đã deploy** (xem [chat_lich_viet.md](./chat_lich_viet.md))
 
 ## 🌐 Sử dụng
 
@@ -18,11 +18,15 @@ hoạt động **offline** (local-first, IndexedDB).
 
 | Phase | Tính năng | Trạng thái |
 |---|---|---|
-| 1 | PWA + mobile shell + i18n VI/EN + theme + IndexedDB + Backup/Restore | 🚧 đang triển khai |
-| 2 | Lịch dương/âm, Can Chi, tiết khí, ngày lễ | ⏳ |
-| 3 | Sự kiện, recurrence dương+âm, Reminder Engine, To-do | ⏳ |
+| 1 | PWA + mobile shell + i18n VI/EN + theme + IndexedDB + Backup/Restore | ✅ |
+| 2 | Lịch dương/âm (UTC+7), Can Chi, tiết khí, ngày lễ, 4 chế độ xem | ✅ |
+| 3 | Sự kiện (đơn + lặp dương/âm), exceptions, Reminder Engine, FAB, To-do, Agenda | ✅ |
 | 4 | Google Calendar two-way sync | ⏳ |
 | 5 | Dashboard nâng cao, Time Blocking, Import/Export ICS | ⏳ |
+
+> **Trung thực về nhắc lịch:** PWA tĩnh (GitHub Pages) không có máy chủ push —
+> thông báo hoạt động khi app đang mở và khi mở lại app (nhắc quá hạn).
+> Sau Phase 4, sự kiện đồng bộ Google sẽ dùng reminder của Google Calendar.
 
 ## 🛠️ Phát triển
 

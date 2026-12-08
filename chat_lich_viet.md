@@ -6,14 +6,14 @@
 |---|---|
 | Tên dự án | Lịch Việt Pro — Professional Calendar |
 | Mục tiêu | PWA lịch cá nhân mobile-first: dương lịch + lịch âm Việt Nam UTC+7 + Google Calendar two-way sync + offline + nhắc lịch |
-| Phiên bản | 0.0.0 (chưa release) |
-| Trạng thái tổng thể | PHASE 2 HOÀN THÀNH (chờ nghiệm thu) — App live: https://huyhoanghp.github.io/lich-viet-pro/ |
+| Phiên bản | 0.6.0 |
+| Trạng thái tổng thể | PHASE 3 HOÀN THÀNH (chờ nghiệm thu) — App live: https://huyhoanghp.github.io/lich-viet-pro/ |
 | Ngày bắt đầu | 2026-12-08 |
 | Ngày cập nhật gần nhất | 2026-12-08 |
 | Agent phụ trách | CoDev Code (GLM) |
 | GitHub Repository | https://github.com/huyhoanghp/lich-viet-pro (public) |
 | GitHub Pages URL | https://huyhoanghp.github.io/lich-viet-pro/ |
-| Trạng thái triển khai | DEPLOYED — deploy #1 ✓, deploy #2 ✓ (Phase 2, run 48055513997) |
+| Trạng thái triển khai | DEPLOYED — deploy #1 ✓ #2 ✓ #3 ✓ (Phase 3) |
 
 ## 2. Tổng quan tiến độ
 
@@ -22,8 +22,8 @@
 | 0 | Discovery & Project Setup | COMPLETED | Đã duyệt kiến trúc (LOG #002); log dự án hoạt động | — |
 | UI/UX | Thiết kế UI/UX mobile | COMPLETED | ND duyệt (LOG #004) | docs/UI_UX_DESIGN.md, design/ui_preview.html |
 | 1 | PWA Foundation | ACCEPTED (LOG #005) | Deploy live, 24/24 test PASS | github.io/lich-viet-pro |
-| 2 | Calendar & Lunar Engine | COMPLETED (kỹ thuật, TESTED — chờ nghiệm thu) | 30/30 unit + 7/7 live PASS; deploy live | Lunar Engine UTC+7 + 4 views + bộ test độc lập |
-| 3 | Event & Reminder | NOT STARTED | — | — |
+| 2 | Calendar & Lunar Engine | ACCEPTED (LOG #007) | Deploy live; 30/30 unit + 7/7 live PASS | Lunar Engine UTC+7 + 4 views + bộ test độc lập |
+| 3 | Event & Reminder | COMPLETED (kỹ thuật, TESTED — chờ nghiệm thu) | 60/60 unit + 15/15 live PASS; deploy #3 | Recurrence solar+lunar, exceptions, Reminder Engine, FAB, Tasks, Agenda |
 | 4 | Google Calendar Two-way | NOT STARTED | — | — |
 | 5 | Pro Features | NOT STARTED | — | — |
 | 6 | GitHub Deployment | NOT STARTED | — | — |
@@ -181,6 +181,54 @@
 
 **Trạng thái:** REPORTED
 
+### LOG #007 — 2026-12-08
+
+**Người gửi:** ND
+
+**Loại tương tác:** Approval
+
+**Nội dung từ ND:**
+- "Duyệt" — nghiệm thu Phase 2 (Calendar & Lunar Engine).
+
+**Phản hồi và phân tích của Agent:**
+- Phase 2 chuyển trạng thái **ACCEPTED**.
+- Triển khai Phase 3 (Event & Reminder) theo đặc tả App_Lich_Viet.md §IX–XI + Phase 3 checklist:
+  - Recurrence dương lịch (hằng ngày/tuần/tháng/năm, mỗi N lần, kết thúc UNTIL/COUNT, BYDAY).
+  - Recurrence âm lịch (ngày âm cụ thể/năm/tháng; chính sách tháng nhuận regular_only/leap_only/both; ngày 30 → last_day/skip) — ADR-005.
+  - Event Exceptions (hủy/sửa một lần xuất hiện), sửa/xóa một lần hoặc toàn bộ chuỗi, có xác nhận.
+  - Reminder Engine: nhiều mốc nhắc, hàng đợi job, chống trùng, snooze, phục hồi sau restart, xử lý quá hạn; trung thực về giới hạn PWA tĩnh (D-08): nhắc khi app mở + khi mở lại phát hiện mốc quá hạn + Browser Notification khi được cấp quyền.
+  - Mẫu sự kiện, To-do cơ bản (Tasks), Agenda.
+- FAB tạo sự kiện bổ sung ở phase này (giải quyết KI-002).
+
+**Quyết định cuối cùng:** Phase 3 IMPLEMENT → TEST → REPORT.
+
+**Ảnh hưởng đến dự án:** `src/engines/recurrence/*`, `src/features/events/*`, `src/features/reminders/*`, `src/features/tasks/*`, views + Dashboard + Agenda nối sự kiện, i18n, CSS.
+
+**Trạng thái:** IMPLEMENTED
+
+### LOG #008 — 2026-12-08
+
+**Người gửi:** Agent
+
+**Loại tương tác:** Report
+
+**Nội dung gửi ND:**
+- Phase 3 (Event & Reminder) hoàn thành, deploy #3 live.
+- Bàn giao:
+  - Tạo/sửa/xóa sự kiện: đơn + chuỗi lặp dương (ngày/tuần/tháng/năm, mỗi N lần, BYDAY, UNTIL, COUNT) và âm lịch (một ngày âm/hằng năm/hằng tháng, chính sách tháng nhuận §9.4, ngày 30 §9.5).
+  - Sửa/xóa một lần xuất hiện hoặc toàn bộ chuỗi, có xác nhận; hủy một ngày không xóa nhầm chuỗi.
+  - Reminder Engine: nhiều mốc nhắc (đúng giờ → 3 ngày trước + tùy chỉnh), chống trùng (id deterministic), snooze 10 phút, phục hồi quá hạn khi mở lại app, quá hạn > 7 ngày tự dismissed, NotificationHistory.
+  - **Trung thực D-08:** nhắc khi app mở + khi mở lại; Browser Notification khi được cấp quyền (Cài đặt → Thông báo); KHÔNG nhắc khi PWA đóng hoàn toàn (không có máy chủ push) — đã ghi rõ trong Cài đặt và README. Sau Phase 4, sự kiện sync Google dùng reminder của Google.
+  - FAB tạo sự kiện (KI-002 CLOSED), 4 mẫu sự kiện, To-do cơ bản (Tasks), Agenda 30 ngày.
+- Kiểm thử: 60/60 unit PASS (15 recurrence mới + 10 event service + 5 reminder + 30 cũ), 15/15 live PASS (EVT-LIVE-01..08 + CAL-TEST regression 7/7).
+- Deploy #3: GitHub Actions run ✓ — https://huyhoanghp.github.io/lich-viet-pro/
+
+**Rủi ro:** KI-006 (sửa "từ lần hiện tại trở đi" hoãn Phase 4); reminder phụ thuộc tab/app mở (đã ghi trung thực).
+
+**Quyết định chờ ND:** Nghiệm thu Phase 3 (tạo sự kiện lặp âm/dương, nhắc, Tasks) → duyệt Phase 4 (Google OAuth + two-way sync).
+
+**Trạng thái:** REPORTED
+
 ## 5. Báo cáo thực hiện theo từng Phase
 
 ### PHASE 0 — DISCOVERY & PROJECT SETUP
@@ -247,9 +295,35 @@
 - Dashboard: âm lịch + Can Chi ngày/tháng/năm + tiết khí + lễ gần nhất.
 - i18n +45 keys (views, 24 tên lễ VI/EN, dashboard).
 
-**Kết luận:** Phase 2 hoàn thành kỹ thuật, **30/30 unit + 7/7 live PASS**. Chờ ND nghiệm thu.
+**Kết luận:** Phase 2 hoàn thành kỹ thuật, **30/30 unit + 7/7 live PASS**.
 
-**Trạng thái nghiệm thu:** REVIEW REQUIRED
+**Trạng thái nghiệm thu:** ACCEPTED (LOG #007)
+
+### PHASE 3 — EVENT & REMINDER (ĐANG TRIỂN KHAI)
+
+**Mục tiêu:** Tạo/sửa/xóa sự kiện, recurrence dương + âm, exceptions, Reminder Engine, mẫu sự kiện, to-do cơ bản.
+
+**Phạm vi:** Đặc tả §X (form, quy tắc lặp, sửa/xóa), §XI (nhắc lịch — trung thực về giới hạn PWA tĩnh), §IX.3–9.6 (âm lịch + nhuận + ngày 29/30). Chưa gồm: Google sync (Phase 4), mời người/Meet (Phase 4+), To-do nâng cao (Phase 5).
+
+**Công việc đã thực hiện:**
+- `src/engines/recurrence/solar.ts` — Recurrence dương lịch "LVP-SOLAR-RULE v1" (JSON): daily/weekly/monthly/yearly + interval N + BYDAY (weekly) + UNTIL + COUNT; chuẩn RRULE semantics (ngày 31 bỏ tháng ngắn; 29/2 chỉ năm nhuận; COUNT tính từ anchor kể cả ngoài cửa sổ truy vấn). Sửa bug auto-roll `new Date(y, m, 31)` khi dò tháng kế (kiểm tra độ dài tháng trước khi dựng Date).
+- `src/engines/recurrence/lunar.ts` — Recurrence âm lịch "LVP-LUNAR-RULE v1": ngày âm cụ thể / hằng năm / hằng tháng; `leapMonthPolicy` regular_only/leap_only/both (§9.4 — năm không nhuận không tự đổi quy tắc); `day30Policy` last_day/skip (§9.5); `occurrenceKey` chống trùng cho sync Phase 4 (§9.6).
+- `src/features/events/eventService.ts` — mô hình ADR-006: sự kiện đơn = 1 dòng CalendarEvent; chuỗi = EventSeries (rule JSON) + 1 anchor event; occurrence bung ảo lúc truy vấn (`getEventsBetween` — local-only; Phase 4 vật hóa EventOccurrence khi sync Google); sửa/hủy MỘT lần = EventException (modified/cancelled) + bản thay thế; xóa chuỗi = series inactive + soft-delete; reminder jobs vật hóa cửa sổ 60 ngày, id deterministic `${eventId}:${offset}:${startISO}` chống trùng, dọn job stale khi đổi giờ (REM fix EVT-SVC-09).
+- `src/features/reminders/reminderEngine.ts` + `reminderBus.ts` — tick 30s khi app mở; phục hồi quá hạn khi mở lại (toast cờ overdue); quá hạn > 7 ngày → dismissed (không spam); snooze 10 phút; Browser Notification khi được cấp quyền; NotificationHistory lưu vết; trung thực D-08 (không hứa nhắc khi PWA đóng hoàn toàn).
+- UI: `EventEditor` (bottom sheet 4 mục §10.1: cơ bản/thời gian/lặp/nhắc/tùy chọn, 4 mẫu sự kiện: Sinh nhật âm, Ngày giỗ, Họp hằng tuần, Hẹn bác sĩ), `EventDetailSheet` (sửa/xóa một lần vs toàn bộ chuỗi có xác nhận §10.3), `Fab` (giải quyết KI-002), `ReminderToasts`, TasksPage (CRUD + hạn + ưu tiên + hoàn thành), AgendaPage (30 ngày tới: sự kiện theo ngày + việc đến hạn).
+- Views: MonthView chấm sự kiện (≤3 màu), DayView danh sách sự kiện, WeekView badge số lượng, Dashboard "Sự kiện hôm nay"; FAB trên Lịch + Home; i18n +120 keys VI/EN; CSS Phase 3 (sheet, chips, fab, toasts, tasks, dark mode).
+- Cài đặt: nhóm "Thông báo" — xin quyền Notification + ghi chú trung thực về giới hạn PWA tĩnh.
+
+**Kết luận:** Phase 3 hoàn thành kỹ thuật. **60/60 unit + 15/15 live PASS** (8 mới + 7 regression Phase 2).
+
+**Phát hiện & sửa nhờ bộ test:**
+- Bug auto-roll Date (ngày 31 → tháng kế thành mùng 3) trong monthly advance — sửa bằng kiểm tra độ dài tháng trước khi dựng Date.
+- Bug trùng reminder khi đổi giờ sự kiện (job cũ id chứa giờ cũ không bị dọn) — bổ sung dọn pending job stale.
+- Bug sai thứ tự trả về của `lunar2Solar` ([day,month,year]) trong `resolveInputRange` — sự kiện âm tạo sai ngày "3-03-2026"; sửa và bổ sung test EVT-SVC-10.
+
+**Hạn chế ghi nhận:** KI-006 "Sửa từ lần hiện tại trở đi" (split series) hoãn Phase 4 khi vật hóa occurrences; hiện có: sửa một lần, sửa toàn bộ chuỗi.
+
+**Trạng thái nghiệm thu:** REPORTED — chờ ND (LOG #008)
 
 ## 6. Nhật ký quyết định kỹ thuật (ADR)
 
@@ -280,6 +354,14 @@
 - **Ngày:** 2026-12-08 · **Trạng thái:** APPROVED
 - **Lý do:** Google không hiểu recurrence âm lịch; PWA lưu rule + tự tính ngày dương từng lần (cửa sổ 24 tháng, mở rộng dần), metadata chống trùng (App ID, Series ID, Occurrence Key, Rule Version).
 - **Tác động:** Entity EventSeries + EventOccurrences + EventExceptions; sync hai chiều phức tạp được quản lý bằng mapping.
+
+### ADR-006 — Mô hình lưu trữ sự kiện Phase 3: rule JSON + bung ảo, vật hóa ở Phase 4
+- **Ngày:** 2026-12-08 · **Trạng thái:** APPROVED
+- **Vấn đề:** Cách lưu recurrence để display local + sẵn sàng sync Google.
+- **Phương án:** (a) RRULE string chuẩn RFC; (b) JSON rule tự định nghĩa; (c) vật hóa mọi occurrence vào DB ngay khi tạo.
+- **Lựa chọn:** (b) — "LVP-SOLAR-RULE v1" / "LVP-LUNAR-RULE v1" (JSON typed, versioning qua ruleVersion); EventSeries lưu rule + 1 anchor CalendarEvent; occurrence bung **ảo** tại thời điểm truy vấn (local-only, rẻ và luôn nhất quán với engine lunar); EventException cho sửa/hủy một lần.
+- **Lý do:** RRULE string cần parser riêng mà không thêm dependency; vật hóa ngay (c) phình DB và phải re-materialize khi rule đổi — để dành cho Phase 4 (sync Google cần occurrence cụ thể + mapping, ADR-005).
+- **Tác động:** `getEventsBetween` quét events + series; Phase 4 thêm bước vật hóa EventOccurrences trong cửa sổ 24 tháng + EventExternalMapping.
 
 ## 7. Báo cáo kiểm thử
 
@@ -368,10 +450,80 @@ Screenshot: `pwa_dashboard_mobile.png`, `pwa_settings_mobile.png` (temp).
 
 Script: `scripts/pw-phase2.cjs`.
 
+### UNIT TEST Phase 3 (vitest) — 2026-12-08 — 30/30 PASS (tổng: 60/60)
+
+**Recurrence dương lịch (`src/engines/recurrence/solar.test.ts`):**
+
+| Test ID | Nội dung | Kết quả | Bằng chứng |
+|---|---|---|---|
+| EVT-SOL-01 | Hằng ngày — cửa sổ truy vấn | PASS | 5 ngày đúng |
+| EVT-SOL-02 | Mỗi N ngày (interval=3) | PASS | 11 mốc 01→31/01 |
+| EVT-SOL-03 | Hằng tuần BYDAY [1,3,5] | PASS | T2/T4/T6 × 2 tuần |
+| EVT-SOL-04 | Hằng tháng ngày 31 bỏ tháng ngắn | PASS | 31/01, 31/03, 31/05 (không 2-3/03) |
+| EVT-SOL-05 | Hằng năm anchor 29/2 → chỉ năm nhuận | PASS | 2028, 2032 |
+| EVT-SOL-06 | Kết thúc UNTIL | PASS | dừng đúng ngày |
+| EVT-SOL-07 | Kết thúc COUNT từ anchor (ngoài cửa sổ) | PASS | count 32/33/35 khớp |
+| EVT-SOL-08 | Serialize/parse round-trip + nextOccurrenceAfter | PASS | weekly interval 2 |
+
+**Recurrence âm lịch (`src/engines/recurrence/lunar.test.ts`):**
+
+| Test ID | Nội dung | Kết quả | Bằng chứng |
+|---|---|---|---|
+| EVT-LUN-01 | Rằm 7 âm hằng năm (Vu Lan) | PASS | 27/08/2026 + occurrenceKey L15-7-2026 |
+| EVT-LUN-02 | Mùng 1 âm hằng tháng | PASS | 12–13 lần, có 17/02/2026 (mùng 1 Giêng) |
+| EVT-LUN-03 | Một ngày âm cụ thể (repeat=none) | PASS | đúng 1 lần |
+| EVT-LUN-04 | Ngày 30 thiếu: last_day vs skip (§9.5) | PASS | last_day → ngày cuối tháng |
+| EVT-LUN-05 | leapMonthPolicy năm nhuận 2025 (§9.4) | PASS | leap_only=1; both=regular+1 |
+| EVT-LUN-06 | Năm không nhuận + leap_only → 0 lần, không đổi quy tắc | PASS | 2026: 0 |
+| EVT-LUN-07 | Serialize/parse round-trip + JSON lỗi | PASS | null an toàn |
+
+**Event Service (`src/features/events/eventService.test.ts`, fake-indexeddb):**
+
+| Test ID | Nội dung | Kết quả | Bằng chứng |
+|---|---|---|---|
+| EVT-SVC-01 | Tạo sự kiện đơn + truy vấn theo ngày | PASS | DayView dữ liệu đúng |
+| EVT-SVC-02 | Chuỗi lặp hằng tuần → occurrence ảo | PASS | 02/03 + 09/03, kind=occurrence |
+| EVT-SVC-03 | Chuỗi âm hằng năm (rằm 7) tự quy đổi dương | PASS | 27/08/2026, isLunar |
+| EVT-SVC-04 | Sửa MỘT lần → exception modified + bản thay thế | PASS | 05/03 "Gym (PT)" 18:00; chuỗi giữ nguyên các ngày khác |
+| EVT-SVC-05 | Hủy MỘT lần → exception cancelled | PASS | 04/03 biến mất, còn lại nguyên |
+| EVT-SVC-06 | Xóa toàn bộ chuỗi | PASS | series inactive + month trống |
+| EVT-SVC-07 | Sửa toàn bộ chuỗi | PASS | 7/7 occurrence có title mới |
+| EVT-SVC-08 | Reminder jobs không trùng khi materialize lại | PASS | 2 jobs, id ổn định, fireAt = start−offset |
+| EVT-SVC-09 | Đổi giờ sự kiện → job tính lại (không trùng job cũ) | PASS | 14:00 − 15′ = 13:45 |
+| EVT-SVC-10 | Sự kiện âm một lần 15/1 âm → dương 03/03/2026 | PASS | phát hiện bug lunar2Solar thứ tự [d,m,y] |
+
+**Reminder Engine (`src/features/reminders/reminderEngine.test.ts`):**
+
+| Test ID | Nội dung | Kết quả | Bằng chứng |
+|---|---|---|---|
+| REM-01 | Job đến hạn → fired + NotificationHistory + toast 1 lần; chống trùng | PASS | fire lại = 0 |
+| REM-02 | Snooze 10 phút → pending + fireAt mới, bắn khi tới hạn | PASS | ±2s |
+| REM-03 | Quá hạn > 7 ngày → dismissed, không spam | PASS | 8 ngày: 0 toast |
+| REM-04 | Sự kiện đã xóa → job dismissed khi quét | PASS | không toast |
+| REM-05 | startReminderScheduler trả hàm dừng (node-safe) | PASS | typeof function |
+
+**Sửa lỗi nhờ bộ test (3 lỗi):** auto-roll Date khi dò tháng kế cho ngày 31 (monthly advance); trùng reminder khi đổi giờ sự kiện (job stale không bị dọn); sai thứ tự `lunar2Solar` trả [day,month,year] trong resolveInputRange.
+
+### LIVE BROWSER TEST Phase 3 (Playwright, 390×844, preview build) — 2026-12-08 — 8/8 PASS (+ regression 7/7)
+
+| Test ID | Nội dung | Kết quả | Bằng chứng |
+|---|---|---|---|
+| EVT-LIVE-01 | FAB hiển thị trên trang Lịch | PASS | 1 .fab |
+| EVT-LIVE-02 | FAB → Event Editor mở đủ section | PASS | "Tạo sự kiện", 6 section |
+| EVT-LIVE-03 | Tạo sự kiện đơn → hiện trong DayView | PASS | "Họp live test" |
+| EVT-LIVE-04 | Chấm sự kiện trên MonthView | PASS | dots=1 |
+| EVT-LIVE-05 | Tap sự kiện → EventDetailSheet | PASS | "Chi tiết sự kiện" |
+| EVT-LIVE-06 | Sự kiện âm 15/1 hiện đúng 03/03/2026 (rằm Giêng) | PASS | dots=1 tại ô 3/3/2026 |
+| EVT-LIVE-07 | Tasks: thêm task → danh sách | PASS | "Mua hoa Tet" |
+| EVT-LIVE-08 | Persist sau reload (IndexedDB): task + event giữ nguyên | PASS | task=1 event=1 |
+
+Regression: `scripts/pw-phase2.cjs` — 7/7 PASS. Script mới: `scripts/pw-phase3.cjs`.
+
 ### CHƯA KIỂM THỬ (cần thiết bị thật / cấu hình thật)
 
 - Install PWA trên Android thật + Add to Home Screen iPhone thật → chờ ND.
-- iOS safe-area + keyboard che form → cần iPhone thật (Phase 3 với form).
+- iOS safe-area + keyboard che form Event Editor → cần iPhone thật.
+- Browser Notification trên thiết bị thật (quyền + hiển thị) → chờ ND.
 - Google Calendar sync → Phase 4, cần Client ID (BLOCKED/NOT VERIFIED).
 
 ## 8. Nhật ký triển khai GitHub
@@ -415,26 +567,36 @@ Script: `scripts/pw-phase2.cjs`.
 | JS bundle | ✓ 200 (index-CQ6qoCZJ.js, ~409 KB gzip ~129 KB) |
 | Secret scan trước push | ✓ sạch |
 
+### Deploy #3 — 2026-12-08 (Phase 3)
+
+| Hạng mục | Giá trị |
+|---|---|
+| Commit | Phase 3: Event & Reminder (recurrence solar+lunar, exceptions, Reminder Engine, FAB, Tasks, Agenda) |
+| CI | ✓ lint 0 error → test 60/60 → build ✓ |
+| URL | https://huyhoanghp.github.io/lich-viet-pro/ — HTTP 200 |
+| Secret scan trước push | ✓ sạch |
+
 ## 9. Known Issues
 
 | ID | Mô tả | Mức độ | Ảnh hưởng | Hướng xử lý | Trạng thái |
 |---|---|---|---|---|---|
 | KI-001 | 4 advisory npm moderate (glob/minimatch qua workbox-build → vite-plugin-pwa) | Low | Dev/build toolchain, KHÔNG vào bundle runtime | Chờ workbox-build vá; không downgrade (mất Vite 8) | OPEN |
-| KI-002 | FAB tạo sự kiện chưa có (tránh nút giả) | Info | UI thiếu FAB so với prototype | Bổ sung Phase 3 khi có Event Editor | OPEN |
+| KI-002 | FAB tạo sự kiện chưa có (tránh nút giả) | Info | UI thiếu FAB so với prototype | ✅ Phase 3: Fab.tsx + EventEditor — EVT-LIVE-01/02 PASS | CLOSED |
 | KI-003 | 2 warning ESLint react-refresh (context files export hook) | Info | Chỉ ảnh hưởng Fast Refresh dev | Chuẩn pattern, chấp nhận | OPEN |
 | KI-004 | PWA install trên thiết bị thật chưa xác minh | Medium | Nghiệm thu Phase 1 | ND test trên Android/iPhone | OPEN |
 | KI-005 | Tên Can Chi / tiết khí / tên lễ giữ tiếng Việt khi ở chế độ EN | Info | Người dùng EN thấy tên riêng VN | Chấp nhận (tên riêng truyền thống); đã dịch 24 tên lễ sang EN | OPEN |
+| KI-006 | "Sửa từ lần hiện tại trở đi" (split series) chưa có | Low | §10.3 nêu "nếu phù hợp" | Hoãn Phase 4 khi vật hóa EventOccurrences; hiện có: sửa một lần / sửa toàn bộ chuỗi | OPEN |
 
 ## 10. Working Checkpoint
 
-- **Phase hiện tại:** Phase 2 COMPLETED (kỹ thuật, TESTED) — REVIEW REQUIRED, chờ ND nghiệm thu.
-- **Việc đã hoàn thành:** Phase 1 ACCEPTED + deploy live; Phase 2: Lunar Engine (sóc chính xác 2,67 phút vs Meeus đầy đủ, tháng 11 nhuận 2033, Can Chi 2 mốc, tiết khí, lễ) + 4 views + Dashboard thật + i18n +45 keys; 30/30 unit + 17/17 live browser test PASS.
-- **Việc đang thực hiện:** Chờ ND nghiệm thu Phase 2.
-- **Việc chưa thực hiện:** Phase 3 (Event/Reminder + FAB), Phase 4 (Google sync), Phase 5–7.
-- **File quan trọng:** `src/engines/lunar/*` (engine + tests), `src/features/calendar/*` (views), `src/db/*` (schema v1), `src/styles/tokens.css`, `src/i18n/*`, `.github/workflows/deploy.yml`, `docs/UI_UX_DESIGN.md`, `chat_lich_viet.md`.
-- **Lệnh:** `npm run dev` / `npm test` / `npm run lint` / `npm run build`.
-- **Công việc tiếp theo:** ND nghiệm thu Phase 2 → Phase 3: Event & Reminder (EventSeries/Occurrences ADR-005, Event Editor, FAB, recurrence âm lịch).
-- **Quyết định đang chờ ND:** (1) Nghiệm thu Phase 2; (2) Xác nhận PWA install trên thiết bị thật (KI-004).
+- **Phase hiện tại:** Phase 3 COMPLETED (kỹ thuật, TESTED) — REVIEW REQUIRED, chờ ND nghiệm thu.
+- **Việc đã hoàn thành:** Phase 1–2 ACCEPTED + deploy live; Phase 3: recurrence dương (daily/weekly/monthly/yearly + interval + BYDAY + UNTIL + COUNT) + âm lịch (repeat none/yearly/monthly + leapMonthPolicy + day30Policy), EventService (CRUD + expansion ảo + exceptions + soft-delete), Reminder Engine (queue + dedupe + snooze + phục hồi quá hạn + dismissed >7 ngày), FAB + EventEditor (4 mẫu) + EventDetailSheet, TasksPage, AgendaPage, views nối sự kiện, i18n +120 keys; 60/60 unit + 15/15 live PASS (8 mới + 7 regression).
+- **Việc đang thực hiện:** Chờ ND nghiệm thu Phase 3.
+- **Việc chưa thực hiện:** Phase 4 (Google OAuth + two-way sync + vật hóa occurrences), Phase 5–7.
+- **File quan trọng:** `src/engines/{lunar,recurrence}/*`, `src/features/{events,reminders,tasks,agenda,calendar}/*`, `src/db/*` (schema v1 — Phase 4 nâng v2), `src/i18n/*`, `scripts/pw-phase{2,3}.cjs`, `chat_lich_viet.md`.
+- **Lệnh:** `npm run dev` / `npm test` / `npm run lint` / `npm run build`; live: `npx vite preview --port 4173` + `node scripts/pw-phase3.cjs`.
+- **Công việc tiếp theo:** ND nghiệm thu Phase 3 → Phase 4: Google Calendar two-way (OAuth token model, CalendarList, read/create/update/delete, full+incremental sync, sync queue, conflict resolution, vật hóa EventOccurrence + metadata chống trùng §9.6, lunar occurrence sync).
+- **Quyết định đang chờ ND:** (1) Nghiệm thu Phase 3; (2) Xác nhận PWA install + Browser Notification trên thiết bị thật (KI-004); (3) Google Client ID cho Phase 4 (nếu chưa có → integration test ghi BLOCKED).
 
 ## 11. Lịch sử phiên bản
 
@@ -445,3 +607,4 @@ Script: `scripts/pw-phase2.cjs`.
 | 0.3.0 | 2026-12-08 | Bàn giao UI/UX spec + prototype + Phase 1 plan (LOG #003); ND duyệt (LOG #004) |
 | 0.4.0 | 2026-12-08 | **Phase 1 hoàn thành:** PWA live tại github.io/lich-viet-pro; 14/14 unit + 10/10 live test PASS; deploy #1 ✓ |
 | 0.5.0 | 2026-12-08 | **Phase 2 hoàn thành:** Lunar Engine UTC+7 (đối chiếu astronomia ±2,67 phút) + 4 views + bộ test độc lập D-14; 30/30 unit + 7/7 live PASS (LOG #006) |
+| 0.6.0 | 2026-12-08 | **Phase 2 ACCEPTED (LOG #007) + Phase 3 hoàn thành:** Event & Reminder (recurrence solar+lunar, exceptions, Reminder Engine, FAB, Tasks, Agenda); 60/60 unit + 15/15 live PASS; deploy #3 (LOG #008) |
