@@ -152,7 +152,7 @@ export function expandSolarRule(
           // Tháng kế không có ngày này → dò tới tháng kế tiếp có
           // (KIỂM TRA độ dài tháng TRƯỚC khi new Date để tránh auto-roll)
           let probeMonth = cursor.getMonth() + rule.interval;
-          let probeYear = cursor.getFullYear();
+          const probeYear = cursor.getFullYear();
           let guard = 0;
           while (guard < 240) {
             const last = new Date(probeYear, probeMonth + 1, 0).getDate();
