@@ -732,9 +732,11 @@ Regression: `pw-phase3.cjs` 8/8 + `pw-phase2.cjs` 7/7 PASS.
 
 | Hạng mục | Giá trị |
 |---|---|
-| Commit | Phase 3.6: sửa 5 lỗi ND + tự audit (month 3 trạng thái, dark token alias, week overflow, i18n keys, tools wrap) |
-| CI | (cập nhật sau push — xem LOG #010) |
+| Commit | `4d1b8e9` — Phase 3.6: sửa 5 lỗi ND + tự audit (month 3 trạng thái, dark token alias, week overflow, i18n keys, tools wrap) |
+| Run | https://github.com/huyhoanghp/lich-viet-pro/actions/runs/48091067971 |
+| CI | ✓ lint 0 error → test 63/63 → build ✓ (27s build + 9s deploy) |
 | URL | https://huyhoanghp.github.io/lich-viet-pro/ — HTTP 200 |
+| JS bundle | ✓ 200 (index-Ce4C-CDY.js) |
 | Secret scan trước push | ✓ sạch |
 
 ## 9. Known Issues
