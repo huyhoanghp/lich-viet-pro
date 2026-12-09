@@ -8,17 +8,24 @@ interface SwipeHandlers {
   onSwipeDown?: () => void;
 }
 
-interface SwipeRefs {
+interface SwipeState {
   startX: number | null;
   startY: number | null;
+  axis: 0 | 1 | 2; // 0 chưa rõ, 1 ngang, 2 dọc — khóa khi vượt LOCK_PX
+  fired: boolean;
 }
 
 const H_THRESHOLD = 40;
 const V_THRESHOLD = 70;
+/** Chốt trục sớm để vuốt chéo không kích 2 hướng (phản hồi ND: cảm ứng bất ổn) */
+const LOCK_PX = 14;
 
 /**
  * Nhận diện vuốt ngang (prev/next) + vuốt dọc (swipe up/down).
- * Ưu tiên trục có biên độ lớn hơn để tránh xung đột khi PDT vuốt chéo.
+ * Kích NGAY trong touchmove khi vượt ngưỡng (không đợi touchend): trình duyệt
+ * mobile có thể gửi touchcancel khi bắt đầu cuộn — nếu chỉ đo touchend thì
+ * cử chỉ bị mất ("khung nhận cảm ứng chỉ vùng dưới cùng" — phản hồi ND).
+ * Mỗi cử chỉ chỉ kích tối đa 1 lần.
  */
 export function useSwipe({
   onPrev,
@@ -27,28 +34,59 @@ export function useSwipe({
   onSwipeDown,
 }: SwipeHandlers): {
   onTouchStart: (e: TouchEvent<HTMLElement>) => void;
+  onTouchMove: (e: TouchEvent<HTMLElement>) => void;
   onTouchEnd: (e: TouchEvent<HTMLElement>) => void;
+  onTouchCancel: (e: TouchEvent<HTMLElement>) => void;
 } {
-  const start = useRef<SwipeRefs>({ startX: null, startY: null });
+  const st = useRef<SwipeState>({ startX: null, startY: null, axis: 0, fired: false });
+
+  const reset = (): void => {
+    st.current.startX = null;
+    st.current.startY = null;
+    st.current.axis = 0;
+    st.current.fired = false;
+  };
+
+  const evaluate = (x: number, y: number): void => {
+    const s = st.current;
+    if (s.startX === null || s.startY === null || s.fired) return;
+    const dx = x - s.startX;
+    const dy = y - s.startY;
+    const adx = Math.abs(dx);
+    const ady = Math.abs(dy);
+    if (s.axis === 0) {
+      if (adx < LOCK_PX && ady < LOCK_PX) return;
+      s.axis = adx >= ady ? 1 : 2;
+    }
+    if (s.axis === 1) {
+      if (dx <= -H_THRESHOLD) { s.fired = true; onNext?.(); }
+      else if (dx >= H_THRESHOLD) { s.fired = true; onPrev?.(); }
+    } else {
+      if (dy <= -V_THRESHOLD) { s.fired = true; onSwipeUp?.(); }
+      else if (dy >= V_THRESHOLD) { s.fired = true; onSwipeDown?.(); }
+    }
+  };
 
   return {
     onTouchStart: (e) => {
-      start.current.startX = e.touches[0]?.clientX ?? null;
-      start.current.startY = e.touches[0]?.clientY ?? null;
+      st.current.startX = e.touches[0]?.clientX ?? null;
+      st.current.startY = e.touches[0]?.clientY ?? null;
+      st.current.axis = 0;
+      st.current.fired = false;
+    },
+    onTouchMove: (e) => {
+      const t = e.touches[0];
+      if (!t) return;
+      evaluate(t.clientX, t.clientY);
     },
     onTouchEnd: (e) => {
-      if (start.current.startX === null && start.current.startY === null) return;
-      const dx = (e.changedTouches[0]?.clientX ?? 0) - (start.current.startX ?? 0);
-      const dy = (e.changedTouches[0]?.clientY ?? 0) - (start.current.startY ?? 0);
-      if (Math.abs(dx) >= Math.abs(dy)) {
-        if (dx <= -H_THRESHOLD) onNext?.();
-        else if (dx >= H_THRESHOLD) onPrev?.();
-      } else {
-        if (dy <= -V_THRESHOLD) onSwipeUp?.();
-        else if (dy >= V_THRESHOLD) onSwipeDown?.();
-      }
-      start.current.startX = null;
-      start.current.startY = null;
+      const t = e.changedTouches[0];
+      if (t) evaluate(t.clientX, t.clientY);
+      reset();
+    },
+    onTouchCancel: () => {
+      // Không evaluate — browser đã chiếm cử chỉ (cuộn); bỏ an toàn
+      reset();
     },
   };
 }

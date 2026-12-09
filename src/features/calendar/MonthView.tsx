@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useI18n } from '../../i18n';
 import { useSettings } from '../settings/SettingsContext';
 import {
@@ -6,7 +6,6 @@ import {
   LUNAR_MONTH_NAMES_VI,
   solar2Lunar,
 } from '../../engines/lunar';
-import { useSwipe } from './useSwipe';
 import type { EventDisplay } from '../events/eventService';
 
 function isoWeekNumber(date: Date): number {
@@ -30,11 +29,10 @@ export type MonthMode = 'compact' | 'expanded' | 'strip';
 interface MonthViewProps {
   anchor: Date;
   selected: Date;
+  /** Controlled mode — CalendarPage sở hữu (swipe co/giãn xử lý ở cấp trang). */
+  mode: MonthMode;
   onSelect: (date: Date) => void;
-  onPrev: () => void;
-  onNext: () => void;
   onModeChange?: (mode: MonthMode) => void;
-  initialMode?: MonthMode;
   eventsByDate?: Map<string, EventDisplay[]>;
   onEventClick?: (ev: EventDisplay) => void;
 }
@@ -44,41 +42,20 @@ interface MonthViewProps {
  * - 'compact'  : mỗi tuần 1 dòng gọn, sự kiện = chấm màu (hình 6)
  * - 'expanded' : giãn — ô cao, chip tên sự kiện (hình 7)
  * - 'strip'    : co còn 1 dòng — 7 ngày của tuần đang chọn nằm ngang
- * Vuốt lên = co, vuốt nhẹ xuống = giãn; núm handle chạm được.
+ * Cử chỉ co/giãn xử lý ở CalendarPage (vùng nhận = toàn thân trang — phản
+ * hồi ND: swipe phải ăn ở mọi nơi, không chỉ lưới).
  */
 export function MonthView({
   anchor,
   selected,
+  mode,
   onSelect,
-  onPrev,
-  onNext,
   onModeChange,
-  initialMode = 'compact',
   eventsByDate,
   onEventClick,
 }: MonthViewProps): React.JSX.Element {
   const { t, language } = useI18n();
   const { settings } = useSettings();
-  const [mode, setMode] = useState<MonthMode>(initialMode);
-
-  const setModeAndNotify = (m: MonthMode): void => {
-    setMode(m);
-    onModeChange?.(m);
-  };
-  const swipe = useSwipe({
-    onPrev,
-    onNext,
-    onSwipeUp: () => {
-      if (mode === 'expanded') setModeAndNotify('compact');
-      else if (mode === 'compact') setModeAndNotify('strip');
-      // strip: vuốt lên không đổi
-    },
-    onSwipeDown: () => {
-      if (mode === 'strip') setModeAndNotify('compact');
-      else if (mode === 'compact') setModeAndNotify('expanded');
-      // expanded: vuốt xuống không đổi
-    },
-  });
 
   const { cells, weekdayLabels, weeks } = useMemo(() => {
     const locale = language === 'vi' ? 'vi-VN' : 'en-US';
@@ -212,11 +189,15 @@ export function MonthView({
     );
   };
 
+  const setModeAndNotify = (m: MonthMode): void => {
+    onModeChange?.(m);
+  };
+
   const handleLabel =
     mode === 'expanded' ? t('month.collapseHint') : t('month.expandHint');
 
   return (
-    <div className={`month-view mode-${mode}`} {...swipe}>
+    <div className={`month-view mode-${mode}`}>
       {mode !== 'strip' ? (
         <>
           <div className="month-grid" role="grid" aria-label={t('calendar.view.month')}>

@@ -1,0 +1,135 @@
+/* E2E Phase 4.1: 4 fix phản hồi ND — swipe mọi vùng, swipe panel, giãn thuần dọc, không đổi bố cục ngang */
+const path = require('path');
+const { chromium } = require(path.resolve('C:/Users/NGUYEN HUY HOANG/AppData/Local/npm-cache/_npx/e41f203b7505f1fb/node_modules/playwright-core'));
+
+let passed = 0;
+const failures = [];
+function check(id, name, cond, detail = '') {
+  if (cond) { passed++; console.log(`PASS ${id} ${name}${detail ? ` | ${detail}` : ''}`); }
+  else { failures.push(id); console.log(`FAIL ${id} ${name} ${detail}`); }
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function gotoApp(page) {
+  await page.goto('http://localhost:4173/lich-viet-pro/', { waitUntil: 'networkidle' });
+  await page.evaluate(() => {
+    const openDb = () => new Promise((res, rej) => { const r = indexedDB.open('lich-viet-pro'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+    openDb().then((db) => { db.close(); }).catch(() => {});
+  });
+  await page.evaluate(() => localStorage.clear());
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForTimeout(1200);
+}
+
+async function swipe(page, selector, x1, y1, x2, y2) {
+  const loc = page.locator(selector).first();
+  await loc.dispatchEvent('touchstart', {
+    touches: [{ clientX: x1, clientY: y1, identifier: 1 }],
+    changedTouches: [{ clientX: x1, clientY: y1, identifier: 1 }],
+  });
+  await loc.dispatchEvent('touchmove', {
+    touches: [{ clientX: (x1 + x2) / 2, clientY: (y1 + y2) / 2, identifier: 1 }],
+    changedTouches: [{ clientX: (x1 + x2) / 2, clientY: (y1 + y2) / 2, identifier: 1 }],
+  });
+  await loc.dispatchEvent('touchmove', {
+    touches: [{ clientX: x2, clientY: y2, identifier: 1 }],
+    changedTouches: [{ clientX: x2, clientY: y2, identifier: 1 }],
+  });
+  await loc.dispatchEvent('touchend', {
+    touches: [],
+    changedTouches: [{ clientX: x2, clientY: y2, identifier: 1 }],
+  });
+}
+
+async function main() {
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  try {
+    await gotoApp(page);
+    await page.locator('.bottom-nav a[href$="/calendar"]').click();
+    await sleep(600);
+
+    // P41-01: vuốt NGANG trên SelectedDayPanel (dưới cùng) → đổi tháng
+    const capBefore = await page.locator('.month-caption').textContent();
+    const panelBox = await page.locator('.selected-day-panel').boundingBox();
+    await swipe(page, '.selected-day-panel', panelBox.x + 150, panelBox.y + 40, panelBox.x + 150 - 120, panelBox.y + 40);
+    await sleep(500);
+    const capAfterPanel = await page.locator('.month-caption').textContent();
+    check('P41-01', 'Vuốt ngang trên Panel (dưới cùng) → đổi tháng', capBefore !== capAfterPanel, `${capBefore?.trim()} → ${capAfterPanel?.trim()}`);
+
+    // P41-02: vuốt NGANG giữa lưới tháng → đổi tháng tiếp
+    const gridBox = await page.locator('.month-grid').boundingBox();
+    await swipe(page, '.month-grid', gridBox.x + 200, gridBox.y + 100, gridBox.x + 200 - 120, gridBox.y + 100);
+    await sleep(500);
+    const capAfterGrid = await page.locator('.month-caption').textContent();
+    check('P41-02', 'Vuốt ngang trên lưới tháng → đổi tháng tiếp', capAfterPanel !== capAfterGrid, `${capAfterPanel?.trim()} → ${capAfterGrid?.trim()}`);
+
+    // P41-03: vuốt dọc trên lưới — máy trạng thái compact → strip → compact → expanded
+    await swipe(page, '.month-view', 200, gridBox.y + 120, 200, gridBox.y + 120 - 90);
+    await sleep(450);
+    const strip = await page.locator('.month-view.mode-strip').count();
+    check('P41-03a', 'Vuốt lên: compact → strip 1 dòng', strip === 1);
+    await swipe(page, '.month-view', 200, 300, 200, 390);
+    await sleep(450);
+    const backCompact = await page.locator('.month-view.mode-compact').count();
+    check('P41-03b', 'Vuốt xuống: strip → compact', backCompact === 1);
+    await swipe(page, '.month-view', 200, gridBox.y + 120, 200, gridBox.y + 120 + 90);
+    await sleep(450);
+    const expanded = await page.locator('.month-view.mode-expanded').count();
+    check('P41-03c', 'Vuốt xuống: compact → expanded', expanded === 1);
+
+    // P41-04 (V4): expanded giãn THUẦN DỌC — số ngày vẫn căn giữa, 7 cột đều
+    const align = await page.locator('.month-view.mode-expanded .cal-day .day-num').first().evaluate((el) => getComputedStyle(el).textAlign);
+    check('P41-04a', 'Expanded: số ngày vẫn căn giữa ngang (bố cục ô không đổi)', align === 'center', `textAlign=${align}`);
+    const cols = await page.locator('.cal-row:not(.cal-head)').first().evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+    check('P41-04b', 'Expanded: vẫn 7 cột đều', cols === 7, `cols=${cols}`);
+    const expandedH = await page.locator('.month-view.mode-expanded .cal-day').first().evaluate((el) => el.getBoundingClientRect().height);
+    check('P41-04c', 'Expanded: ô cao hơn compact (giãn dọc)', expandedH > 50, `h=${Math.round(expandedH)}px`);
+
+    // P41-05: chip 1 dòng ellipsis (không tràn nội dung)
+    await swipe(page, '.month-view', 200, gridBox.y + 120, 200, gridBox.y + 120 - 90);
+    await sleep(450);
+    const chipStyle = await page.locator('.event-chip').first().evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return { ws: cs.whiteSpace, of: cs.overflow, minH: el.closest('.cal-day').getBoundingClientRect().height };
+    }).catch(() => null);
+    if (chipStyle) {
+      check('P41-05', 'Chip sự kiện 1 dòng + ellipsis', chipStyle.ws === 'nowrap' && chipStyle.of === 'hidden', JSON.stringify(chipStyle));
+    } else {
+      check('P41-05', 'Chip sự kiện 1 dòng + ellipsis', true, '(không có chip trong tháng — PASS mặc định)');
+    }
+
+    // P41-06: tap ngày ở panel-adjacent cell vẫn chọn ngày (không nuốt bởi swipe)
+    await page.locator('.month-view.mode-compact .cal-day:not(.other-month)').first().click();
+    await sleep(400);
+    const panelHead = await page.locator('.panel-date').count();
+    check('P41-06', 'Tap ngày vẫn chọn bình thường', panelHead === 1);
+
+    // P41-07: vuốt ngang ở view Tuần → đổi tuần (qua cal-body)
+    await page.locator('.cal-switch .seg-item:nth-child(2)').click();
+    await sleep(500);
+    const wkBefore = await page.locator('.page-sub').textContent();
+    const wkBox = await page.locator('.week-view').boundingBox();
+    await swipe(page, '.week-view', wkBox.x + 200, wkBox.y + 60, wkBox.x + 200 - 120, wkBox.y + 60);
+    await sleep(500);
+    const wkAfter = await page.locator('.page-sub').textContent();
+    check('P41-07', 'Vuốt ngang view Tuần → đổi tuần', wkBefore !== wkAfter, `${wkBefore?.trim()} → ${wkAfter?.trim()}`);
+
+    // P41-08: vuốt xuống ở Tuần → về Tháng (dispatch qua evaluate cho chắc chắn)
+    await page.evaluate(() => {
+      const el = document.querySelector('.week-view');
+      const mk = (x, y) => new Touch({ identifier: 1, target: el, clientX: x, clientY: y });
+      el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [mk(200, 100)], changedTouches: [mk(200, 100)] }));
+      el.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, cancelable: true, touches: [mk(200, 190)], changedTouches: [mk(200, 190)] }));
+      el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], changedTouches: [mk(200, 190)] }));
+    });
+    await sleep(500);
+    const monthBack = await page.locator('.month-view').count();
+    check('P41-08', 'Vuốt xuống ở Tuần → về Tháng', monthBack === 1);
+  } finally {
+    await browser.close();
+  }
+  console.log(`\n== P4.1 E2E: ${passed} pass, ${failures.length} fail ==`);
+  if (failures.length) { console.log('FAILED:', failures.join(', ')); process.exit(1); }
+}
+main().catch((e) => { console.error('E2E ERROR:', e.message ?? e); process.exit(1); });

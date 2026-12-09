@@ -13,7 +13,7 @@ import {
   requestAccessToken,
   revokeAccessToken,
 } from '../google/gis';
-import { connectGoogle, openConflicts, resolveConflict, syncAll, type SyncAllResult } from './syncEngine';
+import { connectGoogle, openConflicts, resolveConflict, setQueueChangedCallback, syncAll, type SyncAllResult } from './syncEngine';
 
 const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
 
@@ -61,25 +61,45 @@ export async function connectFlow(): Promise<{ ok: boolean; error?: string }> {
 }
 
 /** Silent-first đồng bộ; trả null nếu cần ND xác thực lại (không popup tự nhiên). */
-export async function syncNowSilent(): Promise<SyncAllResult | null> {
+export async function syncNowSilent(manual = false): Promise<SyncAllResult | null> {
   const clientId = await getStoredClientId();
   if (!isGoogleConfigured(clientId)) return null;
   const cached = getCachedToken();
   if (!cached) return null;
-  return syncAll(cached);
+  return syncAll(cached, { manual });
 }
 
-/** ND bấm "Đồng bộ ngay": cho phép popup nếu chưa có token. */
+/** ND bấm "Đồng bộ ngay": cho phép popup nếu chưa có token + retry cả 'failed'. */
 export async function syncNowInteractive(): Promise<SyncAllResult | 'auth' | { error: string }> {
   const clientId = await getStoredClientId();
   if (!isGoogleConfigured(clientId)) return { error: 'missing_client_id' };
   try {
     await initTokenClient(clientId!);
     const token = await requestAccessToken('');
-    return await syncAll(token);
+    return await syncAll(token, { manual: true });
   } catch (err) {
     return { error: err instanceof Error ? err.message : String(err) };
   }
+}
+
+let autoSyncTimer: ReturnType<typeof setTimeout> | null = null;
+let autoSyncInstalled = false;
+
+/**
+ * Auto-sync sau mutation: eventService enqueue → đợi 6s (gom cụm thao tác)
+ * → sync silent (chỉ khi online + có token cache — không popup).
+ */
+export function installAutoSync(): void {
+  if (autoSyncInstalled) return;
+  autoSyncInstalled = true;
+  setQueueChangedCallback(() => {
+    if (autoSyncTimer) clearTimeout(autoSyncTimer);
+    autoSyncTimer = setTimeout(() => {
+      autoSyncTimer = null;
+      if (!navigator.onLine) return;
+      void syncNowSilent().catch(() => undefined);
+    }, 6000);
+  });
 }
 
 export async function disconnectFlow(): Promise<void> {

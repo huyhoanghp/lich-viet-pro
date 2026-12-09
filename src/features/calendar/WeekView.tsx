@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import { useI18n, type TranslationKey } from '../../i18n';
 import { useSettings } from '../settings/SettingsContext';
 import { getHolidays, solar2Lunar, LUNAR_MONTH_NAMES_VI } from '../../engines/lunar';
-import { useSwipe } from './useSwipe';
 import type { EventDisplay } from '../events/eventService';
 
 interface WeekViewProps {
@@ -10,15 +9,13 @@ interface WeekViewProps {
   onSelect: (date: Date) => void;
   onPrev: () => void;
   onNext: () => void;
-  /** Vuốt xuống → quay lại view tháng (yêu cầu ND #6) */
-  onSwipeDown?: () => void;
   eventsByDate?: Map<string, EventDisplay[]>;
 }
 
-export function WeekView({ anchor, onSelect, onPrev, onNext, onSwipeDown, eventsByDate }: WeekViewProps): React.JSX.Element {
+/** Cử chỉ vuốt xử lý ở CalendarPage (cal-body) — vùng nhận toàn thân trang. */
+export function WeekView({ anchor, onSelect, eventsByDate }: WeekViewProps): React.JSX.Element {
   const { t, language } = useI18n();
   const { settings } = useSettings();
-  const swipe = useSwipe({ onPrev, onNext, onSwipeDown: onSwipeDown ?? (() => undefined) });
 
   const days = useMemo(() => {
     const order =
@@ -37,7 +34,7 @@ export function WeekView({ anchor, onSelect, onPrev, onNext, onSwipeDown, events
   const today = useMemo(() => new Date(), []);
 
   return (
-    <div className="week-view" {...swipe}>
+    <div className="week-view">
       {days.map((d) => {
         const lunar = solar2Lunar(d.getDate(), d.getMonth() + 1, d.getFullYear());
         const holidays = getHolidays(d);

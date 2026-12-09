@@ -201,6 +201,33 @@ describe('Event Service', () => {
     expect(new Date(job15?.fireAt as string).toISOString().slice(0, 16)).toBe(new Date('2026-03-10T08:45:00').toISOString().slice(0, 16));
   });
 
+  it('EVT-SVC-11: materialize lại GIỮ state fired — reminder không bắn lại mỗi lần mở app', async () => {
+    await createEvent(
+      input({
+        title: 'Nhắc quá hạn',
+        startDate: '2026-03-10',
+        startTime: '09:00',
+        endTime: '10:00',
+        reminders: [15],
+      }),
+    );
+    const job = (await db.reminderJobs.toArray()).find((j) => j.ruleId.endsWith(':15'));
+    expect(job).toBeTruthy();
+    // ND đã nhận nhắc: job fired
+    await db.reminderJobs.update(job!.id, { state: 'fired', firedAt: '2026-03-10T08:45:00.000Z' });
+    // Mở app lại → materializeAllReminderJobs chạy lại
+    const { materializeAllReminderJobs } = await import('./eventService');
+    await materializeAllReminderJobs();
+    const after = await db.reminderJobs.get(job!.id);
+    expect(after?.state).toBe('fired');
+    expect(after?.firedAt).toBe('2026-03-10T08:45:00.000Z');
+    // Job snoozed cũng giữ nguyên mốc snooze
+    await db.reminderJobs.update(job!.id, { state: 'pending', snoozedUntil: '2026-03-10T09:30:00.000Z' });
+    await materializeAllReminderJobs();
+    const after2 = await db.reminderJobs.get(job!.id);
+    expect(after2?.snoozedUntil).toBe('2026-03-10T09:30:00.000Z');
+  });
+
   it('EVT-SVC-10: sự kiện âm một lần (15/1 âm) quy đổi đúng sang dương 03/03/2026', async () => {
     await createEvent(
       input({

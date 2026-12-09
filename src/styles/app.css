@@ -946,21 +946,25 @@ body {
 
 /* Month dots */
 .cal-day { position: relative; }
-.month-grid {
-  /* Cử chỉ vuốt co/giãn trên lưới do JS xử lý — không cuộn trang từ lưới */
-  touch-action: none;
-}
 .event-dots {
   display: flex; gap: 2px; justify-content: center;
   position: absolute; bottom: 3px; left: 0; right: 0;
 }
 .event-dot { width: 5px; height: 5px; border-radius: 50%; display: inline-block; }
 
-/* Month 3 trạng thái: compact (mặc định) / expanded (giãn, chip) / strip (co 1 dòng) */
-.month-view.mode-expanded .cal-day { min-height: 4.6rem; align-items: stretch; padding: 0.3rem 0.25rem 0.25rem; }
-.month-view.mode-expanded .cal-day .day-num,
-.month-view.mode-expanded .cal-day .lunar-sub { text-align: left; padding-left: 0.15rem; }
+/* Month 3 trạng thái: compact (mặc định) / expanded (giãn) / strip (co 1 dòng) */
+/* Giãn THUẦN DỌC (phản hồi ND): chỉ tăng chiều cao ô — số ngày/âm vẫn căn giữa
+   như compact, chip 1 dòng ellipsis, không đổi bố cục ngang của từng ô. */
+.month-view.mode-expanded .cal-day { min-height: 4.9rem; }
 .week-strip .cal-row:not(.cal-head) .cal-day { min-height: 4rem; }
+
+/* Vùng nhận cử chỉ thống nhất: swipe JS xử lý ở mọi vị trí của thân trang;
+   panel vẫn cuộn dọc được (pan-y) — vuốt ngang ở panel = đổi kỳ. */
+.cal-body { touch-action: pan-y; }
+.month-grid {
+  /* Cử chỉ vuốt co/giãn trên lưới do JS xử lý — không cuộn trang từ lưới */
+  touch-action: none;
+}
 
 /* Week count pill */
 .week-row-right { display: flex; align-items: center; }

@@ -11,6 +11,7 @@ import { EventEditor, type EditingTarget } from '../events/EventEditor';
 import { EventDetailSheet } from '../events/EventDetailSheet';
 import { groupEventsByDate, useEventRange } from '../events/useEvents';
 import { lunarDayInfo } from './lunarDisplay';
+import { useSwipe } from './useSwipe';
 import type { EventDisplay } from '../events/eventService';
 import type { TranslationKey } from '../../i18n';
 
@@ -148,6 +149,34 @@ export function CalendarPage(): React.JSX.Element {
     { key: 'year', label: 'calendar.view.year' },
   ];
 
+  /**
+   * Cử chỉ thống nhất ở cấp trang (phản hồi ND: vùng nhận cảm ứng phải là
+   * toàn bộ thân trang — lưới + panel + khoảng trống, không chỉ một khối).
+   * Ngang: chuyển kỳ theo view. Dọc: co/giãn tháng; Tuần → về Tháng.
+   */
+  const swipe = useSwipe({
+    onPrev: () => {
+      if (view === 'month' && monthMode === 'strip') setAnchor((a) => addDays(a, -7));
+      else prev();
+    },
+    onNext: () => {
+      if (view === 'month' && monthMode === 'strip') setAnchor((a) => addDays(a, 7));
+      else next();
+    },
+    onSwipeUp: () => {
+      if (view !== 'month') return;
+      if (monthMode === 'expanded') setMonthMode('compact');
+      else if (monthMode === 'compact') setMonthMode('strip');
+    },
+    onSwipeDown: () => {
+      if (view === 'week') setView('month');
+      else if (view === 'month') {
+        if (monthMode === 'strip') setMonthMode('compact');
+        else if (monthMode === 'compact') setMonthMode('expanded');
+      }
+    },
+  });
+
   return (
     <>
       <header className="app-header">
@@ -198,59 +227,59 @@ export function CalendarPage(): React.JSX.Element {
         </button>
       </div>
 
-      {view === 'month' && (
-        <>
-          <MonthView
+      <div className="cal-body" {...swipe}>
+        {view === 'month' && (
+          <>
+            <MonthView
+              anchor={anchor}
+              selected={selected}
+              mode={monthMode}
+              onSelect={(d) => setSelected(d)}
+              onModeChange={setMonthMode}
+              eventsByDate={eventsByDate}
+              onEventClick={setDetail}
+            />
+            <SelectedDayPanel
+              date={selected}
+              events={selectedEvents}
+              onEventClick={setDetail}
+              formatTime={formatTime}
+            />
+          </>
+        )}
+        {view === 'day' && (
+          <DayView
+            anchor={selected}
+            onPrev={() => setSelected((s) => addDays(s, -1))}
+            onNext={() => setSelected((s) => addDays(s, 1))}
+            events={eventsByDate.get(`${selected.getFullYear()}-${`${selected.getMonth() + 1}`.padStart(2, '0')}-${`${selected.getDate()}`.padStart(2, '0')}`) ?? []}
+            onEventClick={setDetail}
+          />
+        )}
+        {view === 'week' && (
+          <WeekView
             anchor={anchor}
-            selected={selected}
-            onSelect={(d) => setSelected(d)}
-            onPrev={monthMode === 'strip' ? () => setAnchor((a) => addDays(a, -7)) : prev}
-            onNext={monthMode === 'strip' ? () => setAnchor((a) => addDays(a, 7)) : next}
-            onModeChange={setMonthMode}
+            onSelect={(d) => {
+              setSelected(d);
+              setView('day');
+            }}
+            onPrev={prev}
+            onNext={next}
             eventsByDate={eventsByDate}
-            onEventClick={setDetail}
           />
-          <SelectedDayPanel
-            date={selected}
-            events={selectedEvents}
-            onEventClick={setDetail}
-            formatTime={formatTime}
+        )}
+        {view === 'year' && (
+          <YearView
+            anchor={anchor}
+            onPickMonth={(m) => {
+              setAnchor(new Date(anchor.getFullYear(), m, 1));
+              setView('month');
+            }}
+            onPrev={prev}
+            onNext={next}
           />
-        </>
-      )}
-      {view === 'day' && (
-        <DayView
-          anchor={selected}
-          onPrev={() => setSelected((s) => addDays(s, -1))}
-          onNext={() => setSelected((s) => addDays(s, 1))}
-          events={eventsByDate.get(`${selected.getFullYear()}-${`${selected.getMonth() + 1}`.padStart(2, '0')}-${`${selected.getDate()}`.padStart(2, '0')}`) ?? []}
-          onEventClick={setDetail}
-        />
-      )}
-      {view === 'week' && (
-        <WeekView
-          anchor={anchor}
-          onSelect={(d) => {
-            setSelected(d);
-            setView('day');
-          }}
-          onPrev={prev}
-          onNext={next}
-          onSwipeDown={() => setView('month')}
-          eventsByDate={eventsByDate}
-        />
-      )}
-      {view === 'year' && (
-        <YearView
-          anchor={anchor}
-          onPickMonth={(m) => {
-            setAnchor(new Date(anchor.getFullYear(), m, 1));
-            setView('month');
-          }}
-          onPrev={prev}
-          onNext={next}
-        />
-      )}
+        )}
+      </div>
 
       <Fab ariaLabel={t('event.editorTitleNew')} onClick={() => { setEditing(null); setEditorOpen(true); }} />
       <EventEditor

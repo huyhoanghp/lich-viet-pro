@@ -256,20 +256,27 @@ export async function materializeReminderJobs(event: CalendarEvent): Promise<voi
   }
 
   const jobs: ReminderJob[] = [];
+  // Giữ nguyên trạng thái runtime của job trùng id (fired/snoozed) — nếu put
+  // đè state:'pending' thì reminder quá hạn sẽ bắn lại mỗi lần mở app (bug đã
+  // gặp: toast hiện lại vô hạn dù ND đã đóng).
+  const existingJobs = await db.reminderJobs.where('eventId').equals(event.id).toArray();
+  const stateById = new Map(existingJobs.map((j) => [j.id, j]));
   for (const s of starts) {
     const base = event.allDay ? `${s.date}T09:00:00` : s.start;
     const baseMs = new Date(base).getTime();
     if (Number.isNaN(baseMs)) continue;
     for (const offset of event.reminders) {
       const fireAt = new Date(baseMs - offset * 60000);
+      const id = `${event.id}:${offset}:${s.start}`;
+      const prev = stateById.get(id);
       jobs.push({
-        id: `${event.id}:${offset}:${s.start}`,
+        id,
         eventId: event.id,
         ruleId: `${event.id}:${offset}`,
         fireAt: fireAt.toISOString(),
-        state: 'pending',
-        snoozedUntil: null,
-        firedAt: null,
+        state: prev?.state ?? 'pending',
+        snoozedUntil: prev?.snoozedUntil ?? null,
+        firedAt: prev?.firedAt ?? null,
       });
     }
   }

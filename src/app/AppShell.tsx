@@ -4,7 +4,7 @@ import { BottomNav } from '../components/BottomNav';
 import { ReloadPrompt } from '../components/ReloadPrompt';
 import { ReminderToasts } from '../components/ReminderToasts';
 import { startReminderScheduler } from '../features/reminders/reminderEngine';
-import { syncNowSilent } from '../features/sync/syncBridge';
+import { installAutoSync, syncNowSilent } from '../features/sync/syncBridge';
 
 /**
  * App shell mobile-first: nội dung + bottom navigation + FAB (trong page)
@@ -13,6 +13,7 @@ import { syncNowSilent } from '../features/sync/syncBridge';
  */
 export function AppShell(): React.JSX.Element {
   useEffect(() => {
+    installAutoSync();
     let stop: (() => void) | null = null;
     void startReminderScheduler().then((fn) => {
       stop = fn;

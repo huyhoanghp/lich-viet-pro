@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import { useI18n, type TranslationKey } from '../../i18n';
 import { useSettings } from '../settings/SettingsContext';
 import { lunarDayInfo } from './lunarDisplay';
-import { useSwipe } from './useSwipe';
 import type { EventDisplay } from '../events/eventService';
 
 interface DayViewProps {
@@ -13,10 +12,9 @@ interface DayViewProps {
   onEventClick?: (ev: EventDisplay) => void;
 }
 
-export function DayView({ anchor, onPrev, onNext, events = [], onEventClick }: DayViewProps): React.JSX.Element {
+export function DayView({ anchor, events = [], onEventClick }: DayViewProps): React.JSX.Element {
   const { t, language, formatTime, formatDateLong } = useI18n();
   const { settings } = useSettings();
-  const swipe = useSwipe({ onPrev, onNext });
 
   const dayKey = `${anchor.getFullYear()}-${anchor.getMonth()}-${anchor.getDate()}`;
   const info = useMemo(
@@ -26,7 +24,7 @@ export function DayView({ anchor, onPrev, onNext, events = [], onEventClick }: D
   );
 
   return (
-    <div className="day-view" {...swipe}>
+    <div className="day-view">
       <div className="card accent day-head">
         <div className="day-head-main">
           <div className="day-head-num">{anchor.getDate()}</div>

@@ -461,4 +461,62 @@ describe('Sync Engine (mock transport)', () => {
     expect(post.end?.dateTime).toMatch(/(Z|[+-]\d{2}:\d{2})$/);
     expect(post.start?.date).toBeUndefined();
   });
+
+  it('SYNC-12: syncAll manual — sự kiện kẹt dirty/failed được push lại', async () => {
+    const posts: MockEvent[] = [];
+    setApiTransport(
+      transportFrom({
+        calendarList: [{ id: CAL, summary: 'Lịch chính', primary: true }],
+        list: () => ({ status: 200, items: [], nextSyncToken: 'TOK' }),
+        insert: (_c, body) => {
+          posts.push(body);
+          return { id: `srv-${posts.length}`, etag: `e-${posts.length}` };
+        },
+      }),
+    );
+    await connectGoogle('tok');
+    const local = await seedLocalEvent();
+    // Mô phỏng: queue item đã mất sau 5 lần 4xx — event kẹt dirty + failed
+    await db.events.update(local.id, { dirty: true, syncStatus: 'failed' });
+
+    // Auto-sync: KHÔNG retry sự kiện 'failed' (tránh lặp lỗi vô hạn)
+    const auto = await syncAll('tok');
+    expect(posts).toHaveLength(0);
+    expect(auto.pushed).toBe(0);
+
+    // Sync thủ công: retry cả 'failed' → push thành công
+    const manual = await syncAll('tok', { manual: true });
+    expect(posts).toHaveLength(1);
+    expect(posts[0].summary).toBe(local.title);
+    expect(manual.pushed).toBe(1);
+    const after = await db.events.get(local.id);
+    expect(after?.syncStatus).toBe('synced');
+    expect(after?.dirty).toBe(false);
+  });
+
+  it('SYNC-13: sự kiện dirty (chưa kẹt) tự được đưa lại vào queue ở mọi sync', async () => {
+    const posts: MockEvent[] = [];
+    setApiTransport(
+      transportFrom({
+        calendarList: [{ id: CAL, summary: 'Lịch chính', primary: true }],
+        list: () => ({ status: 200, items: [], nextSyncToken: 'TOK' }),
+        insert: (_c, body) => {
+          posts.push(body);
+          return { id: `srv-${posts.length}`, etag: `e-${posts.length}` };
+        },
+      }),
+    );
+    await connectGoogle('tok');
+    const local = await seedLocalEvent();
+    // App đóng giữa chừng: dirty=true nhưng queue rỗng
+    await db.events.update(local.id, { dirty: true, syncStatus: 'pending' });
+    await db.syncQueue.clear();
+
+    await syncAll('tok'); // auto là đủ
+    expect(posts).toHaveLength(1);
+    const after = await db.events.get(local.id);
+    expect(after?.syncStatus).toBe('synced');
+    const queue = await db.syncQueue.count();
+    expect(queue).toBe(0);
+  });
 });

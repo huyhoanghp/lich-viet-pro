@@ -434,12 +434,19 @@ export interface PushResult {
   remaining: number;
 }
 
+/** Hook UI đăng ký (syncBridge dùng để lên lịch auto-sync sau mutation). */
+let queueChangedCb: (() => void) | null = null;
+export function setQueueChangedCallback(cb: (() => void) | null): void {
+  queueChangedCb = cb;
+}
+
 /** Đưa thay đổi sự kiện local vào hàng đợi. Idempotent: gộp op liên tiếp. */
 export async function enqueueEvent(op: SyncQueueItem['op'], entityId: string, payload: unknown): Promise<void> {
   const existing = await db.syncQueue.where('entityId').equals(entityId).toArray();
   const last = existing.sort((a, b) => (b.seq ?? 0) - (a.seq ?? 0))[0];
   if (last && last.op !== 'delete' && op !== 'delete') {
     await db.syncQueue.update(last.seq!, { op, payload, lastError: null });
+    queueChangedCb?.();
     return;
   }
   if (last && last.op === 'delete' && op === 'delete') return; // đã chờ xóa
@@ -452,6 +459,7 @@ export async function enqueueEvent(op: SyncQueueItem['op'], entityId: string, pa
     lastError: null,
     createdAt: nowIso(),
   });
+  queueChangedCb?.();
 }
 
 /** Xử lý hàng đợi: push local → Google. Offline/5xx → dừng, giữ item retry sau. */
@@ -712,8 +720,17 @@ export interface SyncAllResult {
   errors: string[];
 }
 
+export interface SyncAllOptions {
+  /**
+   * Sync thủ công (ND bấm "Đồng bộ ngay"): thử lại cả sự kiện đã đánh dấu
+   * 'failed' và reset số lần thử. Auto-sync (mở app/online) KHÔNG retry
+   * 'failed' để tránh lặp lỗi dữ liệu vô hạn (§7.6 retry có kiểm soát).
+   */
+  manual?: boolean;
+}
+
 /** Đồng bộ mọi lịch Google visible: pull từng lịch + drain queue. */
-export async function syncAll(token: string): Promise<SyncAllResult> {
+export async function syncAll(token: string, opts: SyncAllOptions = {}): Promise<SyncAllResult> {
   const result: SyncAllResult = { pulled: 0, pushed: 0, failed: 0, errors: [] };
   const sources = await db.calendarSources.where('type').equals('google').toArray();
   const enabled = sources.filter((s) => s.visible && s.externalId);
@@ -724,6 +741,22 @@ export async function syncAll(token: string): Promise<SyncAllResult> {
     } catch (err) {
       result.failed++;
       result.errors.push(`pull ${src.name}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+  // Khôi phục op từ trạng thái nguồn (DB là nguồn sự thật, queue chỉ tối ưu):
+  // mọi sự kiện dirty chưa lên queue sẽ được đưa vào lại — bắt các item bị
+  // mất sau khi drain đánh dấu 'failed' hoặc app bị đóng giữa chừng.
+  const dirty = await db.events.filter((e) => e.dirty && !e.deleted).toArray();
+  for (const ev of dirty) {
+    if (!opts.manual && ev.syncStatus === 'failed') continue;
+    await enqueueEvent('update', ev.id, null);
+  }
+  if (opts.manual) {
+    const items = await db.syncQueue.toArray();
+    for (const item of items) {
+      if (item.attempts > 0 || item.lastError) {
+        await db.syncQueue.update(item.seq!, { attempts: 0, lastError: null });
+      }
     }
   }
   // Push vào lịch chính (primary), nếu không có thì lịch Google đầu tiên
