@@ -361,6 +361,55 @@
 
 **Trạng thái:** REPORTED — Phase 4 nghiệm thu kỹ thuật đầy đủ (kể cả sync thật). Chờ ND nghiệm thu chính thức → Phase 5.
 
+### LOG #015 — 2026-12-09
+
+**Người gửi:** ND
+
+**Loại tương tác:** Phản hồi sau khi chạy thử trên điện thoại thật (2 ảnh kèm: Google Calendar app + Lịch Việt)
+
+**Nội dung ND (4 vấn đề):**
+1. **Dữ liệu:** app chưa đồng bộ hoàn toàn với Google (ảnh 1 — Google Calendar: ngày 9/12 chỉ có "Sinh nhật của Bố" + 1 task + 2 "LVP net probe"; ảnh 2 — Lịch Việt: có thêm Hợp, Re, Read, Sinh nhật Bố, Test, Tet tại 9:00 — không thấy trên Google).
+2. **Vuốt/cảm ứng không ổn định:** khung nhận cảm ứng chỉ quanh khu vực hiển thị dưới cùng hoặc khu vực dấu "+" — khó trải nghiệm.
+3. **Thông báo lặp:** mỗi lần mở app thông báo hiện lại che màn hình dù đã đóng lần trước.
+4. **Vuốt giãn lịch tháng:** chỉ cho phép giãn theo chiều dọc, không phá bố cục ngang của từng ô; nội dung sự kiện không nhất thiết hiện toàn bộ trong ô tháng.
+
+**Xử lý của Agent:** yêu cầu phân tích nguyên nhân + phương án + ghi bài học → đã thực hiện, xem LOG #016.
+
+**Trạng thái:** ACKNOWLEDGED
+
+### LOG #016 — 2026-12-09
+
+**Người gửi:** Agent
+
+**Loại tương tác:** Báo cáo Phase 4.1 — xử lý 4 phản hồi ND (v0.9.2, deploy #9)
+
+**Phân tích nguyên nhân gốc (rút ra từ code + ảnh ND gửi):**
+
+| # | Hiện tượng | Nguyên nhân gốc |
+|---|---|---|
+| V1 | Sự kiện local không có trên Google | (a) `drainQueue` XÓA queue item sau 5 lần lỗi 4xx → sự kiện kẹt `failed`, không bao giờ được thử lại; (b) app chỉ sync khi MỞ app — ND tạo sự kiện mới → không có gì đẩy ngay; (c) 2 "LVP net probe" trùng là của Agent (script debug chạy 2 lần — đã dọn) |
+| V2 | Vuốt chỉ ăn ở vùng dưới | `useSwipe` chỉ đo touchstart→touchend: trình duyệt mobile gửi `touchcancel` khi bắt đầu cuộn → cử chỉ mất; swipe handler gắn riêng từng view (grid/week/day) — panel + khoảng trống không có;Phase 3.6 nói "touch-action: none trên lưới" nhưng thực tế không đúng vị trí |
+| V3 | Thông báo hiện lại mỗi lần mở app | `materializeReminderJobs` chạy mỗi lần mở app và `bulkPut` ĐÈ job đã `fired` về `pending` (id deterministic) → `fireDueJobs` bắn lại nhắc quá hạn (<7 ngày) → lặp vô hạn. Thêm: ReloadPrompt dismiss chỉ ẩn trong phiên — SW mới vẫn waiting → hiện lại mỗi lần mở |
+| V4 | Giãn tháng phá bố cục ngang | CSS `.mode-expanded` đổi `align-items: stretch` + `text-align: left` cho số ngày/âm → trục ngang của ô bị đổi khi giãn |
+
+**Đã sửa (commit `27de933`):**
+- **V1:** `syncAll(token, {manual})` — quét sự kiện `dirty` đưa lại vào queue (khôi phục op từ DB — nguồn sự thật); auto-sync KHÔNG retry `failed`, sync thủ công (Đồng bộ ngay) retry + reset attempts. `enqueueEvent` bắn hook `onQueueChanged` → `syncBridge.installAutoSync()`: debounce 6s → sync silent sau mỗi tạo/sửa/xóa (AppShell cài 1 lần).
+- **V2:** `useSwipe` mới — kích NGAY trong `touchmove` khi vượt ngưỡng (không đợi touchend), khóa trục ±14px (vuốt chéo không kích 2 hướng), xử lý `touchcancel`; swipe zone THỐNG NHẤT `.cal-body` ở CalendarPage (lưới + panel + khoảng trống đều vuốt được); MonthView chuyển mode controlled; bỏ swipe riêng ở Day/WeekView (tránh kích đôi).
+- **V3:** materialize GIỮ state cũ của job trùng id (fired/snoozed không bị reset); ReloadPrompt ghi nhớ dismiss 24h qua localStorage.
+- **V4:** expanded giãn THUẦN DỌC — chỉ tăng min-height ô (4.6→4.9rem), bỏ stretch/text-align:left; chip vẫn 1 dòng ellipsis; 7 cột không đổi.
+
+**Kiểm thử:** unit **87/87 PASS** (thêm SYNC-12: manual retry failed thành công + auto không retry; SYNC-13: dirty mất queue tự khôi phục; EVT-SVC-11: materialize giữ state fired/snoozed). E2E mới `scripts/pw-phase41.cjs` **12/12 PASS** (swipe panel/đổi tháng, swipe lưới, máy trạng thái co/giãn, expanded giữ bố cục ngang textAlign=center + 7 cột, chip ellipsis, tap vẫn chọn ngày, tuần đổi tuần + vuốt về tháng). Regression toàn bộ: pw-phase2 7/7, pw-phase3 8/8, pw-phase35 10/10, pw-phase4 9/9, pw-audit36 5/5. tsc/eslint (0 error)/build PASS. Version 0.9.2 + version trong Cài đặt đọc từ package.json lúc build (`__APP_VERSION__` — hết lệch số).
+
+**BÀI HỌC (ghi theo yêu cầu ND):**
+1. **"Silent" phải silent thật:** auto-sync/auto-check KHÔNG được toast; trạng thái thể hiện qua pill/lastSync. Toast chỉ dành cho hành vi ND chủ động.
+2. **Materialize idempotent phải giữ state runtime:** rebuild bản ghi bằng `put` đè state (fired→pending) = mất tiến trình + lặp hiệu ứng vô hạn. Luôn đọc bản ghi cũ, giữ state khi id trùng.
+3. **Queue không phải nguồn sự thật:** DB (`events.dirty`) mới là. Sync phải khôi phục op từ trạng thái nguồn — queue chỉ là tối ưu hóa; mất item không được phép mất dữ liệu.
+4. **Vùng nhận cử chỉ = toàn bộ vùng nhìn thấy:** gắn handler theo view là sai cấu trúc — gắn ở container thân trang. Và kích cử chỉ trong `touchmove` (touchend không đảm bảo — browser mobile hủy bằng touchcancel khi cuộn).
+5. **Giãn/co chỉ được tác động 1 trục:** đổi chiều cao, không đụng bố cục ngang — trục còn lại phải bất biến.
+6. **83 test stub không thay được thiết bị thật:** cả 4 lỗi trên đều chỉ xuất hiện khi ND chạy thử thật (touchcancel, re-materialize, SW waiting, loop đời thực). Sau mỗi phase có tương tác cảm ứng/sync, cần vòng "ND chạy thử máy thật" trước khi coi là hoàn thành — đây là cổng nghiệm thu bắt buộc từ Phase 5.
+
+**Trạng thái:** REPORTED — chờ ND chạy thử lại trên điện thoại (đặc biệt: vuốt mọi vị trí + thông báo không còn lặp + sự kiện cũ kẹt 'failed' sẽ tự lên Google ở lần "Đồng bộ ngay" đầu tiên) → nghiệm thu Phase 4.1.
+
 ## 5. Báo cáo thực hiện theo từng Phase
 
 ### PHASE 0 — DISCOVERY & PROJECT SETUP
@@ -536,6 +585,21 @@
 **Hạn chế v1 đã ghi nhận (tự khai báo, trung thực):** (1) chuỗi ÂM chưa lan sang thiết bị mới chưa có series (pull occurrence với series lạ bị skip) — cần sync chuỗi qua thiết bị gốc; (2) RRULE google-raw (ngoài subset) mới lưu metadata raw + event lần đầu, mở đầy đủ qua instances để làm giai đoạn polish; (3) sửa/hủy 1 lần của chuỗi trên Google chưa map ngược về exception local.
 
 **Trạng thái:** COMPLETED — sync thật ĐÃ XÁC MINH 9/9 PASS (LOG #014). Chờ ND nghiệm thu chính thức.
+
+### PHASE 4.1 — XỬ LÝ 4 PHẢN HỒI SAU KHI ND CHẠY THỬ THẬT (hình ảnh Google Calendar app)
+
+**Mục tiêu:** Sửa V1 (dữ liệu lệch Google), V2 (vuốt bất ổn), V3 (thông báo lặp), V4 (giãn tháng phá ngang) — phân tích + bài học ở LOG #015/#016.
+
+**Công việc đã thực hiện (commit `27de933`, v0.9.2):**
+- **V1 — Khôi phục + auto-sync:** `syncAll(token, {manual})` quét `events.dirty` re-enqueue (DB là nguồn sự thật); manual retry cả `failed` + reset attempts; auto không retry failed. `enqueueEvent` → hook `onQueueChanged` → `installAutoSync()` (syncBridge) debounce 6s → sync silent sau mutation.
+- **V2 — Swipe everywhere:** `useSwipe` kích trong `touchmove` (chống touchcancel), khóa trục ±14px, touchcancel-safe; swipe zone thống nhất `.cal-body` (CalendarPage) — lưới + panel + khoảng trống; MonthView mode controlled; bỏ swipe riêng Day/Week.
+- **V3 — Hết thông báo lặp:** materialize giữ state fired/snoozed của job trùng id; ReloadPrompt cooldown 24h sau dismiss.
+- **V4 — Giãn thuần dọc:** expanded chỉ tăng min-height; bỏ stretch/text-align:left; chip 1 dòng ellipsis; 7 cột bất biến.
+- Version hiển thị đọc `__APP_VERSION__` từ package.json lúc build (vite define).
+
+**Kết luận:** 87/87 unit + 12/12 E2E mới (pw-phase41) + regression 39/39 PASS (phase2/3/35/4/audit36); tsc/eslint/build PASS; deploy #9.
+
+**Trạng thái:** COMPLETED — chờ ND chạy thử lại trên máy thật + nghiệm thu.
 
 ## 6. Nhật ký quyết định kỹ thuật (ADR)
 
@@ -802,6 +866,21 @@ Chi tiết đầy đủ ở LOG #014. Debug journey: `origin_mismatch` (thiếu 
 | LIVE-4 | Idempotent (không nhân bản) | PASS | mappings 15→15 |
 | LIVE-5/6 | Xóa + Google xác nhận `cancelled` | PASS | queue=0, status cancelled |
 
+### E2E PHASE 4.1 (Playwright, 390×844, preview build) — 2026-12-09 — 12/12 PASS (+ regression 39/39)
+
+| Test ID | Nội dung | Kết quả | Bằng chứng |
+|---|---|---|---|
+| P41-01 | Vuốt ngang trên Panel (dưới cùng) → đổi tháng | PASS | caption tháng 12/2026 → 1/2027 |
+| P41-02 | Vuốt ngang trên lưới → đổi tháng tiếp | PASS | → 2/2027 |
+| P41-03a–c | Vuốt dọc: compact→strip→compact→expanded | PASS | máy trạng thái đúng |
+| P41-04a–c | Expanded thuần dọc: số ngày căn giữa, 7 cột đều, ô cao hơn | PASS | textAlign=center, cols=7, h=78px |
+| P41-05 | Chip sự kiện 1 dòng + ellipsis | PASS | nowrap+hidden |
+| P41-06 | Tap ngày vẫn chọn bình thường | PASS | panel-date hiện |
+| P41-07 | Vuốt ngang view Tuần → đổi tuần | PASS | 08–14/02 → 15–21/02 |
+| P41-08 | Vuốt xuống ở Tuần → về Tháng | PASS | month-view hiện |
+
+Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC-13 (dirty mất queue tự khôi phục), EVT-SVC-11 (materialize giữ state fired/snoozed). Script: `scripts/pw-phase41.cjs`. Regression: `pw-phase2` 7/7 + `pw-phase3` 8/8 + `pw-phase35` 10/10 + `pw-phase4` 9/9 + `pw-audit36` 5/5.
+
 **CHƯA KIỂM THỬ (cần thiết bị thật / cấu hình thật)**
 
 - Install PWA trên Android thật + Add to Home Screen iPhone thật → chờ ND.
@@ -913,6 +992,15 @@ Chi tiết đầy đủ ở LOG #014. Debug journey: `origin_mismatch` (thiếu 
 | JS bundle | ✓ 200 (index-C9a8ZvWH.js — LIVE TEST 9/9 PASS chạy trên bundle này) |
 | Secret scan trước push | ✓ sạch |
 
+### Deploy #9 — 2026-12-09 (Phase 4.1 — v0.9.2)
+
+| Hạng mục | Giá trị |
+|---|---|
+| Commit | `27de933` — fix 4 phản hồi ND: swipe mọi vùng, auto-sync + retry failed, reminder không lặp, giãn thuần dọc |
+| Run | CI ✓ success (lint 0 error → test 87/87 → build) |
+| URL | https://huyhoanghp.github.io/lich-viet-pro/ — HTTP 200 |
+| Ghi chú | ND cần Tải lại bản mới (toast cập nhật hoặc PWA) để nhận bundle #9 |
+
 ## 9. Known Issues
 
 | ID | Mô tả | Mức độ | Ảnh hưởng | Hướng xử lý | Trạng thái |
@@ -928,19 +1016,21 @@ Chi tiết đầy đủ ở LOG #014. Debug journey: `origin_mismatch` (thiếu 
 | KI-009 | RRULE google-raw (ngoài subset) mới hiển thị lần đầu; instances đầy đủ chưa mở | Low | Sự kiện định kỳ Google phức tạp thiếu lần lặp | Mở qua events.instances ở giai đoạn polish | OPEN |
 | KI-010 | Google sync thật chưa test (chưa có Client ID) | Medium | Đặc tính thật (consent, quota, 410 thật) chưa xác minh | ✅ LIVE TEST 9/9 PASS trên token thật (LOG #014) — 2 bug RFC3339 phát hiện + fix (deploy #7/#8) | CLOSED |
 | KI-011 | GIS popup bị đóng ép (script/user) → pendingRequest treo, nút kẹt "Đang đồng bộ…" đến hết timeout | Low | Edge case hiếm (popup chỉ tự đóng đúng sau Allow/error) | Thêm timeout/auto-reject cho pendingRequest trong `gis.ts` — polish Phase 5 | OPEN |
+| KI-012 | Google Tasks không đồng bộ (ảnh 1 ND: "1 việc cần làm đang chờ xử lý" là Tasks — ngoài phạm vi Calendar events) | Info | Task Google không hiện trong app; task app không lên Google Tasks | Đặc tả §7 chỉ Calendar; cân nhắc Google Tasks API ở Phase 5+ nếu ND cần | OPEN |
+| KI-013 | Chuỗi "Sinh nhật của Bố" (birthday từ Contacts trên Google) là sự kiện lịch liên hệ — xóa/sửa từ phía Google API hạn chế | Info | Birthday hiển thị đúng khi pull; ND sửa trong Contacts của Google | Không cần xử lý — ghi chú trung thực | OPEN |
 
 ## 10. Working Checkpoint
 
-- **Phase hiện tại:** **PHASE 4 — GOOGLE CALENDAR TWO-WAY SYNC** (COMPLETED — sync thật đã xác minh 9/9 PASS, LOG #014; chờ ND nghiệm thu chính thức).
-- **Việc đã hoàn thành:** Phase 1–2 ACCEPTED; Phase 3/3.5/3.6 ACCEPTED tạm duyệt (LOG #011); Phase 4 COMPLETED + LIVE TEST 9/9 PASS (84/84 unit + E2E regression 32/32 PASS); cấu hình Google hoàn tất (Client ID + origins + test user — Agent thao tác Cloud Console theo ủy quyền ND); deploy #8 live v0.9.1.
-- **Việc đang thực hiện:** Chờ ND nghiệm thu Phase 4 → Phase 5.
-- **Việc chưa thực hiện:** Polish KI-007 (vuốt), KI-006 (split series), KI-011 (GIS timeout), Phase 5–7.
-- **File quan trọng:** `src/engines/{lunar,recurrence}/*`, `src/features/google/{gis,googleApi,mapping,rrule}.ts`, `src/features/sync/{syncEngine,materialize,syncBridge}.ts` (`toRfc3339` — RFC3339 có giây + offset), `src/features/settings/{SettingsPage,GoogleSyncSection}.tsx`, `src/features/events/EventDetailSheet.tsx`, `src/db/*` (schema v1 — đủ 20 bảng), `src/i18n/*`, `scripts/pw-phase{2,3,35,4}.cjs`, `scripts/pw-audit36.cjs`, `scripts/check-i18n-keys.cjs`, `chat_lich_viet.md`.
-- **Lệnh:** `npm run dev` / `npm test` / `npm run lint` / `npm run build` / `node scripts/check-i18n-keys.cjs`; live: `npx vite preview --port 4173` + `node scripts/pw-phase4.cjs` / `pw-phase35.cjs` / `pw-phase3.cjs` / `pw-audit36.cjs`.
-- **Lưu ý kỹ thuật:** (1) KHÔNG dùng `Get-Content`/`Set-Content` PowerShell cho file source (BOM + mojibake — dùng edit/write tool); (2) KHÔNG đặt `width:100%` cho phần tử có margin ngang; (3) component mới dùng thẳng token chuẩn (`--text-1/--surface/...`, alias đã có); (4) key i18n động phải qua helper — chạy `check-i18n-keys.cjs` trước push; (5) upsertMapping khóa theo `lunarOccurrenceKey` khi có (N occurrence/chuỗi âm dùng chung anchor); (6) token Google chỉ ở memory + sessionStorage — KHÔNG localStorage, KHÔNG DB; (7) schema DB KHÔNG nâng version khi chỉ thêm cột không đánh index (Dexie lưu props tự do); (8) `toRfc3339` bắt buộc cho mọi `dateTime` gửi Google (giây + offset — Google 400 nếu thiếu); (9) syncQueue key = `seq`, eventExternalMappings key = `id`; (10) Google xóa → soft-delete `status: cancelled` (không phải 404); (11) PWA SW precache giữ bundle cũ khi deploy mới — test live phải unregister SW + `caches.delete` + `Network.clearBrowserCache` qua CDP.
-- **Cấu hình Google (đã xong):** project `lich-viet-pro-517123`; OAuth client "Lich Viet Pro" (Web): origins `http://localhost:4173` + `https://huyhoanghp.github.io`; consent screen Testing; test user `huyhoanghp@gmail.com`; Calendar API enabled. App lưu Client ID vào DB settings (đã dán trên live).
-- **Công việc tiếp theo:** ND nghiệm thu Phase 4 → Phase 5 (Pro features) hoặc polish KI-007/KI-011.
-- **Quyết định đang chờ ND:** (1) Nghiệm thu chính thức Phase 4 (LOG #014); (2) PWA install + Notification trên thiết bị thật (KI-004); (3) hướng đi sau Phase 4: Phase 5 hay polish trước.
+- **Phase hiện tại:** **PHASE 4.1 — XỬ LÝ 4 PHẢN HỒI ND** (COMPLETED — chờ ND chạy thử lại máy thật + nghiệm thu; LOG #015/#016).
+- **Việc đã hoàn thành:** Phase 1–3.6 ACCEPTED; Phase 4 COMPLETED + LIVE TEST 9/9 (LOG #014); Phase 4.1: 87/87 unit + 12/12 E2E mới + regression 39/39 PASS; deploy #9 live v0.9.2.
+- **Việc đang thực hiện:** Chờ ND tải bản #9 (ReloadPrompt/PWA) → chạy thử lại: (1) vuốt mọi vị trí thân trang; (2) mở app lại — không còn thông báo lặp; (3) bấm "Đồng bộ ngay" 1 lần → các sự kiện cũ kẹt 'failed' sẽ tự lên Google; (4) giãn tháng chỉ dọc.
+- **Việc chưa thực hiện:** KI-011 (GIS timeout), KI-012 (Google Tasks), KI-006 (split series), Phase 5–7.
+- **File quan trọng:** `src/engines/{lunar,recurrence}/*`, `src/features/google/{gis,googleApi,mapping,rrule}.ts`, `src/features/sync/{syncEngine,syncBridge,materialize}.ts` (`syncAll(manual)`, `installAutoSync`, `toRfc3339`), `src/features/calendar/{CalendarPage,MonthView,useSwipe}.ts(x)` (swipe zone `.cal-body`, mode controlled), `src/features/events/eventService.ts` (materialize giữ state), `src/components/{ReloadPrompt,ReminderToasts}.tsx`, `src/db/*`, `src/i18n/*`, `scripts/pw-phase{2,3,35,4,41}.cjs`, `scripts/pw-audit36.cjs`, `chat_lich_viet.md`.
+- **Lệnh:** `npm run dev` / `npm test` / `npm run lint` / `npm run build`; E2E: `npx vite preview --port 4173` + `node scripts/pw-phase41.cjs` (+ phase2/3/35/4/audit36).
+- **Lưu ý kỹ thuật:** (1) KHÔNG dùng `Get-Content`/`Set-Content` PowerShell cho file source (dùng edit/write tool); (2) KHÔNG đặt `width:100%` cho phần tử có margin ngang; (3) token chuẩn `--text-1/--surface/...`; (4) key i18n động qua helper + `check-i18n-keys.cjs`; (5) upsertMapping khóa `lunarOccurrenceKey`; (6) token Google chỉ memory + sessionStorage; (7) schema không nâng version khi thêm cột không index; (8) `toRfc3339` bắt buộc cho mọi dateTime gửi Google; (9) syncQueue key `seq`, mappings key `id`; (10) Google xóa → `cancelled`; (11) test live phải unregister SW + clear caches; (12) **materialize job phải giữ state cũ khi id trùng** (B-3a); (13) **swipe kích trong touchmove + zone = thân trang** (B-4); (14) **queue có thể mất — sync khôi phục từ events.dirty** (B-3); (15) **version đọc `__APP_VERSION__` (vite define)** — không hardcode.
+- **BÀI HỌC PHASE 4.1 (B-x, tham chiếu LOG #016):** B-1 silent phải silent thật (không toast tự động); B-2 put đè state = lặp hiệu ứng — giữ state bản ghi trùng id; B-3 DB là nguồn sự thật, queue chỉ tối ưu; B-4 vùng nhận cử chỉ = toàn bộ vùng nhìn thấy + kích trong touchmove; B-5 giãn/co 1 trục, trục kia bất biến; B-6 stub không thay thiết bị thật — sau mỗi phase có touch/sync cần vòng ND chạy thử thật trước nghiệm thu.
+- **Công việc tiếp theo:** ND nghiệm thu Phase 4.1 → Phase 5 (Pro features) hoặc polish KI-007/011.
+- **Quyết định đang chờ ND:** (1) Nghiệm thu Phase 4 + 4.1; (2) PWA install + Notification thiết bị thật (KI-004); (3) có cần Google Tasks sync (KI-012) không; (4) hướng đi: Phase 5 hay polish trước.
 
 ## 11. Lịch sử phiên bản
 
@@ -956,3 +1046,4 @@ Chi tiết đầy đủ ở LOG #014. Debug journey: `origin_mismatch` (thiếu 
 | 0.8.0 | 2026-12-08 | **Phase 3.6 hoàn thành:** sửa 5 lỗi ND (week swipe, co/giãn tháng 3 trạng thái đúng hình 6/7, dark mode token alias, lặp tùy chỉnh dạng mã, Tools chữ lớn) + tự audit 5 lỗi ẩn (week-row tràn 32px, useSwipe useRef, màu hard-code); 63/63 unit + 30/30 live PASS; deploy #5 (LOG #010) |
 | 0.9.0 | 2026-12-08 | **Phase 4 hoàn thành:** Google Calendar two-way sync (GIS token model, REST API v3, full+incremental + 410→full, vật hóa occurrence âm lịch + metadata §9.6, hàng đợi idempotent, xung đột 3 lựa chọn, UI Cài đặt Google, badge sự kiện, auto-sync online); 83/83 unit + 9/9 E2E stub + regression 23/23 PASS; sync thật BLOCKED chờ ND tạo Client ID (LOG #012/#013) |
 | 0.9.1 | 2026-12-09 | **Sync thật ĐÃ XÁC MINH — 9/9 PASS (LOG #014):** cấu hình Google hoàn tất theo ủy quyền ND (origins + test user qua Cloud Console CDP); fix 2 bug RFC3339 chỉ live test mới bắt được (thiếu offset → deploy #7, thiếu giây → deploy #8, `toRfc3339` + SYNC-11); 84/84 unit + regression 32/32 E2E PASS; KI-010 CLOSED; thêm KI-011 |
+| 0.9.2 | 2026-12-09 | **Phase 4.1 — xử lý 4 phản hồi ND chạy thử thật (LOG #015/#016):** swipe mọi vùng thân trang (useSwipe touchmove + lock-axis + zone `.cal-body`); auto-sync sau mutation + khôi phục op từ events.dirty + manual retry failed (SYNC-12/13); reminder hết bắn lại mỗi lần mở app (materialize giữ state — EVT-SVC-11); ReloadPrompt cooldown 24h; giãn tháng thuần dọc; 87/87 unit + 12/12 E2E mới + regression 39/39; deploy #9; 6 bài học B-1…B-6 |
