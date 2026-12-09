@@ -673,16 +673,18 @@ async function pushSolarSeries(
   await db.events.update(anchor.id, { syncStatus: 'synced', dirty: false, updatedAt: nowIso() });
 }
 
-/** Bù múi giờ thiết bị đểdateTime đạt RFC3339 (Google API yêu cầu offset hoặc Z). */
+/** Bù giây + múi giờ thiết bị để dateTime đạt RFC3339 (Google API yêu cầu có giây và offset/Z). */
 export function toRfc3339(localIso: string): string {
-  if (/Z$|[+-]\d{2}:\d{2}$/.test(localIso)) return localIso;
-  const d = new Date(localIso);
-  if (Number.isNaN(d.getTime())) return localIso;
+  let s = localIso;
+  if (/T\d{2}:\d{2}$/.test(s)) s += ':00';
+  if (/Z$|[+-]\d{2}:\d{2}$/.test(s)) return s;
+  const d = new Date(s);
+  if (Number.isNaN(d.getTime())) return s;
   const off = -d.getTimezoneOffset();
   const sign = off >= 0 ? '+' : '-';
   const oh = String(Math.floor(Math.abs(off) / 60)).padStart(2, '0');
   const om = String(Math.abs(off) % 60).padStart(2, '0');
-  return `${localIso}${sign}${oh}:${om}`;
+  return `${s}${sign}${oh}:${om}`;
 }
 
 function localToGoogleEvent(local: CalendarEvent): GoogleEvent {

@@ -434,8 +434,9 @@ describe('Sync Engine (mock transport)', () => {
     expect(queue).toBe(0);
   });
 
-  it('SYNC-11: dateTime push luôn có offset RFC3339 (Google bắt buộc)', async () => {
-    // Không offset → bù theo múi thiết bị; đã có offset/Z → giữ nguyên
+  it('SYNC-11: dateTime push luôn có giây + offset RFC3339 (Google bắt buộc)', async () => {
+    // Thiếu giây → bù :00; thiếu offset → bù theo múi thiết bị; đã đủ → giữ nguyên
+    expect(toRfc3339('2026-12-09T09:00')).toMatch(/2026-12-09T09:00:00[+-]\d{2}:\d{2}$/);
     expect(toRfc3339('2026-12-09T09:00:00')).toMatch(/2026-12-09T09:00:00[+-]\d{2}:\d{2}$/);
     expect(toRfc3339('2026-12-09T09:00:00+07:00')).toBe('2026-12-09T09:00:00+07:00');
     expect(toRfc3339('2026-12-09T09:00:00Z')).toBe('2026-12-09T09:00:00Z');
