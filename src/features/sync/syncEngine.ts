@@ -641,8 +641,8 @@ async function pushSolarSeries(
     summary: anchor.title,
     location: anchor.location ?? undefined,
     description: anchor.notes ?? undefined,
-    start: anchor.allDay ? { date: anchor.start.slice(0, 10) } : { dateTime: anchor.start },
-    end: anchor.allDay ? { date: anchor.end.slice(0, 10) } : { dateTime: anchor.end },
+    start: anchor.allDay ? { date: anchor.start.slice(0, 10) } : { dateTime: toRfc3339(anchor.start) },
+    end: anchor.allDay ? { date: anchor.end.slice(0, 10) } : { dateTime: toRfc3339(anchor.end) },
     recurrence: buildRrule(rule),
   };
   if (mapping?.googleEventId) {
@@ -673,13 +673,25 @@ async function pushSolarSeries(
   await db.events.update(anchor.id, { syncStatus: 'synced', dirty: false, updatedAt: nowIso() });
 }
 
+/** Bù múi giờ thiết bị đểdateTime đạt RFC3339 (Google API yêu cầu offset hoặc Z). */
+export function toRfc3339(localIso: string): string {
+  if (/Z$|[+-]\d{2}:\d{2}$/.test(localIso)) return localIso;
+  const d = new Date(localIso);
+  if (Number.isNaN(d.getTime())) return localIso;
+  const off = -d.getTimezoneOffset();
+  const sign = off >= 0 ? '+' : '-';
+  const oh = String(Math.floor(Math.abs(off) / 60)).padStart(2, '0');
+  const om = String(Math.abs(off) % 60).padStart(2, '0');
+  return `${localIso}${sign}${oh}:${om}`;
+}
+
 function localToGoogleEvent(local: CalendarEvent): GoogleEvent {
   return {
     summary: local.title,
     location: local.location ?? undefined,
     description: local.notes ?? undefined,
-    start: local.allDay ? { date: local.start.slice(0, 10) } : { dateTime: local.start },
-    end: local.allDay ? { date: local.end.slice(0, 10) } : { dateTime: local.end },
+    start: local.allDay ? { date: local.start.slice(0, 10) } : { dateTime: toRfc3339(local.start) },
+    end: local.allDay ? { date: local.end.slice(0, 10) } : { dateTime: toRfc3339(local.end) },
   };
 }
 

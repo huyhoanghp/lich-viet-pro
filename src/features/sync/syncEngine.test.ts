@@ -18,6 +18,7 @@ import {
   openConflicts,
   pullCalendar,
   syncAll,
+  toRfc3339,
 } from './syncEngine';
 
 const CAL = 'primary@gmail.com';
@@ -431,5 +432,32 @@ describe('Sync Engine (mock transport)', () => {
     expect(posts).toHaveLength(1);
     const queue = await db.syncQueue.count();
     expect(queue).toBe(0);
+  });
+
+  it('SYNC-11: dateTime push luôn có offset RFC3339 (Google bắt buộc)', async () => {
+    // Không offset → bù theo múi thiết bị; đã có offset/Z → giữ nguyên
+    expect(toRfc3339('2026-12-09T09:00:00')).toMatch(/2026-12-09T09:00:00[+-]\d{2}:\d{2}$/);
+    expect(toRfc3339('2026-12-09T09:00:00+07:00')).toBe('2026-12-09T09:00:00+07:00');
+    expect(toRfc3339('2026-12-09T09:00:00Z')).toBe('2026-12-09T09:00:00Z');
+
+    const posts: MockEvent[] = [];
+    setApiTransport(
+      transportFrom({
+        calendarList: [{ id: CAL, summary: 'Lịch chính', primary: true }],
+        list: () => ({ status: 200, items: [], nextSyncToken: 'TOK' }),
+        insert: (_c, body) => {
+          posts.push(body);
+          return { id: `srv-${posts.length}`, etag: `e-${posts.length}` };
+        },
+      }),
+    );
+    await connectGoogle('tok');
+    const local = await seedLocalEvent(); // có giờ: start '2026-06-02T09:00:00'
+    await enqueueEvent('create', local.id, null);
+    await drainQueue('tok', CAL);
+    const post = posts[0];
+    expect(post.start?.dateTime).toMatch(/^[+-]?\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2})$/);
+    expect(post.end?.dateTime).toMatch(/(Z|[+-]\d{2}:\d{2})$/);
+    expect(post.start?.date).toBeUndefined();
   });
 });
