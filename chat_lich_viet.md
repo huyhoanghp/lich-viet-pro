@@ -1287,9 +1287,10 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 
 | Hạng mục | Giá trị |
 |---|---|
-| Commit | P-A useTabSwipe (vuốt ngang chuyển tab 4 tab, Lịch giữ riêng), P-B bỏ Tuần→Tháng, P-C panel ≤42% + đệm FAB, P-D header Lịch 2 hàng bỏ .cal-nav/caption |
-| CI | (điền sau push) |
+| Commit | `80cab41` — P-A useTabSwipe (vuốt ngang chuyển tab 4 tab, Lịch giữ riêng), P-B bỏ Tuần→Tháng, P-C panel ≤42% + đệm FAB, P-D header Lịch 2 hàng bỏ .cal-nav/caption |
+| Run | https://github.com/huyhoanghp/lich-viet-pro/actions/runs/48509862281 — ✓ success |
 | URL | https://huyhoanghp.github.io/lich-viet-pro/ — HTTP 200 |
+| Bundle | index-CCFkrHeh.js — xác minh live: "0.9.5" + TAB_ORDER `[`/`,`/calendar`,`/tasks`,`/agenda`,`/settings`]` + gate `closest`; CSS `.cal-period-title` + panel `max-height: 42%` |
 | Ghi chú | autoUpdate: ND đóng app mở lại → "Phiên bản" = 0.9.5 |
 
 ## 9. Known Issues
