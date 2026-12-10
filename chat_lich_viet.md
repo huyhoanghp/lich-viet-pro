@@ -536,6 +536,56 @@
 
 **Trạng thái:** REPORTED — chờ ND: đóng app mở lại (autoUpdate nhận 0.9.4) → nghiệm thu: (1) vuốt ngang/dọc ăn ở mọi vị trí trên trang Lịch; (2) giãn tháng: ô đều nhau, chip dài tự cắt "…"; (3) cuộn trong panel/ngày/tuần/năm vẫn tự nhiên.
 
+### LOG #023 — 2026-12-10
+
+**Người gửi:** ND
+
+**Loại tương tác:** Phản hồi nghiệm thu 0.9.4 + 4 yêu cầu mới
+
+**Nội dung ND:**
+- Thao tác vuốt cảm ứng **chưa được khắc phục tại tab Home, Việc, Agenda, Cài đặt** — hiện chỉ sửa ở tab Lịch.
+1. Khắc phục toàn bộ tồn tại nêu trên.
+2. **Huỷ** thao tác vuốt xuống (ở lịch Tuần) nhảy sang lịch Tháng.
+3. Nhiều sự kiện trong 1 ngày → bảng sự kiện **che mất lịch**.
+4. Đánh giá tổng thể giao diện/bố cục để đề xuất điều chỉnh hiển thị thông thoáng hơn — cụ thể: phần nút phía trên trang Lịch đang **lãng phí không gian** (nút Hôm nay, next/prev) — cân nhắc sắp xếp lại.
+
+**Yêu cầu:** phân tích + đề xuất kế hoạch điều chỉnh, nâng cấp — **chờ duyệt**.
+
+**Trạng thái:** ACKNOWLEDGED — Agent đề xuất, xem LOG #024.
+
+### LOG #024 — 2026-12-10
+
+**Người gửi:** Agent
+
+**Loại tương tác:** Đề xuất Phase 4.4 (v0.9.5) — **PROPOSED, chờ ND duyệt từng mục**
+
+**Phân tích:**
+
+| # | Chẩn đoán hiện trạng |
+|---|---|
+| R1 (vuốt 4 tab) | Hiện swipe chỉ gắn ở `.cal-body` (trang Lịch). Home/Việc/Agenda/Cài đặt không có handler — ND kỳ vọng vuốt ngang chuyển tab (UX chuẩn mobile). Vuốt dọc trên 4 tab này = cuộn native (đã tốt). Vùng xung đột ngang duy nhất: khối RRULE cuộn ngang trong sheet chi tiết → sẽ gate |
+| R2 (Tuần→Tháng) | Tính năng do Agent đề xuất Phase 3.5 — ND không muốn: bỏ nhánh `onSwipeDown` week→month. Vuốt dọc ở Tuần sau đó = không hành động (cuộn native nếu tràn) |
+| R3 (panel che lịch) | Panel chi tiết ngày `flex: 0 1 auto` chỉ co khi tổng vượt container — ngày nhiều sự kiện → panel chiếm phần lớn chiều cao → lưới bị bóp nhỏ/mất (grid min-height 0 co trước). Thiếu TRẦN cho panel |
+| R4 (header Lịch) | Stack hiện tại trước nội dung: hàng title "Lịch" + sub kỳ (~56px) → hàng seg 4 view (~40px) → hàng `.cal-nav` ‹ Hôm nay › (~44px) ≈ **140px**; caption dưới lưới lặp lại đúng period title (trùng). Tiêu đề kỳ hiển thị 2 nơi, nav kỳ tách hàng riêng |
+
+**Đề xuất (duyệt riêng từng mục được):**
+
+- **P-A — Vuốt ngang chuyển tab** trên Home → Lịch → Việc → Agenda → Cài đặt (thứ tự theo bottom nav). Tab Lịch **giữ nguyên** ngữ nghĩa hiện tại (ngang = đổi kỳ — đã duyệt; dọc = co/giãn). Vuốt dọc trên 4 tab = cuộn native, không đổi. Chống误触: khóa trục ±14px + ngưỡng 40px (tái dùng useSwipe); bỏ qua cử chỉ khi sheet/dialog đang mở hoặc chạm vào sheet.
+  - *Phương án phụ (không khuyến nghị):* Lịch cũng vuốt ngang chuyển tab — phải hy sinh đổi tháng bằng vuốt ngang.
+- **P-B — Bỏ vuốt xuống Tuần→Tháng** (đúng R2). Các cử chỉ khác giữ nguyên.
+- **P-C — Panel không che lịch:** trần cao `max-height: 42%` thân trang + tự cuộn bên trong (đã có) + lưới tháng được bảo đảm chiều cao tối thiểu; thêm khoảng đệm đáy panel để FAB không che dòng cuối.
+  - *Tùy chọn kèm (nếu ND muốn):* bấm đầu panel thu gọn/mở rộng.
+- **P-D — Header Lịch 2 hàng (giải phóng ~70-100px cho lịch):**
+  - Hàng 1: `‹ Tháng 12 năm 2026 ›` (kỳ là nút điều hướng, title "Lịch" bỏ — tab đã thể hiện) + [Hôm nay] + [🔍] bên phải.
+  - Hàng 2: seg Ngày/Tuần/Tháng/Năm full-width.
+  - Bỏ hàng `.cal-nav` riêng; **bỏ caption** dưới lưới (trùng period title).
+  - *Phương án D2 (không khuyến nghị):* gộp 1 hàng — chật ở 390px.
+- **Rà soát tổng thể:** ngoài P-D, giữ nguyên mọi thứ đã ACCEPTED (màu/cỡ chữ/dark mode). Không có lỗi bố cục mới nào khác phát hiện ở lần audit này.
+
+**Kế hoạch triển khai:** 1 phiên — code + unit (thêm test useTabSwipe) + E2E mở rộng (tab swipe; negative test Tuần vuốt xuống KHÔNG đổi view; panel cap; header không còn .cal-nav) + regression full + deploy #13.
+
+**Trạng thái:** PROPOSED — chờ ND duyệt P-A…P-D (duyệt tất cả hoặc chọn mục).
+
 ## 5. Báo cáo thực hiện theo từng Phase
 
 ### PHASE 0 — DISCOVERY & PROJECT SETUP
@@ -1212,9 +1262,9 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 
 ## 10. Working Checkpoint
 
-- **Phase hiện tại:** **PHASE 4.3 — COMPLETED, chờ ND nghiệm thu** (LOG #021 ND phản hồi 2 lỗi trên 0.9.3 → LOG #022 phân tích + triển khai v0.9.4 deploy #12).
+- **Phase hiện tại:** **PHASE 4.4 — PROPOSED, chờ ND duyệt** (LOG #023 ND 4 yêu cầu mới → LOG #024 đề xuất P-A…P-D: swipe chuyển tab 4 trang, bỏ Tuần→Tháng, trần panel, header Lịch 2 hàng). Phase 4.3 (v0.9.4, deploy #12) đã triển khai xong.
 - **Việc đã hoàn thành:** Phase 1–3.6 ACCEPTED; Phase 4 COMPLETED + LIVE TEST 9/9 (LOG #014); Phase 4.1 (LOG #016); Phase 4.2 (LOG #020 — silent re-auth, autoUpdate, scroll-gate, snooze fireAt); Phase 4.3 (LOG #022): **minmax(0,1fr)** chống lệch cột chip tên dài (bug hình 2 ND) + **trang Lịch cao cố định** (không cuộn tài liệu → bỏ gate — swipe mọi vị trí, hết vùng chết) + YearView bỏ double-swipe + week-num-head bỏ nhãn cắt "T"; 88/88 unit + 18/18 E2E + regression 39/39 PASS.
-- **Việc đang thực hiện:** Chờ ND: đóng hẳn app → mở lại (autoUpdate nhận 0.9.4) → nghiệm thu: (1) vuốt ngang/dọc ăn MỌI vị trí trang Lịch; (2) giãn tháng: 7 cột đều, chip dài ellipsis; (3) cuộn nội dung chuyển vào panel/ngày/tuần/năm.
+- **Việc đang thực hiện:** Chờ ND duyệt Phase 4.4 (P-A…P-D, LOG #024). Đồng thời chờ nghiệm thu Phase 4.3: (1) vuốt ngang/dọc ăn MỌI vị trí trang Lịch; (2) giãn tháng: 7 cột đều, chip dài ellipsis; (3) cuộn nội dung chuyển vào panel/ngày/tuần/năm.
 - **Việc chưa thực hiện:** KI-011 (GIS timeout), KI-012 (Google Tasks), KI-006 (split series), Phase 5–7.
 - **File quan trọng:** `src/engines/{lunar,recurrence}/*`, `src/features/google/{gis,googleApi,mapping,rrule}.ts`, `src/features/sync/{syncEngine,syncBridge,materialize}.ts` (`syncAll(manual)`, `installAutoSync`, `toRfc3339`), `src/features/calendar/{CalendarPage,MonthView,useSwipe}.ts(x)` (swipe zone `.cal-body`, mode controlled), `src/features/events/eventService.ts` (materialize giữ state), `src/components/{ReloadPrompt,ReminderToasts}.tsx`, `src/db/*`, `src/i18n/*`, `scripts/pw-phase{2,3,35,4,41}.cjs`, `scripts/pw-audit36.cjs`, `chat_lich_viet.md`.
 - **Lệnh:** `npm run dev` / `npm test` / `npm run lint` / `npm run build`; E2E: `npx vite preview --port 4173` + `node scripts/pw-phase41.cjs` (+ phase2/3/35/4/audit36).
