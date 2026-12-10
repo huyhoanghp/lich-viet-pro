@@ -1332,9 +1332,10 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 
 | Hạng mục | Giá trị |
 |---|---|
-| Commit | fix useSwipe: bỏ lock trục sớm (LOCK_PX) — detectSwipe theo ngưỡng hành động + độ trội (vuốt cong đầu 15px vẫn ăn) + pw-real-touch.cjs (CDP Input.dispatchTouchEvent) |
-| CI | (điền sau push) |
+| Commit | `5557bcc` — fix useSwipe: bỏ lock trục sớm (LOCK_PX) — detectSwipe theo ngưỡng hành động + độ trội (vuốt cong đầu 15px vẫn ăn) + pw-real-touch.cjs (CDP Input.dispatchTouchEvent) |
+| Run | https://github.com/huyhoanghp/lich-viet-pro/actions/runs/48513347927 — ✓ success |
 | URL | https://huyhoanghp.github.io/lich-viet-pro/ — HTTP 200 |
+| Bundle | index-BUeN4Pw_.js — xác minh live: "0.9.6" ✓, LOCK_PX đã biến mất khỏi bundle ✓ |
 | Ghi chú | autoUpdate: ND đóng app mở lại → "Phiên bản" = 0.9.6 |
 
 ## 9. Known Issues
