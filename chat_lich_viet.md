@@ -457,6 +457,46 @@
 
 **Trạng thái:** PROPOSED — chờ ND duyệt.
 
+### LOG #019 — 2026-12-09
+
+**Người gửi:** ND
+
+**Loại tương tác:** Duyệt phương án + thông tin xác minh
+
+**Nội dung ND:**
+- ND đang dùng phiên bản **0.9.2** (ảnh Cài đặt: "Phiên bản 0.9.2").
+- **Duyệt** phương án Phase 4.2 (P-1…P-4).
+
+**Trạng thái:** ACKNOWLEDGED — Agent triển khai, xem LOG #020.
+
+### LOG #020 — 2026-12-09
+
+**Người gửi:** Agent
+
+**Loại tương tác:** Báo cáo Phase 4.2 (v0.9.3, deploy #11)
+
+**Cập nhật phân tích (thông tin ND "đang chạy 0.9.2" BÁC giả thuyết bundle cũ):**
+
+| # | Nguyên nhân thật trên bản 0.9.2 |
+|---|---|
+| V1b (pull) | Đúng như đề xuất: token `sessionStorage` mất khi cold start → `syncNowSilent` no-op (syncBridge.ts:67-68) |
+| V2 (vuốt bất ổn) | **Lỗi thiết kế 0.9.2:** `.month-grid { touch-action: none }` CHẶN cuộn trang từ lưới → ND vuốt lên trên lưới (ý định cuộn xuống panel) bị hiểu là "co lịch" → cảm giác "cảm ứng chỉ ăn vùng dưới cùng". Gate theo vị trí cuộn chưa tồn tại |
+| V3 (thông báo lặp) | Fix 0.9.2 còn **lỗ hổng snooze**: materialize giữ `state` nhưng RESET `fireAt` về lịch gốc → nhắc đã hoãn (snooze) bắn lại tức thì mỗi lần mở app/visibilitychange |
+| V4 (giãn tháng) | 0.9.2 đã giãn thuần dọc (E2E P41-04 chứng minh textAlign=center, 7 cột đều) — có thể ND đánh giá từ trải nghiệm bản cũ; bản 0.9.3 + autoUpdate sẽ bảo đảm ND chạy đúng bản mới nhất để nghiệm thu lại |
+
+**Đã triển khai (commit `c8d3249`, v0.9.3, deploy #11):**
+- **P-1:** `syncNowSilent` — thiếu token → re-auth SILENT (GIS `prompt:''`, không popup, timeout 15s chống treo KI-011); 401 giữa phiên → xóa token → re-auth silent 1 lần → retry. Pull tự động hoạt động sau mọi cold start.
+- **P-2:** PWA `registerType: 'autoUpdate'` + workbox `skipWaiting: true` — bản mới **tự kích hoạt**, không phụ thuộc ND bấm "Tải lại"; ReloadPrompt → toast thông báo 1.5s rồi tự reload trang (chỉ khi trang đã có SW cũ — lần cài đầu không reload). Bỏ cooldown 24h (lỗi thiết kế 0.9.2).
+- **V2 (mới):** `.month-grid` → `touch-action: pan-y` (lưới được phép cuộn trang) + **gate dọc theo vị trí cuộn**: vuốt xuống = giãn CHỈ khi ở đỉnh trang; vuốt lên = co CHỈ khi ở đáy trang hoặc trang không cuộn; ở giữa trang = cuộn nội dung. Vuốt ngang đổi kỳ hoạt động ở mọi vị trí (không đổi).
+- **V3 (mới):** materialize giữ cả `fireAt` của job SNOOZED (không còn đường bắn lại).
+- **P-3:** version đọc từ package.json (đã có) — ND xác minh được.
+
+**Kiểm thử:** unit **88/88 PASS** (thêm EVT-SVC-12: snooze giữ fireAt+snoozedUntil sau materialize). E2E pw-phase41 mở rộng **16/16 PASS** (thêm P41-09a trang cuộn được; P41-09 ở giữa trang vuốt lên = cuộn KHÔNG co lịch; P41-10 ở giữa trang vuốt ngang vẫn đổi tháng; P41-11 ở đỉnh vuốt xuống giãn). Regression: pw-phase2 7/7, pw-phase3 8/8, **pw-phase35 10/10** (đã cập nhật script theo gate mới: cuộn đáy trước khi vuốt lên — hành vi cũ của test "vuốt lên ở đỉnh" không còn đúng UX mới), pw-phase4 9/9, pw-audit36 5/5. tsc/eslint (0 error)/i18n/build PASS.
+
+**Bài học bổ sung (B-7):** Giả thuyết phải được kiểm chứng bằng dữ liệu ND ("đang chạy 0.9.2") trước khi chốt — nếu không, sẽ sửa nhầm hướng. Và `touch-action: none` trên vùng lớn = lấy cuộn trang của ND làm giá cho cử chỉ app: cử chỉ dọc phải nhường cuộn theo vị trí (top/bottom gate).
+
+**Trạng thái:** REPORTED — ND đóng hẳn app rồi mở lại (autoUpdate tự nhận bản 0.9.3; xác minh Cài đặt → "Phiên bản" = 0.9.3) → chạy thử lại: (1) vuốt lên/l xuống mọi vị trí: giữa trang = cuộn, đỉnh/đáy = giãn/co; (2) thông báo không lặp; (3) mở app → Google events tự pull về.
+
 ## 5. Báo cáo thực hiện theo từng Phase
 
 ### PHASE 0 — DISCOVERY & PROJECT SETUP
@@ -647,6 +687,21 @@
 **Kết luận:** 87/87 unit + 12/12 E2E mới (pw-phase41) + regression 39/39 PASS (phase2/3/35/4/audit36); tsc/eslint/build PASS; deploy #9.
 
 **Trạng thái:** COMPLETED — chờ ND chạy thử lại trên máy thật + nghiệm thu.
+
+### PHASE 4.2 — P-1…P-4 ĐÃ DUYỆT: SILENT RE-AUTH + AUTOUPDATE + SWIPE GATE (v0.9.3)
+
+**Bối cảnh:** ND duyệt (LOG #019) + xác nhận đang chạy 0.9.2 → bác giả thuyết bundle cũ; phân tích lại chỉ ra nguyên nhân thật: V2 = touch-action:none chặn cuộn (không gate), V3 = lỗ hổng snooze fireAt (chi tiết LOG #020).
+
+**Công việc (commit `c8d3249`):**
+- **P-1** `syncBridge`: `silentToken()` (GIS prompt:'' + timeout 15s chống treo) — `syncNowSilent` re-auth silent khi thiếu token (cold start) + retry 1 lần khi 401 giữa phiên.
+- **P-2** `vite.config.ts`: `registerType: 'autoUpdate'` + workbox `skipWaiting: true`; `ReloadPrompt` → toast 1.5s + tự reload khi SW mới tiếp quyền (guard hadController — lần cài đầu không reload).
+- **V2** `.month-grid` → `touch-action: pan-y` + gate dọc theo scroll trong CalendarPage (đỉnh trang = vuốt xuống giãn; đáy trang = vuốt lên co; giữa = cuộn nội dung; vuốt ngang đổi kỳ ở mọi vị trí).
+- **V3** materialize giữ `fireAt` job snoozed (test EVT-SVC-12).
+- **P-4** E2E mở rộng 16/16 (P41-09…11 scroll gate); pw-phase35 cập nhật theo UX mới (cuộn đáy trước khi vuốt lên).
+
+**Kết luận:** 88/88 unit + 16/16 pw-phase41 + regression 39/39; tsc/eslint/i18n/build PASS; deploy #11.
+
+**Trạng thái:** COMPLETED — chờ ND nghiệm thu (đóng hẳn app → mở lại → Cài đặt "Phiên bản" = 0.9.3).
 
 ## 6. Nhật ký quyết định kỹ thuật (ADR)
 
@@ -926,7 +981,17 @@ Chi tiết đầy đủ ở LOG #014. Debug journey: `origin_mismatch` (thiếu 
 | P41-07 | Vuốt ngang view Tuần → đổi tuần | PASS | 08–14/02 → 15–21/02 |
 | P41-08 | Vuốt xuống ở Tuần → về Tháng | PASS | month-view hiện |
 
-Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC-13 (dirty mất queue tự khôi phục), EVT-SVC-11 (materialize giữ state fired/snoozed). Script: `scripts/pw-phase41.cjs`. Regression: `pw-phase2` 7/7 + `pw-phase3` 8/8 + `pw-phase35` 10/10 + `pw-phase4` 9/9 + `pw-audit36` 5/5.
+Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC-13 (dirty mất queue tự khôi phục), EVT-SVC-11 (materialize giữ state fired/snoozed), EVT-SVC-12 (materialize giữ fireAt job snoozed). Script: `scripts/pw-phase41.cjs`. Regression: `pw-phase2` 7/7 + `pw-phase3` 8/8 + `pw-phase35` 10/10 + `pw-phase4` 9/9 + `pw-audit36` 5/5.
+
+### E2E PHASE 4.2 — scroll gate + autoUpdate (Playwright, 390×844 + 390×520) — 2026-12-09 — 16/16 PASS
+
+| Test ID | Nội dung | Kết quả | Bằng chứng |
+|---|---|---|---|
+| P41-01..08 | Như Phase 4.1 (swipe mọi vùng, máy trạng thái, expanded dọc) | PASS | 8/8 |
+| P41-09a | Viewport thấp → trang cuộn được | PASS | scrollHeight 737 > 520 |
+| P41-09 | Ở GIỮA trang: vuốt lên = CUỘN, không co lịch | PASS | mode giữ nguyên |
+| P41-10 | Ở giữa trang: vuốt ngang vẫn đổi tháng | PASS | 2/2027 → 3/2027 |
+| P41-11 | Ở ĐỈNH trang: vuốt xuống → giãn lịch | PASS | mode-expanded |
 
 **CHƯA KIỂM THỬ (cần thiết bị thật / cấu hình thật)**
 
@@ -1048,6 +1113,22 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | URL | https://huyhoanghp.github.io/lich-viet-pro/ — HTTP 200 |
 | Ghi chú | ND cần Tải lại bản mới (toast cập nhật hoặc PWA) để nhận bundle #9 |
 
+### Deploy #10 — 2026-12-09 (docs)
+
+| Hạng mục | Giá trị |
+|---|---|
+| Commit | `852445e` — LOG #015/#016 (Phase 4.1) |
+| CI | ✓ success |
+
+### Deploy #11 — 2026-12-09 (Phase 4.2 — v0.9.3)
+
+| Hạng mục | Giá trị |
+|---|---|
+| Commit | `c8d3249` — P-1 silent re-auth, P-2 PWA autoUpdate, V2 swipe scroll-gate, V3 snooze giữ fireAt |
+| CI | ✓ success |
+| URL | https://huyhoanghp.github.io/lich-viet-pro/ — HTTP 200 |
+| Ghi chú | **autoUpdate**: ND chỉ cần đóng hẳn app rồi mở lại là nhận bản mới (xác minh "Phiên bản" = 0.9.3) |
+
 ## 9. Known Issues
 
 | ID | Mô tả | Mức độ | Ảnh hưởng | Hướng xử lý | Trạng thái |
@@ -1068,16 +1149,16 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 
 ## 10. Working Checkpoint
 
-- **Phase hiện tại:** **PHASE 4.2 — ĐỀ XUẤT CHỜ DUYỆT** (LOG #018: P-1 silent re-auth fix pull cold start; P-2 PWA autoUpdate đưa fix đến ND; P-3/P-4 minh bạch + kiểm chứng). ND báo V1 pull ✗ + V2–V4 "lỗi cũ" → chẩn đoán: V1b là lỗi thật (token sessionStorage mất khi cold start → auto-sync no-op); V2–V4 khớp hành vi bundle CŨ trên máy ND (live đã có fix, kiểm chứng bằng fetch bundle + E2E 12/12).
-- **Việc đã hoàn thành:** Phase 1–3.6 ACCEPTED; Phase 4 COMPLETED + LIVE TEST 9/9 (LOG #014); Phase 4.1: 87/87 unit + 12/12 E2E mới + regression 39/39 PASS; deploy #9 live v0.9.2.
-- **Việc đang thực hiện:** Chờ ND duyệt Phase 4.2 (LOG #018). Ghi chú trung thực: fix V3 (ReloadPrompt cooldown 24h) vô tình ĐÈ kênh cập nhật — nếu ND từng dismiss toast, bản #9 không bao giờ được mời tải → phải bỏ cooldown + autoUpdate (P-2).
+- **Phase hiện tại:** **PHASE 4.2 — COMPLETED, chờ ND nghiệm thu** (LOG #018 đề xuất → LOG #019 ND duyệt + xác nhận 0.9.2 → LOG #020 triển khai v0.9.3 deploy #11).
+- **Việc đã hoàn thành:** Phase 1–3.6 ACCEPTED; Phase 4 COMPLETED + LIVE TEST 9/9 (LOG #014); Phase 4.1 (LOG #016); Phase 4.2: P-1 silent re-auth (pull cold start), P-2 PWA autoUpdate (bản mới tự áp dụng), V2 swipe scroll-gate (fix kẹt cuộn), V3 snooze giữ fireAt; 88/88 unit + 16/16 E2E + regression 39/39 PASS.
+- **Việc đang thực hiện:** Chờ ND: đóng hẳn app → mở lại → xác nhận "Phiên bản" = 0.9.3 → nghiệm thu lại 4 vấn đề (pull tự động, swipe mọi vị trí + cuộn tự nhiên, không thông báo lặp, giãn dọc).
 - **Việc chưa thực hiện:** KI-011 (GIS timeout), KI-012 (Google Tasks), KI-006 (split series), Phase 5–7.
 - **File quan trọng:** `src/engines/{lunar,recurrence}/*`, `src/features/google/{gis,googleApi,mapping,rrule}.ts`, `src/features/sync/{syncEngine,syncBridge,materialize}.ts` (`syncAll(manual)`, `installAutoSync`, `toRfc3339`), `src/features/calendar/{CalendarPage,MonthView,useSwipe}.ts(x)` (swipe zone `.cal-body`, mode controlled), `src/features/events/eventService.ts` (materialize giữ state), `src/components/{ReloadPrompt,ReminderToasts}.tsx`, `src/db/*`, `src/i18n/*`, `scripts/pw-phase{2,3,35,4,41}.cjs`, `scripts/pw-audit36.cjs`, `chat_lich_viet.md`.
 - **Lệnh:** `npm run dev` / `npm test` / `npm run lint` / `npm run build`; E2E: `npx vite preview --port 4173` + `node scripts/pw-phase41.cjs` (+ phase2/3/35/4/audit36).
 - **Lưu ý kỹ thuật:** (1) KHÔNG dùng `Get-Content`/`Set-Content` PowerShell cho file source (dùng edit/write tool); (2) KHÔNG đặt `width:100%` cho phần tử có margin ngang; (3) token chuẩn `--text-1/--surface/...`; (4) key i18n động qua helper + `check-i18n-keys.cjs`; (5) upsertMapping khóa `lunarOccurrenceKey`; (6) token Google chỉ memory + sessionStorage; (7) schema không nâng version khi thêm cột không index; (8) `toRfc3339` bắt buộc cho mọi dateTime gửi Google; (9) syncQueue key `seq`, mappings key `id`; (10) Google xóa → `cancelled`; (11) test live phải unregister SW + clear caches; (12) **materialize job phải giữ state cũ khi id trùng** (B-3a); (13) **swipe kích trong touchmove + zone = thân trang** (B-4); (14) **queue có thể mất — sync khôi phục từ events.dirty** (B-3); (15) **version đọc `__APP_VERSION__` (vite define)** — không hardcode.
-- **BÀI HỌC PHASE 4.1 (B-x, tham chiếu LOG #016):** B-1 silent phải silent thật (không toast tự động); B-2 put đè state = lặp hiệu ứng — giữ state bản ghi trùng id; B-3 DB là nguồn sự thật, queue chỉ tối ưu; B-4 vùng nhận cử chỉ = toàn bộ vùng nhìn thấy + kích trong touchmove; B-5 giãn/co 1 trục, trục kia bất biến; B-6 stub không thay thiết bị thật — sau mỗi phase có touch/sync cần vòng ND chạy thử thật trước nghiệm thu.
-- **Công việc tiếp theo:** ND duyệt phương án Phase 4.2 (LOG #018: P-1 silent re-auth, P-2 PWA autoUpdate, P-3 xác minh phiên bản, P-4 test) → triển khai.
-- **Quyết định đang chờ ND:** (1) Duyệt P-1…P-4 Phase 4.2; (2) xác nhận phiên bản đang chạy trong Cài đặt (nếu < 0.9.2 = đang chạy bundle cũ); (3) PWA install + Notification thiết bị thật (KI-004); (4) có cần Google Tasks sync (KI-012) không; (5) hướng đi: Phase 5 hay polish trước.
+- **BÀI HỌC PHASE 4.1–4.2 (B-x):** B-1 silent phải silent thật; B-2 put đè state = lặp hiệu ứng — giữ state bản ghi trùng id (kể cả fireAt snooze — B-2b); B-3 DB là nguồn sự thật, queue chỉ tối ưu; B-4 vùng nhận cử chỉ = toàn bộ vùng nhìn thấy + kích trong touchmove; B-5 giãn/co 1 trục, trục kia bất biến; B-6 stub không thay thiết bị thật — vòng ND chạy thật là cổng nghiệm thu; **B-7 giả thuyết phải kiểm chứng bằng dữ liệu ND trước khi chốt** (0.9.2 bác "bundle cũ" → tìm ra lỗi thật: touch-action none chặn cuộn + snooze fireAt); **B-8 `touch-action: none` trên vùng lớn = lấy cuộn của ND làm giá — cử chỉ dọc phải nhường cuộn theo vị trí (top/bottom gate)**.
+- **Công việc tiếp theo:** ND nghiệm thu Phase 4.2 (0.9.3) → Phase 5 (Pro features) hoặc polish KI-007/011.
+- **Quyết định đang chờ ND:** (1) Nghiệm thu Phase 4 + 4.1 + 4.2; (2) PWA install + Notification thiết bị thật (KI-004); (3) có cần Google Tasks sync (KI-012) không; (4) hướng đi: Phase 5 hay polish trước.
 
 ## 11. Lịch sử phiên bản
 
@@ -1094,3 +1175,4 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | 0.9.0 | 2026-12-08 | **Phase 4 hoàn thành:** Google Calendar two-way sync (GIS token model, REST API v3, full+incremental + 410→full, vật hóa occurrence âm lịch + metadata §9.6, hàng đợi idempotent, xung đột 3 lựa chọn, UI Cài đặt Google, badge sự kiện, auto-sync online); 83/83 unit + 9/9 E2E stub + regression 23/23 PASS; sync thật BLOCKED chờ ND tạo Client ID (LOG #012/#013) |
 | 0.9.1 | 2026-12-09 | **Sync thật ĐÃ XÁC MINH — 9/9 PASS (LOG #014):** cấu hình Google hoàn tất theo ủy quyền ND (origins + test user qua Cloud Console CDP); fix 2 bug RFC3339 chỉ live test mới bắt được (thiếu offset → deploy #7, thiếu giây → deploy #8, `toRfc3339` + SYNC-11); 84/84 unit + regression 32/32 E2E PASS; KI-010 CLOSED; thêm KI-011 |
 | 0.9.2 | 2026-12-09 | **Phase 4.1 — xử lý 4 phản hồi ND chạy thử thật (LOG #015/#016):** swipe mọi vùng thân trang (useSwipe touchmove + lock-axis + zone `.cal-body`); auto-sync sau mutation + khôi phục op từ events.dirty + manual retry failed (SYNC-12/13); reminder hết bắn lại mỗi lần mở app (materialize giữ state — EVT-SVC-11); ReloadPrompt cooldown 24h; giãn tháng thuần dọc; 87/87 unit + 12/12 E2E mới + regression 39/39; deploy #9; 6 bài học B-1…B-6 |
+| 0.9.3 | 2026-12-09 | **Phase 4.2 — P-1…P-4 đã duyệt (LOG #017–#020):** silent re-auth khi cold start + retry 401 (pull Google tự động sau mọi lần mở app); PWA **autoUpdate + skipWaiting** (bản mới tự áp dụng, không phụ thuộc ND bấm — chấm dứt kẹt bundle cũ); swipe dọc gate theo scroll (đỉnh=giãn, đáy=co, giữa=cuộn — fix "kẹt cuộn" máy thật); materialize giữ fireAt job snoozed (EVT-SVC-12); 88/88 unit + 16/16 E2E + regression 39/39; deploy #11; bài học B-7/B-8 |
