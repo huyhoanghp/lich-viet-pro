@@ -497,6 +497,45 @@
 
 **Trạng thái:** REPORTED — ND đóng hẳn app rồi mở lại (autoUpdate tự nhận bản 0.9.3; xác minh Cài đặt → "Phiên bản" = 0.9.3) → chạy thử lại: (1) vuốt lên/l xuống mọi vị trí: giữa trang = cuộn, đỉnh/đáy = giãn/co; (2) thông báo không lặp; (3) mở app → Google events tự pull về.
 
+### LOG #021 — 2026-12-10
+
+**Người gửi:** ND
+
+**Loại tương tác:** Phản hồi nghiệm thu 0.9.3 (kèm 2 ảnh)
+
+**Nội dung ND:**
+1. **Vuốt chỉ ăn một vùng:** "chỉ khu vực hình chữ nhật (ND vẽ) là nhận cảm ứng vuốt, các khu vực khác không có" — hình chữ nhật vẽ ở DẢI DƯỚI CÙNG màn hình (trên bottom nav).
+2. **Co/giãn lịch tháng vẫn phá vỡ kích thước ô lịch** (hình 2 — ảnh chế độ expanded với sự kiện thật pull từ Google).
+3. Phiên bản đang nhận là **0.9.3** ✓ (autoUpdate hoạt động đúng).
+
+**Trạng thái:** ACKNOWLEDGED — Agent phân tích, xem LOG #022.
+
+### LOG #022 — 2026-12-10
+
+**Người gửi:** Agent
+
+**Loại tương tác:** Báo cáo Phase 4.3 (v0.9.4, deploy #12) — 2 lỗi còn lại của ND
+
+**Phân tích nguyên nhân (lần này chắc chắn vì có ảnh lỗi của ND):**
+
+| # | Nguyên nhân thật trên 0.9.3 |
+|---|---|
+| V4 (lệch ô lịch) | **Ảnh ND lộ ra lỗi chưa từng bắt được: các CỘT lưới lệch nhau** — ô có chip tên dài bị đẩy rộng ("International New Year's Eve"…), ô trống bị bóp. Gốc: `.cal-row { repeat(7, 1fr) }` — CSS `1fr` = `minmax(auto, 1fr)`, chip `white-space: nowrap` có min-content = độ dài toàn bộ tên → cột chứa chip không thể co xuống dưới nội dung → phá vỡ đều cột. E2E cũ không bắt được vì dữ liệu test không có sự kiện tên dài |
+| V2 (vùng chết vuốt) | Trang vẫn cuộn theo tài liệu + `touch-action: pan-y`: ngón vuốt ngang trên máy thật gần như luôn kèm drift dọc >slop trình duyệt (~10px) TRƯỚC khi đạt ngưỡng khóa trục 14px → trình duyệt chiếm cử chỉ để cuộn trang → `touchcancel` → swipe chết. Chỉ khu vực ĐÁY trang (hết vùng cuộn — đúng hình chữ nhật ND vẽ) drift không tạo được cuộn → swipe sống sót. Khớp 100% phản hồi |
+| Phát hiện ngầm | YearView có `useSwipe` riêng + swipe cấp trang → **double-fire**: vuốt ngang ở view Năm bị nhảy 2 năm |
+
+**Đã triển khai Phase 4.3 (v0.9.4):**
+1. **V4:** `.cal-row` → `repeat(7, minmax(0, 1fr))` (+ cột số tuần `minmax(1.1rem, 1.4rem)`); `.cal-day/.event-chips/.event-chip { min-width: 0 }` — chip tự ellipsis theo bề rộng ô, 7 cột luôn đều tuyệt đối.
+2. **V2 (giải pháp tận cùng):** trang Lịch **cao cố định** — `.cal-page { height: 100dvh − nav; display: flex; column; overflow: hidden }`: không còn cuộn tài liệu trên route Lịch; panel chi tiết + view Ngày/Tuần/Năm **tự cuộn trong vùng của chúng**. Vuốt dọc trên lưới không còn BẤT KỲ đích cuộn nào để trình duyệt chiếm → không touchcancel → **bỏ hẳn gate top/bottom của 0.9.3** — co/giãn/đổi kỳ ăn ở MỌI vị trí, kể cả vuốt lệch chéo.
+3. week-num-head: bỏ nhãn "Tuần" bị cắt thành "T" trong cột 1.4rem (ảnh ND).
+4. YearView: bỏ useSwipe trùng lặp (hết double-fire).
+
+**Kiểm thử:** unit **88/88**; pw-phase41 viết lại **18/18** (P41-09a trang Lịch KHÔNG cuộn tài liệu ở viewport 390×520; P41-09/10/11 vuốt dọc+ngang ở GIỮA trang đều ăn; **P41-12 MỚI — regression trực tiếp bug hình 2: tạo sự kiện tên dài → đo 7 cột = [54,54,54,54,54,54,54] đều tuyệt đối**); regression pw-phase2 7/7, pw-phase3 8/8, pw-phase35 10/10, pw-phase4 9/9, pw-audit36 5/5; lint 0 error; tsc + build PASS.
+
+**Bài học (B-9/B-10):** B-9 — CSS `1fr` = `minmax(auto, 1fr)`: lưới có nội dung động (text nowrap) bắt buộc `minmax(0, 1fr)`; test phải tái tạo đúng ĐIỀU KIỆN LỖI của ND (tên dài) chứ không chỉ happy path. B-10 — trang cần swipe thì KHÔNG được cuộn theo tài liệu: cuộc giành cử chỉ giữa trình duyệt (scroll) và JS gesture là gốc của mọi "vùng chết vuốt" (0.9.2 touch-action:none → 0.9.3 gate theo vị trí → 0.9.4 fixed-height chấm dứt triệt để).
+
+**Trạng thái:** REPORTED — chờ ND: đóng app mở lại (autoUpdate nhận 0.9.4) → nghiệm thu: (1) vuốt ngang/dọc ăn ở mọi vị trí trên trang Lịch; (2) giãn tháng: ô đều nhau, chip dài tự cắt "…"; (3) cuộn trong panel/ngày/tuần/năm vẫn tự nhiên.
+
 ## 5. Báo cáo thực hiện theo từng Phase
 
 ### PHASE 0 — DISCOVERY & PROJECT SETUP
@@ -993,6 +1032,20 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | P41-10 | Ở giữa trang: vuốt ngang vẫn đổi tháng | PASS | 2/2027 → 3/2027 |
 | P41-11 | Ở ĐỈNH trang: vuốt xuống → giãn lịch | PASS | mode-expanded |
 
+*(Gate 0.9.3 bị thay thế hoàn toàn ở 0.9.4 — xem E2E PHASE 4.3)*
+
+### E2E PHASE 4.3 — trang cao cố định + minmax(0,1fr) (Playwright, 390×844 + 390×520) — 2026-12-10 — 18/18 PASS
+
+| Test ID | Nội dung | Kết quả | Bằng chứng |
+|---|---|---|---|
+| P41-01..08 | Swipe mọi vùng + máy trạng thái + expanded dọc | PASS | 8/8 |
+| P41-05b | Vuốt lên expanded → compact KHÔNG cần ở đáy trang | PASS | mode-compact |
+| P41-09a | Viewport 390×520: trang Lịch KHÔNG cuộn tài liệu | PASS | chênh = 0px |
+| P41-09 | Ở GIỮA trang: vuốt lên → CO lịch (0.9.3 bị chặn) | PASS | compact → strip |
+| P41-10 | Ở giữa trang: vuốt ngang vẫn đổi tháng | PASS | 2/2027 → 3/2027 |
+| P41-11 | Ở giữa trang: vuốt xuống → GIÃN lịch | PASS | mode-expanded |
+| P41-12 | **Regression bug hình 2 ND:** sự kiện tên dài → 7 cột vẫn đều | PASS | widths = [54,54,54,54,54,54,54] |
+
 **CHƯA KIỂM THỬ (cần thiết bị thật / cấu hình thật)**
 
 - Install PWA trên Android thật + Add to Home Screen iPhone thật → chờ ND.
@@ -1129,6 +1182,15 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | URL | https://huyhoanghp.github.io/lich-viet-pro/ — HTTP 200 |
 | Ghi chú | **autoUpdate**: ND chỉ cần đóng hẳn app rồi mở lại là nhận bản mới (xác minh "Phiên bản" = 0.9.3) |
 
+### Deploy #12 — 2026-12-10 (Phase 4.3 — v0.9.4)
+
+| Hạng mục | Giá trị |
+|---|---|
+| Commit | fix 2 phản hồi ND trên 0.9.3: minmax(0,1fr) chống lệch cột chip dài + trang Lịch cao cố định (swipe mọi vị trí) + YearView bỏ double-swipe |
+| CI | (điền sau push) |
+| URL | https://huyhoanghp.github.io/lich-viet-pro/ — HTTP 200 |
+| Ghi chú | autoUpdate: ND đóng app mở lại → "Phiên bản" = 0.9.4 |
+
 ## 9. Known Issues
 
 | ID | Mô tả | Mức độ | Ảnh hưởng | Hướng xử lý | Trạng thái |
@@ -1139,7 +1201,7 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | KI-004 | PWA install trên thiết bị thật chưa xác minh | Medium | Nghiệm thu Phase 1 | ND test trên Android/iPhone | OPEN |
 | KI-005 | Tên Can Chi / tiết khí / tên lễ giữ tiếng Việt khi ở chế độ EN | Info | Người dùng EN thấy tên riêng VN | Chấp nhận (tên riêng truyền thống); đã dịch 24 tên lễ sang EN | OPEN |
 | KI-006 | "Sửa từ lần hiện tại trở đi" (split series) chưa có | Low | §10.3 nêu "nếu phù hợp" | Hoãn; hiện có: sửa một lần / sửa toàn bộ chuỗi; vật hóa occurrence đã có từ Phase 4 | OPEN |
-| KI-007 | Cử chỉ vuốt Tháng (co/giãn) chưa thoả mãn ND (tạm duyệt kèm điều chỉnh) | Medium | UX vuốt chưa mượt | Cải thiện animation/độ nhạy ở giai đoạn polish; ND gợi ý thêm nếu có | OPEN |
+| KI-007 | Cử chỉ vuốt Tháng (co/giãn) chưa thoả mãn ND (tạm duyệt kèm điều chỉnh) | Medium | UX vuốt chưa mượt | ✅ 0.9.4 trang Lịch cao cố định — swipe mọi vị trí, hết vùng chết (LOG #022); chờ ND nghiệm thu lần cuối | OPEN |
 | KI-008 | Chuỗi ÂM chưa lan thiết bị mới (pull occurrence với series lạ bị skip v1) | Low | Sync đa thiết bị cho chuỗi âm 1 chiều kém | Cần thiết bị gốc push series trước; đánh giá lại khi có sync thật | OPEN |
 | KI-009 | RRULE google-raw (ngoài subset) mới hiển thị lần đầu; instances đầy đủ chưa mở | Low | Sự kiện định kỳ Google phức tạp thiếu lần lặp | Mở qua events.instances ở giai đoạn polish | OPEN |
 | KI-010 | Google sync thật chưa test (chưa có Client ID) | Medium | Đặc tính thật (consent, quota, 410 thật) chưa xác minh | ✅ LIVE TEST 9/9 PASS trên token thật (LOG #014) — 2 bug RFC3339 phát hiện + fix (deploy #7/#8) | CLOSED |
@@ -1149,14 +1211,14 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 
 ## 10. Working Checkpoint
 
-- **Phase hiện tại:** **PHASE 4.2 — COMPLETED, chờ ND nghiệm thu** (LOG #018 đề xuất → LOG #019 ND duyệt + xác nhận 0.9.2 → LOG #020 triển khai v0.9.3 deploy #11).
-- **Việc đã hoàn thành:** Phase 1–3.6 ACCEPTED; Phase 4 COMPLETED + LIVE TEST 9/9 (LOG #014); Phase 4.1 (LOG #016); Phase 4.2: P-1 silent re-auth (pull cold start), P-2 PWA autoUpdate (bản mới tự áp dụng), V2 swipe scroll-gate (fix kẹt cuộn), V3 snooze giữ fireAt; 88/88 unit + 16/16 E2E + regression 39/39 PASS.
-- **Việc đang thực hiện:** Chờ ND: đóng hẳn app → mở lại → xác nhận "Phiên bản" = 0.9.3 → nghiệm thu lại 4 vấn đề (pull tự động, swipe mọi vị trí + cuộn tự nhiên, không thông báo lặp, giãn dọc).
+- **Phase hiện tại:** **PHASE 4.3 — COMPLETED, chờ ND nghiệm thu** (LOG #021 ND phản hồi 2 lỗi trên 0.9.3 → LOG #022 phân tích + triển khai v0.9.4 deploy #12).
+- **Việc đã hoàn thành:** Phase 1–3.6 ACCEPTED; Phase 4 COMPLETED + LIVE TEST 9/9 (LOG #014); Phase 4.1 (LOG #016); Phase 4.2 (LOG #020 — silent re-auth, autoUpdate, scroll-gate, snooze fireAt); Phase 4.3 (LOG #022): **minmax(0,1fr)** chống lệch cột chip tên dài (bug hình 2 ND) + **trang Lịch cao cố định** (không cuộn tài liệu → bỏ gate — swipe mọi vị trí, hết vùng chết) + YearView bỏ double-swipe + week-num-head bỏ nhãn cắt "T"; 88/88 unit + 18/18 E2E + regression 39/39 PASS.
+- **Việc đang thực hiện:** Chờ ND: đóng hẳn app → mở lại (autoUpdate nhận 0.9.4) → nghiệm thu: (1) vuốt ngang/dọc ăn MỌI vị trí trang Lịch; (2) giãn tháng: 7 cột đều, chip dài ellipsis; (3) cuộn nội dung chuyển vào panel/ngày/tuần/năm.
 - **Việc chưa thực hiện:** KI-011 (GIS timeout), KI-012 (Google Tasks), KI-006 (split series), Phase 5–7.
 - **File quan trọng:** `src/engines/{lunar,recurrence}/*`, `src/features/google/{gis,googleApi,mapping,rrule}.ts`, `src/features/sync/{syncEngine,syncBridge,materialize}.ts` (`syncAll(manual)`, `installAutoSync`, `toRfc3339`), `src/features/calendar/{CalendarPage,MonthView,useSwipe}.ts(x)` (swipe zone `.cal-body`, mode controlled), `src/features/events/eventService.ts` (materialize giữ state), `src/components/{ReloadPrompt,ReminderToasts}.tsx`, `src/db/*`, `src/i18n/*`, `scripts/pw-phase{2,3,35,4,41}.cjs`, `scripts/pw-audit36.cjs`, `chat_lich_viet.md`.
 - **Lệnh:** `npm run dev` / `npm test` / `npm run lint` / `npm run build`; E2E: `npx vite preview --port 4173` + `node scripts/pw-phase41.cjs` (+ phase2/3/35/4/audit36).
 - **Lưu ý kỹ thuật:** (1) KHÔNG dùng `Get-Content`/`Set-Content` PowerShell cho file source (dùng edit/write tool); (2) KHÔNG đặt `width:100%` cho phần tử có margin ngang; (3) token chuẩn `--text-1/--surface/...`; (4) key i18n động qua helper + `check-i18n-keys.cjs`; (5) upsertMapping khóa `lunarOccurrenceKey`; (6) token Google chỉ memory + sessionStorage; (7) schema không nâng version khi thêm cột không index; (8) `toRfc3339` bắt buộc cho mọi dateTime gửi Google; (9) syncQueue key `seq`, mappings key `id`; (10) Google xóa → `cancelled`; (11) test live phải unregister SW + clear caches; (12) **materialize job phải giữ state cũ khi id trùng** (B-3a); (13) **swipe kích trong touchmove + zone = thân trang** (B-4); (14) **queue có thể mất — sync khôi phục từ events.dirty** (B-3); (15) **version đọc `__APP_VERSION__` (vite define)** — không hardcode.
-- **BÀI HỌC PHASE 4.1–4.2 (B-x):** B-1 silent phải silent thật; B-2 put đè state = lặp hiệu ứng — giữ state bản ghi trùng id (kể cả fireAt snooze — B-2b); B-3 DB là nguồn sự thật, queue chỉ tối ưu; B-4 vùng nhận cử chỉ = toàn bộ vùng nhìn thấy + kích trong touchmove; B-5 giãn/co 1 trục, trục kia bất biến; B-6 stub không thay thiết bị thật — vòng ND chạy thật là cổng nghiệm thu; **B-7 giả thuyết phải kiểm chứng bằng dữ liệu ND trước khi chốt** (0.9.2 bác "bundle cũ" → tìm ra lỗi thật: touch-action none chặn cuộn + snooze fireAt); **B-8 `touch-action: none` trên vùng lớn = lấy cuộn của ND làm giá — cử chỉ dọc phải nhường cuộn theo vị trí (top/bottom gate)**.
+- **BÀI HỌC PHASE 4.1–4.3 (B-x):** B-1 silent phải silent thật; B-2 put đè state = lặp hiệu ứng — giữ state bản ghi trùng id (kể cả fireAt snooze — B-2b); B-3 DB là nguồn sự thật, queue chỉ tối ưu; B-4 vùng nhận cử chỉ = toàn bộ vùng nhìn thấy + kích trong touchmove; B-5 giãn/co 1 trục, trục kia bất biến; B-6 stub không thay thiết bị thật — vòng ND chạy thật là cổng nghiệm thu; **B-7 giả thuyết phải kiểm chứng bằng dữ liệu ND trước khi chốt** (0.9.2 bác "bundle cũ" → tìm ra lỗi thật: touch-action none chặn cuộn + snooze fireAt); **B-8 `touch-action: none` trên vùng lớn = lấy cuộn của ND làm giá — cử chỉ dọc phải nhường cuộn theo vị trí**; **B-9 CSS `1fr` = `minmax(auto, 1fr)` — lưới nội dung động bắt buộc `minmax(0, 1fr)`, và test phải tái tạo đúng điều kiện lỗi của ND (tên dài)**; **B-10 trang cần swipe thì không được cuộn theo tài liệu — cuộc giành cử chỉ browser-scroll vs JS-gesture là gốc mọi "vùng chết vuốt" (0.9.2 touch-action:none → 0.9.3 gate → 0.9.4 fixed-height chấm dứt triệt để)**.
 - **Công việc tiếp theo:** ND nghiệm thu Phase 4.2 (0.9.3) → Phase 5 (Pro features) hoặc polish KI-007/011.
 - **Quyết định đang chờ ND:** (1) Nghiệm thu Phase 4 + 4.1 + 4.2; (2) PWA install + Notification thiết bị thật (KI-004); (3) có cần Google Tasks sync (KI-012) không; (4) hướng đi: Phase 5 hay polish trước.
 
@@ -1176,3 +1238,4 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | 0.9.1 | 2026-12-09 | **Sync thật ĐÃ XÁC MINH — 9/9 PASS (LOG #014):** cấu hình Google hoàn tất theo ủy quyền ND (origins + test user qua Cloud Console CDP); fix 2 bug RFC3339 chỉ live test mới bắt được (thiếu offset → deploy #7, thiếu giây → deploy #8, `toRfc3339` + SYNC-11); 84/84 unit + regression 32/32 E2E PASS; KI-010 CLOSED; thêm KI-011 |
 | 0.9.2 | 2026-12-09 | **Phase 4.1 — xử lý 4 phản hồi ND chạy thử thật (LOG #015/#016):** swipe mọi vùng thân trang (useSwipe touchmove + lock-axis + zone `.cal-body`); auto-sync sau mutation + khôi phục op từ events.dirty + manual retry failed (SYNC-12/13); reminder hết bắn lại mỗi lần mở app (materialize giữ state — EVT-SVC-11); ReloadPrompt cooldown 24h; giãn tháng thuần dọc; 87/87 unit + 12/12 E2E mới + regression 39/39; deploy #9; 6 bài học B-1…B-6 |
 | 0.9.3 | 2026-12-09 | **Phase 4.2 — P-1…P-4 đã duyệt (LOG #017–#020):** silent re-auth khi cold start + retry 401 (pull Google tự động sau mọi lần mở app); PWA **autoUpdate + skipWaiting** (bản mới tự áp dụng, không phụ thuộc ND bấm — chấm dứt kẹt bundle cũ); swipe dọc gate theo scroll (đỉnh=giãn, đáy=co, giữa=cuộn — fix "kẹt cuộn" máy thật); materialize giữ fireAt job snoozed (EVT-SVC-12); 88/88 unit + 16/16 E2E + regression 39/39; deploy #11; bài học B-7/B-8 |
+| 0.9.4 | 2026-12-10 | **Phase 4.3 — 2 lỗi còn lại trên 0.9.3 (LOG #021/#022):** `repeat(7, minmax(0, 1fr))` + `min-width: 0` — chip sự kiện tên dài không còn phá vỡ đều cột (bug lộ qua ảnh ND; P41-12 regression 7 cột đều); **trang Lịch cao cố định** (`.cal-page` 100dvh−nav, panel/view tự cuộn trong) → bỏ gate top/bottom — swipe co/giãn/đổi kỳ ăn MỌI vị trí (hết "vùng chết" dải dưới cùng); YearView bỏ useSwipe riêng (hết double-fire nhảy 2 năm); week-num-head bỏ nhãn "T"; 88/88 unit + 18/18 E2E + regression 39/39; deploy #12; bài học B-9/B-10 |

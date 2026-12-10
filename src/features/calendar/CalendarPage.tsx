@@ -151,26 +151,12 @@ export function CalendarPage(): React.JSX.Element {
 
   /**
    * Cử chỉ thống nhất ở cấp trang (phản hồi ND: vùng nhận cảm ứng phải là
-   * toàn bộ thân trang — lưới + panel + khoảng trống, không chỉ một khối).
-   * Ngang: chuyển kỳ theo view. Dọc: co/giãn tháng; Tuần → về Tháng.
-   * Gate dọc theo vị trí cuộn (bài học máy thật 0.9.2: `touch-action:none`
-   * trên lưới CHẶN cuộn trang — vuốt lên giữa trang bị hiểu nhầm là "co"):
-   * - Vuốt xuống (giãn): chỉ khi đang ở ĐỈNH trang (không cuộn ngược được).
-   * - Vuốt lên (co): chỉ khi ở ĐÁY trang hoặc trang không cuộn được.
-   * Ở giữa trang → cử chỉ dọc thuộc về cuộn nội dung (touch-action pan-y).
+   * toàn bộ thân trang). Ngang: chuyển kỳ theo view. Dọc: co/giãn tháng;
+   * Tuần → về Tháng. Từ 0.9.4 trang Lịch cao cố định (không cuộn tài liệu —
+   * .cal-page overflow hidden, panel/view tự cuộn trong) nên vuốt dọc không
+   * còn bị trình duyệt chiếm làm cuộn → bỏ hẳn gate top/bottom của 0.9.3:
+   * swipe ăn ở MỌI vị trí, kể cả khi ngón tay hơi lệch chéo (bài học máy thật).
    */
-  const scrollEl = (): HTMLElement | null => document.scrollingElement as HTMLElement | null;
-  const atTop = (): boolean => (scrollEl()?.scrollTop ?? window.scrollY) <= 2;
-  const atBottom = (): boolean => {
-    const el = scrollEl();
-    if (!el) return true;
-    return el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
-  };
-  const pageScrollable = (): boolean => {
-    const el = scrollEl();
-    return el ? el.scrollHeight > el.clientHeight + 2 : false;
-  };
-
   const swipe = useSwipe({
     onPrev: () => {
       if (view === 'month' && monthMode === 'strip') setAnchor((a) => addDays(a, -7));
@@ -182,23 +168,22 @@ export function CalendarPage(): React.JSX.Element {
     },
     onSwipeUp: () => {
       if (view !== 'month') return;
-      if (pageScrollable() && !atBottom()) return; // để cuộn trang
       if (monthMode === 'expanded') setMonthMode('compact');
       else if (monthMode === 'compact') setMonthMode('strip');
     },
     onSwipeDown: () => {
       if (view === 'week') {
-        if (atTop()) setView('month');
+        setView('month');
         return;
       }
-      if (view !== 'month' || !atTop()) return; // để cuộn trang
+      if (view !== 'month') return;
       if (monthMode === 'strip') setMonthMode('compact');
       else if (monthMode === 'compact') setMonthMode('expanded');
     },
   });
 
   return (
-    <>
+    <div className="cal-page">
       <header className="app-header">
         <div className="app-header-row">
           <div>
@@ -288,17 +273,10 @@ export function CalendarPage(): React.JSX.Element {
             eventsByDate={eventsByDate}
           />
         )}
-        {view === 'year' && (
-          <YearView
-            anchor={anchor}
-            onPickMonth={(m) => {
-              setAnchor(new Date(anchor.getFullYear(), m, 1));
-              setView('month');
-            }}
-            onPrev={prev}
-            onNext={next}
-          />
-        )}
+        {view === 'year' && <YearView anchor={anchor} onPickMonth={(m) => {
+          setAnchor(new Date(anchor.getFullYear(), m, 1));
+          setView('month');
+        }} />}
       </div>
 
       <Fab ariaLabel={t('event.editorTitleNew')} onClick={() => { setEditing(null); setEditorOpen(true); }} />
@@ -322,7 +300,7 @@ export function CalendarPage(): React.JSX.Element {
           setEditorOpen(true);
         }}
       />
-    </>
+    </div>
   );
 }
 

@@ -522,19 +522,30 @@ body {
 
 .month-view {
   animation: fadeIn 0.18s ease;
+  /* Con của .cal-body flex — chiếm phần còn lại, tự co khi viewport thấp */
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 .month-grid {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 .cal-row {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  /* minmax(0,1fr): 1fr thuần = minmax(auto,1fr) — chip nowrap (tên sự kiện
+     dài, bài học máy thật 0.9.3 hình 2) đẩy min-content làm LỆCH cột. */
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 2px;
 }
 .cal-row:has(.week-num) {
-  grid-template-columns: 1.4rem repeat(7, 1fr);
+  grid-template-columns: minmax(1.1rem, 1.4rem) repeat(7, minmax(0, 1fr));
 }
 .cal-head-cell {
   color: var(--text-3);
@@ -543,6 +554,8 @@ body {
   text-transform: uppercase;
   text-align: center;
   padding: 0.25rem 0;
+  white-space: nowrap;
+  overflow: hidden;
 }
 .week-num-head,
 .week-num {
@@ -551,6 +564,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
+  min-width: 0;
+  overflow: hidden;
 }
 .cal-day {
   position: relative;
@@ -559,6 +574,7 @@ body {
   align-items: center;
   justify-content: flex-start;
   gap: 1px;
+  min-width: 0;
   min-height: 3.15rem;
   padding: 0.3rem 0.1rem 0.25rem;
   border: none;
@@ -958,12 +974,36 @@ body {
 .month-view.mode-expanded .cal-day { min-height: 4.9rem; }
 .week-strip .cal-row:not(.cal-head) .cal-day { min-height: 4rem; }
 
-/* Vùng nhận cử chỉ thống nhất: swipe JS xử lý ở mọi vị trí của thân trang;
-   pan-y cho phép cuộn dọc từ LƯỚI (bài học máy thật: touch-action:none chặn
-   cuộn → ND không cuộn được xuống panel bằng lưới). Co/giãn dọc được gate
-   theo vị trí cuộn trong CalendarPage (top/bottom). */
+/* Layout trang Lịch CAO CỐ ĐỊNH (fix máy thật 0.9.3 — vùng chết vuốt):
+   trang Lịch không còn cuộn theo tài liệu. Header + nav cố định, thân trang
+   flex; panel/ngày/tuần/năm tự cuộn trong vùng của chúng. Vuốt dọc trên lưới
+   không bao giờ bị trình duyệt "chiếm" (không có đích cuộn nào trên đường
+   hit-test) → không touchcancel → swipe ăn ở MỌI vị trí (kể cả lệch chéo).
+   pan-y giữ để cho phép cuộn NỘI BỘ panel/grid khi chúng tràn. */
+.cal-page {
+  /* .page padding-bottom = nav + safe + 0.75rem → thân nằm gọn phía trên nav */
+  height: calc(100vh - var(--nav-height) - env(safe-area-inset-bottom) - 0.75rem);
+  height: calc(100dvh - var(--nav-height) - env(safe-area-inset-bottom) - 0.75rem);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
 .cal-body,
 .month-grid { touch-action: pan-y; }
+.cal-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.day-view,
+.week-view,
+.year-view {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
 
 /* Week count pill */
 .week-row-right { display: flex; align-items: center; }
@@ -1127,9 +1167,10 @@ body {
 .event-chips {
   display: flex; flex-direction: column; gap: 1px;
   margin-top: 1px; width: 100%; overflow: hidden;
+  min-width: 0;
 }
 .event-chip {
-  display: block; width: 100%; text-align: left;
+  display: block; width: 100%; max-width: 100%; min-width: 0; text-align: left;
   border: none; cursor: pointer; padding: 1px 3px;
   border-radius: 3px; font-size: 0.68rem; line-height: 1.25;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -1148,7 +1189,10 @@ body {
 }
 
 /* Selected day panel (yêu cầu ND #5) */
-.selected-day-panel { display: flex; flex-direction: column; gap: 0.5rem; }
+.selected-day-panel {
+  display: flex; flex-direction: column; gap: 0.5rem;
+  flex: 0 1 auto; min-height: 3.5rem; overflow-y: auto;
+}
 .panel-head { display: flex; flex-direction: column; gap: 0.1rem; }
 .panel-date { font-weight: 700; color: var(--text, #0f172a); }
 .panel-lunar { font-size: 0.82rem; color: var(--text-sub, #64748b); }

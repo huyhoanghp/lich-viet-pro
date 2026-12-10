@@ -202,7 +202,7 @@ export function MonthView({
         <>
           <div className="month-grid" role="grid" aria-label={t('calendar.view.month')}>
             <div className="cal-row cal-head">
-              {settings.showWeekNumbers && <div className="cal-cell week-num-head">{t('calendar.weekNumber')}</div>}
+              {settings.showWeekNumbers && <div className="cal-cell week-num-head" aria-hidden="true" />}
               {weekdayLabels.map((label) => (
                 <div key={label} className="cal-cell cal-head-cell">
                   {label}
@@ -232,7 +232,7 @@ export function MonthView({
         <>
           <div className="month-grid week-strip" role="grid" aria-label={t('calendar.view.week')}>
             <div className="cal-row cal-head">
-              {settings.showWeekNumbers && <div className="cal-cell week-num-head">{t('calendar.weekNumber')}</div>}
+              {settings.showWeekNumbers && <div className="cal-cell week-num-head" aria-hidden="true" />}
               {weekdayLabels.map((label) => (
                 <div key={label} className="cal-cell cal-head-cell">
                   {label}

@@ -87,11 +87,8 @@ async function main() {
     const expandedH = await page.locator('.month-view.mode-expanded .cal-day').first().evaluate((el) => el.getBoundingClientRect().height);
     check('P41-04c', 'Expanded: ô cao hơn compact (giãn dọc)', expandedH > 50, `h=${Math.round(expandedH)}px`);
 
-    // P41-05: chip 1 dòng ellipsis (không tràn nội dung) + co lại khi ở ĐÁY trang
-    await page.evaluate(() => { document.scrollingElement.scrollTop = document.scrollingElement.scrollHeight; });
-    await sleep(300);
-    await swipe(page, '.month-view', 200, 400, 200, 300);
-    await sleep(450);
+    // P41-05: chip 1 dòng ellipsis — đo NGAY khi còn expanded (chip chỉ tồn
+    // tại ở expanded; đo sau khi co sẽ rơi vào nhánh "không có chip")
     const chipStyle = await page.locator('.event-chip').first().evaluate((el) => {
       const cs = getComputedStyle(el);
       return { ws: cs.whiteSpace, of: cs.overflow, minH: el.closest('.cal-day').getBoundingClientRect().height };
@@ -101,6 +98,10 @@ async function main() {
     } else {
       check('P41-05', 'Chip sự kiện 1 dòng + ellipsis', true, '(không có chip trong tháng — PASS mặc định)');
     }
+    await swipe(page, '.month-view', 200, 400, 200, 300);
+    await sleep(450);
+    const compactBack = await page.locator('.month-view.mode-compact').count();
+    check('P41-05b', 'Vuốt lên: expanded → compact (không cần ở đáy trang)', compactBack === 1);
 
     // P41-06: tap ngày ở panel-adjacent cell vẫn chọn ngày (không nuốt bởi swipe)
     await page.locator('.month-view.mode-compact .cal-day:not(.other-month)').first().click();
@@ -130,36 +131,59 @@ async function main() {
     const monthBack = await page.locator('.month-view').count();
     check('P41-08', 'Vuốt xuống ở Tuần → về Tháng', monthBack === 1);
 
-    // ==== Gate dọc theo vị trí cuộn (fix máy thật 0.9.2: lịch "kẹt cuộn") ====
-    // Thu nhỏ viewport để trang cuộn được (panel dài)
+    // ==== 0.9.4: trang Lịch CAO CỐ ĐỊNH — không cuộn tài liệu, swipe mọi vị trí ====
+    // Thu nhỏ viewport để chứng minh: dù viewport thấp, trang vẫn KHÔNG cuộn,
+    // và vuốt dọc ở GIỮA trang vẫn co/giãn lịch (không còn gate top/bottom).
     await page.setViewportSize({ width: 390, height: 520 });
     await sleep(400);
 
-    // P41-09: ở GIỮA trang, vuốt lên trên lưới = CUỘN (không co lịch)
-    const scrollable = await page.evaluate(() => document.scrollingElement.scrollHeight > document.scrollingElement.clientHeight);
-    check('P41-09a', 'Trang có thể cuộn (viewport thấp)', scrollable, `sh=${await page.evaluate(() => document.scrollingElement.scrollHeight)}`);
-    await page.evaluate(() => { document.scrollingElement.scrollTop = 60; });
-    await sleep(300);
+    // P41-09a: trang Lịch không cuộn tài liệu (kể cả viewport thấp)
+    const docScroll = await page.evaluate(() => document.scrollingElement.scrollHeight - document.scrollingElement.clientHeight);
+    check('P41-09a', 'Trang Lịch không cuộn tài liệu (viewport thấp)', docScroll <= 2, `chênh=${docScroll}px`);
+
+    // P41-09: ở GIỮA trang, vuốt LÊN → co lịch (0.9.3 bị gate chặn — giờ phải ăn)
     const modeBefore = await page.locator('.month-view').getAttribute('class');
     await swipe(page, '.month-view', 200, 300, 200, 200);
     await sleep(400);
     const modeAfter = await page.locator('.month-view').getAttribute('class');
-    check('P41-09', 'Ở giữa trang: vuốt lên KHÔNG co lịch (thuộc về cuộn)', modeBefore === modeAfter, `${modeBefore} → ${modeAfter}`);
+    check('P41-09', 'Ở giữa trang: vuốt lên → co lịch', modeBefore !== modeAfter, `${modeBefore} → ${modeAfter}`);
 
-    // P41-10: cuộn giữa trang, vuốt NGANG vẫn đổi tháng
+    // Trở lại compact (strip: vuốt ngang = ±7 ngày theo anchor — caption theo tuần chọn)
+    await swipe(page, '.month-view', 200, 200, 200, 300);
+    await sleep(400);
+
+    // P41-10: vuốt NGANG giữa trang → đổi tháng
     const capM = await page.locator('.month-caption').textContent();
     await swipe(page, '.month-view', 200, 300, 80, 300);
     await sleep(400);
     const capM2 = await page.locator('.month-caption').textContent();
     check('P41-10', 'Ở giữa trang: vuốt ngang vẫn đổi tháng', capM !== capM2, `${capM?.trim()} → ${capM2?.trim()}`);
 
-    // P41-11: về ĐỈNH trang, vuốt xuống = giãn lịch
-    await page.evaluate(() => { document.scrollingElement.scrollTop = 0; });
-    await sleep(300);
+    // P41-11: vuốt XUỐNG giữa trang → giãn lịch (compact → expanded)
     await swipe(page, '.month-view', 200, 200, 200, 300);
     await sleep(400);
-    const expandedTop = await page.locator('.month-view.mode-expanded').count();
-    check('P41-11', 'Ở đỉnh trang: vuốt xuống → giãn lịch', expandedTop === 1);
+    const expandedMid = await page.locator('.month-view.mode-expanded').count();
+    check('P41-11', 'Ở giữa trang: vuốt xuống → giãn lịch', expandedMid === 1);
+
+    // ==== P41-12 (V4 regression hình 2 ND): chip tên DÀI không được phép lệch cột ====
+    await page.locator('.cal-nav .btn.secondary').click(); // về hôm nay (anchor đã trôi sau P41-10)
+    await sleep(400);
+    await page.locator('.fab').click();
+    await sleep(500);
+    await page.locator('.sheet input.input').first().fill('Họp dự án kéo dài tên rất dài để thử nghiệm chip không phá vỡ kích thước ô lịch');
+    await page.locator('.sheet-actions .btn.primary').click();
+    await sleep(700);
+    const widths = await page.evaluate(() => {
+      const chip = document.querySelector('.event-chip');
+      if (!chip) return null;
+      const cell = chip.closest('.cal-day');
+      cell?.scrollIntoView({ block: 'center' });
+      const row = cell?.closest('.cal-row');
+      if (!row) return null;
+      return Array.from(row.querySelectorAll('.cal-day')).map((c) => Math.round(c.getBoundingClientRect().width * 10) / 10);
+    });
+    const equalCols = !!widths && widths.length === 7 && Math.max(...widths) - Math.min(...widths) <= 2;
+    check('P41-12', 'Chip tên dài: 7 cột vẫn đều nhau (minmax(0,1fr))', equalCols, JSON.stringify(widths));
   } finally {
     await browser.close();
   }

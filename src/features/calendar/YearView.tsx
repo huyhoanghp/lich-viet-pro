@@ -2,19 +2,15 @@ import { useMemo } from 'react';
 import { useI18n } from '../../i18n';
 import { useSettings } from '../settings/SettingsContext';
 import { getHolidays } from '../../engines/lunar';
-import { useSwipe } from './useSwipe';
 
 interface YearViewProps {
   anchor: Date;
   onPickMonth: (month: number) => void;
-  onPrev: () => void;
-  onNext: () => void;
 }
 
-export function YearView({ anchor, onPickMonth, onPrev, onNext }: YearViewProps): React.JSX.Element {
+export function YearView({ anchor, onPickMonth }: YearViewProps): React.JSX.Element {
   const { language } = useI18n();
   const { settings } = useSettings();
-  const swipe = useSwipe({ onPrev, onNext });
   const year = anchor.getFullYear();
   const locale = language === 'vi' ? 'vi-VN' : 'en-US';
   const today = useMemo(() => new Date(), []);
@@ -42,7 +38,7 @@ export function YearView({ anchor, onPickMonth, onPrev, onNext }: YearViewProps)
   }, [year, settings.showHolidays, today]);
 
   return (
-    <div className="year-view" {...swipe}>
+    <div className="year-view">
       <div className="year-grid">
         {months.map(({ month, cells }) => (
           <button
