@@ -1374,9 +1374,10 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 
 | Hạng mục | Giá trị |
 |---|---|
-| Commit | force-check SW update (AppShell registration.update) + .app-shell đủ viewport + TouchDiagnostic panel (v0.9.7) |
-| CI | (điền sau push) |
+| Commit | `80f86e0` — force-check SW update (AppShell registration.update) + .app-shell đủ viewport + TouchDiagnostic panel (v0.9.7) |
+| Run | https://github.com/huyhoanghp/lich-viet-pro/actions/runs/48517715810 — ✓ success |
 | URL | https://huyhoanghp.github.io/lich-viet-pro/ — HTTP 200 |
+| Bundle | index-CHqmXol1.js — xác minh live: "0.9.7" ✓ + getRegistration/update ✓; CSS .app-shell ✓ + .touch-diag-area ✓ |
 | Ghi chú | ND mở app → toast "Đã cập nhật" → Cài đặt xem "Phiên bản" = 0.9.7 |
 
 ## 9. Known Issues
