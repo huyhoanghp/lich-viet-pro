@@ -25,6 +25,39 @@ export function AppShell(): React.JSX.Element {
     return () => stop?.();
   }, []);
 
+  /**
+   * FORCE-CHECK cập nhật SW (LOG #029): Chrome chỉ tự kiểm tra sw.js khi
+   * NAVIGATION — PWA Android nằm trong RAM không bao giờ check → ND kẹt
+   * bundle cũ vô thời hạn (0.9.4–0.9.6 chưa tới máy ND). Chủ động gọi
+   * registration.update() mỗi khi mở app / quay lại app / online; skipWaiting
+   * + clientsClaim + ReloadPrompt tự reload sẽ áp dụng bản mới trong ~2s.
+   */
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    let last = 0;
+    const check = (): void => {
+      const now = Date.now();
+      if (now - last < 10_000) return; // throttle 10s
+      last = now;
+      navigator.serviceWorker
+        .getRegistration()
+        .then((r) => r?.update().catch(() => {}))
+        .catch(() => {});
+    };
+    check();
+    const onVis = (): void => {
+      if (document.visibilityState === 'visible') check();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('focus', check);
+    window.addEventListener('online', check);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('focus', check);
+      window.removeEventListener('online', check);
+    };
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     const run = (): void => {
@@ -43,10 +76,12 @@ export function AppShell(): React.JSX.Element {
 
   return (
     <>
-      <div className="page" {...tabSwipe}>
-        <Outlet />
+      <div className="app-shell" {...tabSwipe}>
+        <div className="page">
+          <Outlet />
+        </div>
+        <BottomNav />
       </div>
-      <BottomNav />
       <ReminderToasts />
       <ReloadPrompt />
     </>

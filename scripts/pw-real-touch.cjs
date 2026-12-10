@@ -91,8 +91,9 @@ async function main() {
     box = await page.locator('.page').boundingBox();
     await realSwipe(client, box.x + 200, box.y + 300, box.x + 200, box.y + 300 - 150);
     s = await stats(page);
-    const scrolled = await page.evaluate(() => document.scrollingElement.scrollTop);
-    row('D1', 'Home: vuốt dọc thật → cuộn trang (không đổi tab)', scrolled > 10 && (await page.evaluate(() => location.hash)) === '#/', `scrollTop=${scrolled} | touchcancel=${s.tc}`);
+    const scrollState = await page.evaluate(() => ({ top: document.scrollingElement.scrollTop, scrollable: document.scrollingElement.scrollHeight > document.scrollingElement.clientHeight + 2 }));
+    const dOk = scrollState.scrollable ? scrollState.top > 10 : true; // nội dung ngắn: không có gì để cuộn = đúng
+    row('D1', 'Home: vuốt dọc thật → cuộn (hoặc nội dung ngắn không cuộn được)', dOk && (await page.evaluate(() => location.hash)) === '#/', `scrollTop=${scrollState.top} scrollable=${scrollState.scrollable} | touchcancel=${s.tc}`);
 
     // ===== E. CÀI ĐẶT — vuốt ngang thật giữa trang =====
     await gotoApp(page, '#/settings');

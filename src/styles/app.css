@@ -88,6 +88,15 @@ body {
 }
 
 /* ---------- Layout ---------- */
+/* Vỏ app chứa .page + BottomNav — nhận tab-swipe (0.9.7): PHẢI chiếm đủ
+   viewport, nếu co theo nội dung thì vùng trống dưới cùng rơi vào #root =
+   vùng chết cảm ứng (F1 p46-diag2: (200,754) hit DIV#root). */
+.app-shell {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
 .page {
   flex: 1;
   padding-bottom: calc(var(--nav-height) + env(safe-area-inset-bottom) + 0.75rem);
@@ -1211,6 +1220,21 @@ body {
 .panel-date { font-weight: 700; color: var(--text, #0f172a); }
 .panel-lunar { font-size: 0.82rem; color: var(--text-sub, #64748b); }
 .panel-empty { font-size: 0.85rem; color: var(--text-sub, #64748b); padding: 0.25rem 0; }
+
+/* Touch diagnostic (LOG #029): khung ND tự đo cử chỉ trên máy thật */
+.touch-diag { display: flex; flex-direction: column; gap: 0.5rem; }
+.touch-diag-area {
+  min-height: 7rem; border: 2px dashed var(--border); border-radius: 10px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 0.35rem; color: var(--text-3); font-size: 0.85rem; text-align: center;
+  padding: 0.5rem;
+  touch-action: none; /* khung chẩn đoán nhận MỌI cử chỉ, không cuộn */
+  user-select: none;
+}
+.touch-diag-gesture { font-weight: 700; color: var(--primary); font-size: 1.4rem; line-height: 1; min-height: 1.5rem; }
+.touch-diag-log { font-size: 0.72rem; color: var(--text-2); font-family: monospace; line-height: 1.5; overflow: hidden; max-height: 3.6rem; }
+.touch-diag-row { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.touch-diag-row .btn { flex: none; }
 
 /* Tools */
 .tools-card { display: flex; flex-direction: column; gap: 0.6rem; }

@@ -650,6 +650,38 @@
 
 **Trạng thái:** REPORTED — chờ ND: đóng app mở lại (autoUpdate nhận 0.9.6) → kiểm tra lại: vuốt ngang/dọc ở MỌI vị trí, MỌI tab, kể cả vuốt hơi cong. Nếu vẫn có vấn đề: cho Agent biết (1) tab nào, (2) vuốt hướng nào, (3) kỳ vọng gì xảy ra.
 
+### LOG #029 — 2026-12-10
+
+**Người gửi:** ND
+
+**Loại tương tác:** Phản hồi — vẫn chưa được xử lý
+
+**Nội dung ND:** "Vẫn chưa được xử lý. ND không thể thực hiện thao tác vuốt khi vuốt từ giữa màn hình điện thoại mà chỉ vuốt được trong phạm vi nhỏ chứa các tab Home, Lịch, Việc, Agenda, Cài đặt." — Yêu cầu sửa lại, test hoàn thiện trước khi báo cáo.
+
+**Trạng thái:** ACKNOWLEDGED — Agent triển khai Phase 4.6, xem LOG #030.
+
+### LOG #030 — 2026-12-10
+
+**Người gửi:** Agent
+
+**Loại tương tác:** Báo cáo Phase 4.6 (v0.9.7, deploy #15)
+
+**Phân tích — 2 nguyên nhân niezależnie phát hiện thêm:**
+
+| # | Nguyên nhân |
+|---|---|
+| K1 (KHÔNG tới máy ND) | **Chrome chỉ tự kiểm tra cập nhật SW khi NAVIGATION (cold start)** — PWA Android nằm trong RAM không bao giờ check → từ 0.9.4, mọi fix có thể chưa bao giờ tới máy ND (ND chỉ xác nhận phiên bản lần cuối ở 0.9.3). sw.js có skipWaiting+clientsClaim ✓ nhưng KHÔNG AI GỌI `registration.update()` |
+| K2 (vùng chết bố cục) | 0.9.7 phát hiện khi test: vỏ `.app-shell` (chứa handler tab-swipe) chưa có CSS → **co theo nội dung** — vùng trống dưới .page (trên nav) rơi vào `#root` KHÔNG có handler → chết cảm ứng (p46-diag2: point (200,754) hit `DIV#root`) |
+
+**Đã triển khai (v0.9.7):**
+1. **Force-check cập nhật SW**: AppShell gọi `registration.update()` khi mở app + `visibilitychange` (quay lại app) + `focus` + `online` (throttle 10s) → mọi lần ND mở app đều check; có bản mới → skipWaiting + claim → ReloadPrompt tự tải lại trong ~2s. **Chấm dứt kẹt bundle cũ vĩnh viễn.**
+2. **`.app-shell` chiếm đủ viewport** (flex:1 + flex column) — vùng tab-swipe phủ toàn màn hình kể cả dải trống và dải NAV (TS-08: vuốt ngay trên nav cũng đổi tab).
+3. **Panel "Kiểm tra cảm ứng" trong Cài đặt** (TouchDiagnostic): khung ghi mọi sự kiện touch + tọa độ + cử chỉ nhận diện (detectSwipe) + nút **"Kiểm tra bản cập nhật"** — ND tự đo trên máy thật và tự xác nhận đang chạy bản mới; nếu vẫn lỗi, ND gửi ảnh khung này → Agent có dữ liệu thật ngay.
+
+**Kiểm thử:** unit 96/96; E2E **81/81** (pw-phase44 mở rộng 14/14: TS-08 vuốt trên nav; TS-09 khung chẩn đoán nhận sự kiện + nhận diện; TS-10 nút check-update; regression phase2 7, phase3 8, phase35 10, phase4 9, phase41 18, audit36 5); **real-touch (CDP) 12/12**; lint 0 error; i18n check PASS; build PASS.
+
+**Trạng thái:** REPORTED — chờ ND: (1) mở app (bản 0.9.7 tự áp dụng trong ~2s — toast "Đã cập nhật"); (2) xác nhận Cài đặt → "Phiên bản" = **0.9.7**; (3) vuốt thử giữa màn hình mọi tab; (4) nếu vẫn lỗi: Cài đặt → "Kiểm tra cảm ứng" → vuốt trong khung → CHỤP MÀN HÌNH gửi Agent (khung ghi đúng những gì app nhận được trên máy thật).
+
 ## 5. Báo cáo thực hiện theo từng Phase
 
 ### PHASE 0 — DISCOVERY & PROJECT SETUP
@@ -1338,6 +1370,15 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | Bundle | index-BUeN4Pw_.js — xác minh live: "0.9.6" ✓, LOCK_PX đã biến mất khỏi bundle ✓ |
 | Ghi chú | autoUpdate: ND đóng app mở lại → "Phiên bản" = 0.9.6 |
 
+### Deploy #15 — 2026-12-10 (Phase 4.6 — v0.9.7)
+
+| Hạng mục | Giá trị |
+|---|---|
+| Commit | force-check SW update (AppShell registration.update) + .app-shell đủ viewport + TouchDiagnostic panel (v0.9.7) |
+| CI | (điền sau push) |
+| URL | https://huyhoanghp.github.io/lich-viet-pro/ — HTTP 200 |
+| Ghi chú | ND mở app → toast "Đã cập nhật" → Cài đặt xem "Phiên bản" = 0.9.7 |
+
 ## 9. Known Issues
 
 | ID | Mô tả | Mức độ | Ảnh hưởng | Hướng xử lý | Trạng thái |
@@ -1358,7 +1399,7 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 
 ## 10. Working Checkpoint
 
-- **Phase hiện tại:** **PHASE 4.5 — COMPLETED, chờ ND nghiệm thu** (LOG #027 ND báo swipe vẫn chết → LOG #028 kiểm tra bằng CDP real-touch pipeline, tìm ra root cause: lock trục sớm trong useSwipe → fix v0.9.6 deploy #14). Phase 4.4 (v0.9.5) trước đó đã triển khai P-A…P-D.
+- **Phase hiện tại:** **PHASE 4.6 — COMPLETED, chờ ND nghiệm thu** (LOG #029 ND vẫn không vuốt được từ giữa màn hình → LOG #030: force-check SW update (chấm dứt kẹt bundle cũ) + .app-shell đủ viewport + TouchDiagnostic; v0.9.7 deploy #15).
 - **Việc đã hoàn thành:** Phase 1–3.6 ACCEPTED; Phase 4 COMPLETED + LIVE TEST 9/9 (LOG #014); Phase 4.1 (LOG #016); Phase 4.2 (LOG #020 — silent re-auth, autoUpdate, scroll-gate, snooze fireAt); Phase 4.3 (LOG #022): **minmax(0,1fr)** chống lệch cột chip tên dài (bug hình 2 ND) + **trang Lịch cao cố định** (không cuộn tài liệu → bỏ gate — swipe mọi vị trí, hết vùng chết) + YearView bỏ double-swipe + week-num-head bỏ nhãn cắt "T"; 88/88 unit + 18/18 E2E + regression 39/39 PASS.
 - **Việc đang thực hiện:** Chờ ND nghiệm thu Phase 4.4 (0.9.5): (1) vuốt ngang chuyển tab trên Home/Việc/Agenda/Cài đặt; (2) Tuần vuốt xuống không nhảy Tháng; (3) panel ≤42% không che lịch; (4) header Lịch 2 hàng.
 - **Việc chưa thực hiện:** KI-011 (GIS timeout), KI-012 (Google Tasks), KI-006 (split series), Phase 5–7.
@@ -1388,3 +1429,4 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | 0.9.4 | 2026-12-10 | **Phase 4.3 — 2 lỗi còn lại trên 0.9.3 (LOG #021/#022):** `repeat(7, minmax(0, 1fr))` + `min-width: 0` — chip sự kiện tên dài không còn phá vỡ đều cột (bug lộ qua ảnh ND; P41-12 regression 7 cột đều); **trang Lịch cao cố định** (`.cal-page` 100dvh−nav, panel/view tự cuộn trong) → bỏ gate top/bottom — swipe co/giãn/đổi kỳ ăn MỌI vị trí (hết "vùng chết" dải dưới cùng); YearView bỏ useSwipe riêng (hết double-fire nhảy 2 năm); week-num-head bỏ nhãn "T"; 88/88 unit + 18/18 E2E + regression 39/39; deploy #12; bài học B-9/B-10 |
 | 0.9.5 | 2026-12-10 | **Phase 4.4 — duyệt P-A…P-D (LOG #023–#026):** vuốt ngang **chuyển tab** trên Home/Việc/Agenda/Cài đặt (`useTabSwipe` + gate input/sheet; Lịch giữ riêng: ngang=đổi kỳ theo duyệt); **bỏ** vuốt xuống Tuần→Tháng; panel sự kiện **trần 42%** + tự cuộn + đệm FAB (không che lịch); header Lịch **2 hàng** (‹kỳ› + Hôm nay + 🔍 / seg) bỏ .cal-nav + caption — giải phóng ~70–100px; 92/92 unit (TABSWIPE-01..04) + 10/10 pw-phase44 + 18/18 pw-phase41 + regression 39/39; deploy #13 |
 | 0.9.6 | 2026-12-10 | **Phase 4.5 — tìm ra root cause thật của "vùng chết vuốt" (LOG #027/#028):** kiểm tra bằng CDP `Input.dispatchTouchEvent` (pipeline cử chỉ thật — lần đầu tiên, script `pw-real-touch.cjs`) tái hiện được lỗi ND: vuốt khởi đầu "cong" xuống 10–20px (kiểu ngón thật) bị **lock trục sớm (LOCK_PX 14px)** chốt nhầm trục dọc → cử chỉ chết. Fix: bỏ lock sớm — `detectSwipe()` chỉ bắn khi trục vượt ngưỡng hành động VÀ trội trục kia; 96/96 unit (SWIPE-01..04) + real-touch 11/12 + E2E 67/67; deploy #14; bài học B-11 |
+| 0.9.7 | 2026-12-10 | **Phase 4.6 — đẩy bản mới tới máy ND + phủ hết vùng chết (LOG #029/#030):** (1) **force-check SW update** — `registration.update()` khi mở app/visibilitychange/focus/online (Chrome chỉ tự check khi cold start — PWA trong RAM kẹt bundle cũ vô thời hạn, ND chưa từng nhận 0.9.4–0.9.6); (2) `.app-shell` flex đủ viewport — vùng trống trên nav không còn rơi vào #root không-handler; (3) **TouchDiagnostic** trong Cài đặt: khung ghi touch events + cử chỉ + nút check-update để ND tự đo máy thật; unit 96/96 + E2E 81/81 (pw-phase44 14/14) + real-touch 12/12; deploy #15 |

@@ -151,6 +151,33 @@ async function main() {
     } else {
       check('TS-07', 'Vuốt ngang TRONG input (Cài đặt) → không đổi tab', true, '(không có input — PASS mặc định)');
     }
+    // ==== TS-08 (0.9.7): vuốt bắt đầu TRÊN DẢI NAV (phạm vi ND mô tả) → đổi tab ====
+    await page.locator('.bottom-nav a[href$="/home"], .bottom-nav a').first().click();
+    await sleep(500);
+    const navBox = await page.locator('.bottom-nav').boundingBox();
+    await swipe(page, '.bottom-nav', navBox.x + 300, navBox.y + navBox.height / 2, navBox.x + 300 - 150, navBox.y + navBox.height / 2);
+    await sleep(500);
+    check('TS-08', 'Vuốt ngang TRÊN dải nav (Home) → sang Lịch', hash(page).startsWith('/calendar'), `hash=${hash(page)}`);
+
+    // ==== TS-09 (0.9.7): khung chẩn đoán cảm ứng — nhận sự kiện + nhận diện cử chỉ ====
+    await page.locator('.bottom-nav a[href$="/settings"]').click();
+    await sleep(500);
+    const diagArea = page.locator('.touch-diag-area');
+    check('TS-09a', 'Khung chẩn đoán cảm ứng hiển thị trong Cài đặt', (await diagArea.count()) === 1);
+    const dBox = await diagArea.boundingBox();
+    await swipe(page, '.touch-diag-area', dBox.x + dBox.width / 2, dBox.y + dBox.height / 2, dBox.x + dBox.width / 2 - 120, dBox.y + dBox.height / 2);
+    await sleep(300);
+    const diag = await page.evaluate(() => ({
+      log: document.querySelector('.touch-diag-log')?.textContent ?? '',
+      gesture: document.querySelector('.touch-diag-gesture')?.textContent ?? '',
+    }));
+    check('TS-09b', 'Khung chẩn đoán nhận sự kiện + nhận diện vuốt trái', diag.log.includes('start(') && diag.log.includes('end(') && diag.gesture.trim() === '←', `gesture="${diag.gesture.trim()}" log="${diag.log.slice(0, 60)}"`);
+
+    // ==== TS-10 (0.9.7): nút kiểm tra cập nhật hoạt động ====
+    await page.locator('.touch-diag-row .btn').click();
+    await sleep(1200);
+    const msg = await page.locator('.touch-diag-msg').textContent();
+    check('TS-10', 'Nút "Kiểm tra bản cập nhật" phản hồi', (msg?.length ?? 0) > 0, `msg="${msg?.trim()}"`);
   } finally {
     await browser.close();
   }
