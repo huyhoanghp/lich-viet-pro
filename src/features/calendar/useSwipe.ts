@@ -6,6 +6,9 @@ interface SwipeHandlers {
   onNext?: () => void;
   onSwipeUp?: () => void;
   onSwipeDown?: () => void;
+  /** Gate tùy chọn: trả true = bỏ qua toàn bộ cử chỉ bắt đầu từ target này
+   * (vd: input/sheet — vuốt trong ô nhập là dịch con trỏ, trong sheet là cuộn). */
+  shouldIgnore?: (e: TouchEvent<HTMLElement>) => boolean;
 }
 
 interface SwipeState {
@@ -32,6 +35,7 @@ export function useSwipe({
   onNext,
   onSwipeUp,
   onSwipeDown,
+  shouldIgnore,
 }: SwipeHandlers): {
   onTouchStart: (e: TouchEvent<HTMLElement>) => void;
   onTouchMove: (e: TouchEvent<HTMLElement>) => void;
@@ -69,6 +73,10 @@ export function useSwipe({
 
   return {
     onTouchStart: (e) => {
+      if (shouldIgnore?.(e)) {
+        reset();
+        return;
+      }
       st.current.startX = e.touches[0]?.clientX ?? null;
       st.current.startY = e.touches[0]?.clientY ?? null;
       st.current.axis = 0;

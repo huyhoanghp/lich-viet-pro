@@ -95,9 +95,6 @@ export function MonthView({
   }, [selected, settings.weekStart, anchor]);
 
   const today = useMemo(() => new Date(), []);
-  const year = anchor.getFullYear();
-  const month = anchor.getMonth();
-  const locale = language === 'vi' ? 'vi-VN' : 'en-US';
 
   const renderCell = (cell: { date: Date; inMonth: boolean }): React.JSX.Element => {
     const lunar = solar2Lunar(
@@ -224,9 +221,6 @@ export function MonthView({
           >
             <span className={`month-handle-bar${mode === 'expanded' ? ' up' : ''}`} />
           </button>
-          <div className="month-caption">
-            {`${new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(anchor)} · ${year}${month + 1}`}
-          </div>
         </>
       ) : (
         <>
@@ -256,9 +250,6 @@ export function MonthView({
           >
             <span className="month-handle-bar" />
           </button>
-          <div className="month-caption">
-            {`${new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit' }).format(stripCells[0].date)} — ${new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit' }).format(stripCells[6].date)}`}
-          </div>
         </>
       )}
     </div>

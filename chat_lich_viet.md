@@ -586,6 +586,35 @@
 
 **Trạng thái:** PROPOSED — chờ ND duyệt P-A…P-D (duyệt tất cả hoặc chọn mục).
 
+### LOG #025 — 2026-12-10
+
+**Người gửi:** ND
+
+**Loại tương tác:** Duyệt Phase 4.4
+
+**Nội dung ND:**
+- **Duyệt** kế hoạch Phase 4.4 (P-A…P-D).
+- **Xác nhận thêm:** "Thao tác vuốt ngang vẫn duy trì như hiện tại" — tab Lịch vuốt ngang = đổi tháng/tuần (không dùng để chuyển tab).
+- (Trước đó ND hỏi thiếu kế hoạch khắc phục swipe 4 tab → Agent trình bày kế hoạch chi tiết R1 riêng: `useTabSwipe` + gate input/sheet, chuỗi tab theo bottom nav.)
+
+**Trạng thái:** APPROVED — Agent triển khai, xem LOG #026.
+
+### LOG #026 — 2026-12-10
+
+**Người gửi:** Agent
+
+**Loại tương tác:** Báo cáo Phase 4.4 (v0.9.5, deploy #13)
+
+**Đã triển khai:**
+- **P-A — Vuốt ngang chuyển tab:** hook mới `src/app/useTabSwipe.ts` (helper thuần `nextTab` + wrapper `useSwipe`); AppShell gắn lên `.page` — áp dụng Home/Lịch/Việc/Agenda/Cài đặt. Chuỗi theo bottom nav: Home → Lịch → Việc → Agenda → Cài đặt; biên (đầu/cuối) = no-op. **Tab Lịch + Tools KHÔNG tham gia** (Lịch giữ cử chỉ riêng theo duyệt của ND). Gates: chạm vào `input/textarea/select` (dịch con trỏ — ô Client ID Cài đặt) hoặc `.sheet` (PickerSheet/confirm) → bỏ qua. Vuốt dọc trên 4 tab = cuộn native, không đổi.
+- **P-B:** bỏ vuốt xuống Tuần→Tháng (`onSwipeDown` chỉ còn co/giãn ở view Tháng).
+- **P-C:** `.selected-day-panel { max-height: 42%; padding-bottom: 5rem }` — ngày 8+ sự kiện: panel 274px/653px thân trang = **41.99%**, tự cuộn bên trong, không che lưới; `.day-view/.week-view/.year-view` thêm đệm đáy 5.5rem chống FAB che dòng cuối.
+- **P-D:** header Lịch 2 hàng: hàng 1 = `‹ kỳ ›` (`.cal-period-nav/.cal-period-title`) + [Hôm nay] + [🔍]; hàng 2 = seg view. Bỏ `.cal-nav` riêng + caption dưới lưới (trùng) + nút "•" (thay bằng pill Hôm nay) → giải phóng ~70–100px cho lịch.
+
+**Kiểm thử:** unit **92/92** (thêm TABSWIPE-01..04: chuỗi tab, biên, Lịch/Tools loại trừ); E2E mới **pw-phase44 10/10** (TS-01..01c vuốt chuỗi 4 tab; TS-02 biên no-op; TS-03 Lịch vuốt ngang vẫn đổi tháng không chuyển tab; TS-04 negative P-B; TS-05 header; TS-06 panel 8 sự kiện 42%/scroll; TS-07 input gate); pw-phase41 cập nhật **18/18** (P41-08 chuyển thành negative P-B); regression pw-phase2 7/7, pw-phase3 8/8, pw-phase35 10/10, pw-phase4 9/9, pw-audit36 5/5 (selector `.cal-nav`/`.month-caption` đã cập nhật theo header mới); lint 0 error; build PASS.
+
+**Trạng thái:** REPORTED — chờ ND: đóng app mở lại (autoUpdate nhận 0.9.5) → nghiệm thu: (1) vuốt ngang Home/Việc/Agenda/Cài đặt chuyển tab; (2) Tuần vuốt xuống không còn nhảy Tháng; (3) ngày nhiều sự kiện: panel gọn ≤42%, tự cuộn, lịch luôn nhìn thấy; (4) header Lịch gọn, nhiều không gian hơn cho lưới.
+
 ## 5. Báo cáo thực hiện theo từng Phase
 
 ### PHASE 0 — DISCOVERY & PROJECT SETUP
@@ -1096,6 +1125,18 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | P41-11 | Ở giữa trang: vuốt xuống → GIÃN lịch | PASS | mode-expanded |
 | P41-12 | **Regression bug hình 2 ND:** sự kiện tên dài → 7 cột vẫn đều | PASS | widths = [54,54,54,54,54,54,54] |
 
+### E2E PHASE 4.4 — swipe chuyển tab + P-B/C/D (Playwright, 390×844) — 2026-12-10 — 10/10 PASS
+
+| Test ID | Nội dung | Kết quả | Bằng chứng |
+|---|---|---|---|
+| TS-01/01b/01c | Home→Lịch, Việc→Lịch, Agenda→Cài đặt bằng vuốt ngang | PASS | hash=/calendar, /calendar, /settings |
+| TS-02/02b | Biên chuỗi: Cài đặt vuốt trái, Home vuốt phải = no-op | PASS | hash giữ nguyên |
+| TS-03 | **Lịch vuốt ngang VẪN đổi tháng — không chuyển tab** (duyệt LOG #025) | PASS | 12/2026 → 1/2027 |
+| TS-04 | Tuần vuốt xuống KHÔNG về Tháng (P-B) | PASS | vẫn week-view |
+| TS-05 | Header 2 hàng: hết .cal-nav + caption; có period title + Hôm nay (P-D) | PASS | nav/cap = 0 |
+| TS-06 | 8 sự kiện/ngày: panel = 41.99% thân trang, tự cuộn, đủ 8 mục (P-C) | PASS | ratio 0.42 |
+| TS-07 | Vuốt ngang TRONG input (Cài đặt) không đổi tab (gate) | PASS | hash=/settings |
+
 **CHƯA KIỂM THỬ (cần thiết bị thật / cấu hình thật)**
 
 - Install PWA trên Android thật + Add to Home Screen iPhone thật → chờ ND.
@@ -1242,6 +1283,15 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | Bundle | index-DV3hg51F.js — xác minh live: chứa "0.9.4" + "cal-page"; CSS chứa `minmax(0,1fr)` + `.cal-page` |
 | Ghi chú | autoUpdate: ND đóng app mở lại → "Phiên bản" = 0.9.4 |
 
+### Deploy #13 — 2026-12-10 (Phase 4.4 — v0.9.5)
+
+| Hạng mục | Giá trị |
+|---|---|
+| Commit | P-A useTabSwipe (vuốt ngang chuyển tab 4 tab, Lịch giữ riêng), P-B bỏ Tuần→Tháng, P-C panel ≤42% + đệm FAB, P-D header Lịch 2 hàng bỏ .cal-nav/caption |
+| CI | (điền sau push) |
+| URL | https://huyhoanghp.github.io/lich-viet-pro/ — HTTP 200 |
+| Ghi chú | autoUpdate: ND đóng app mở lại → "Phiên bản" = 0.9.5 |
+
 ## 9. Known Issues
 
 | ID | Mô tả | Mức độ | Ảnh hưởng | Hướng xử lý | Trạng thái |
@@ -1262,9 +1312,9 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 
 ## 10. Working Checkpoint
 
-- **Phase hiện tại:** **PHASE 4.4 — PROPOSED, chờ ND duyệt** (LOG #023 ND 4 yêu cầu mới → LOG #024 đề xuất P-A…P-D: swipe chuyển tab 4 trang, bỏ Tuần→Tháng, trần panel, header Lịch 2 hàng). Phase 4.3 (v0.9.4, deploy #12) đã triển khai xong.
+- **Phase hiện tại:** **PHASE 4.4 — COMPLETED, chờ ND nghiệm thu** (LOG #025 ND duyệt → LOG #026 triển khai v0.9.5 deploy #13: P-A swipe chuyển tab, P-B bỏ Tuần→Tháng, P-C trần panel, P-D header 2 hàng).
 - **Việc đã hoàn thành:** Phase 1–3.6 ACCEPTED; Phase 4 COMPLETED + LIVE TEST 9/9 (LOG #014); Phase 4.1 (LOG #016); Phase 4.2 (LOG #020 — silent re-auth, autoUpdate, scroll-gate, snooze fireAt); Phase 4.3 (LOG #022): **minmax(0,1fr)** chống lệch cột chip tên dài (bug hình 2 ND) + **trang Lịch cao cố định** (không cuộn tài liệu → bỏ gate — swipe mọi vị trí, hết vùng chết) + YearView bỏ double-swipe + week-num-head bỏ nhãn cắt "T"; 88/88 unit + 18/18 E2E + regression 39/39 PASS.
-- **Việc đang thực hiện:** Chờ ND duyệt Phase 4.4 (P-A…P-D, LOG #024). Đồng thời chờ nghiệm thu Phase 4.3: (1) vuốt ngang/dọc ăn MỌI vị trí trang Lịch; (2) giãn tháng: 7 cột đều, chip dài ellipsis; (3) cuộn nội dung chuyển vào panel/ngày/tuần/năm.
+- **Việc đang thực hiện:** Chờ ND nghiệm thu Phase 4.4 (0.9.5): (1) vuốt ngang chuyển tab trên Home/Việc/Agenda/Cài đặt; (2) Tuần vuốt xuống không nhảy Tháng; (3) panel ≤42% không che lịch; (4) header Lịch 2 hàng.
 - **Việc chưa thực hiện:** KI-011 (GIS timeout), KI-012 (Google Tasks), KI-006 (split series), Phase 5–7.
 - **File quan trọng:** `src/engines/{lunar,recurrence}/*`, `src/features/google/{gis,googleApi,mapping,rrule}.ts`, `src/features/sync/{syncEngine,syncBridge,materialize}.ts` (`syncAll(manual)`, `installAutoSync`, `toRfc3339`), `src/features/calendar/{CalendarPage,MonthView,useSwipe}.ts(x)` (swipe zone `.cal-body`, mode controlled), `src/features/events/eventService.ts` (materialize giữ state), `src/components/{ReloadPrompt,ReminderToasts}.tsx`, `src/db/*`, `src/i18n/*`, `scripts/pw-phase{2,3,35,4,41}.cjs`, `scripts/pw-audit36.cjs`, `chat_lich_viet.md`.
 - **Lệnh:** `npm run dev` / `npm test` / `npm run lint` / `npm run build`; E2E: `npx vite preview --port 4173` + `node scripts/pw-phase41.cjs` (+ phase2/3/35/4/audit36).
@@ -1290,3 +1340,4 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | 0.9.2 | 2026-12-09 | **Phase 4.1 — xử lý 4 phản hồi ND chạy thử thật (LOG #015/#016):** swipe mọi vùng thân trang (useSwipe touchmove + lock-axis + zone `.cal-body`); auto-sync sau mutation + khôi phục op từ events.dirty + manual retry failed (SYNC-12/13); reminder hết bắn lại mỗi lần mở app (materialize giữ state — EVT-SVC-11); ReloadPrompt cooldown 24h; giãn tháng thuần dọc; 87/87 unit + 12/12 E2E mới + regression 39/39; deploy #9; 6 bài học B-1…B-6 |
 | 0.9.3 | 2026-12-09 | **Phase 4.2 — P-1…P-4 đã duyệt (LOG #017–#020):** silent re-auth khi cold start + retry 401 (pull Google tự động sau mọi lần mở app); PWA **autoUpdate + skipWaiting** (bản mới tự áp dụng, không phụ thuộc ND bấm — chấm dứt kẹt bundle cũ); swipe dọc gate theo scroll (đỉnh=giãn, đáy=co, giữa=cuộn — fix "kẹt cuộn" máy thật); materialize giữ fireAt job snoozed (EVT-SVC-12); 88/88 unit + 16/16 E2E + regression 39/39; deploy #11; bài học B-7/B-8 |
 | 0.9.4 | 2026-12-10 | **Phase 4.3 — 2 lỗi còn lại trên 0.9.3 (LOG #021/#022):** `repeat(7, minmax(0, 1fr))` + `min-width: 0` — chip sự kiện tên dài không còn phá vỡ đều cột (bug lộ qua ảnh ND; P41-12 regression 7 cột đều); **trang Lịch cao cố định** (`.cal-page` 100dvh−nav, panel/view tự cuộn trong) → bỏ gate top/bottom — swipe co/giãn/đổi kỳ ăn MỌI vị trí (hết "vùng chết" dải dưới cùng); YearView bỏ useSwipe riêng (hết double-fire nhảy 2 năm); week-num-head bỏ nhãn "T"; 88/88 unit + 18/18 E2E + regression 39/39; deploy #12; bài học B-9/B-10 |
+| 0.9.5 | 2026-12-10 | **Phase 4.4 — duyệt P-A…P-D (LOG #023–#026):** vuốt ngang **chuyển tab** trên Home/Việc/Agenda/Cài đặt (`useTabSwipe` + gate input/sheet; Lịch giữ riêng: ngang=đổi kỳ theo duyệt); **bỏ** vuốt xuống Tuần→Tháng; panel sự kiện **trần 42%** + tự cuộn + đệm FAB (không che lịch); header Lịch **2 hàng** (‹kỳ› + Hôm nay + 🔍 / seg) bỏ .cal-nav + caption — giải phóng ~70–100px; 92/92 unit (TABSWIPE-01..04) + 10/10 pw-phase44 + 18/18 pw-phase41 + regression 39/39; deploy #13 |

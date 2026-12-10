@@ -172,10 +172,8 @@ export function CalendarPage(): React.JSX.Element {
       else if (monthMode === 'compact') setMonthMode('strip');
     },
     onSwipeDown: () => {
-      if (view === 'week') {
-        setView('month');
-        return;
-      }
+      // P-B (LOG #025): bỏ vuốt xuống Tuần→Tháng theo yêu cầu ND.
+      // Chỉ co/giãn ở view Tháng; view khác vuốt dọc = cuộn native.
       if (view !== 'month') return;
       if (monthMode === 'strip') setMonthMode('compact');
       else if (monthMode === 'compact') setMonthMode('expanded');
@@ -186,11 +184,19 @@ export function CalendarPage(): React.JSX.Element {
     <div className="cal-page">
       <header className="app-header">
         <div className="app-header-row">
-          <div>
-            <div className="page-title">{t('nav.calendar')}</div>
-            <div className="page-sub">{periodTitle}</div>
+          <div className="cal-period-nav">
+            <button type="button" className="icon-btn" aria-label="←" onClick={prev}>
+              ‹
+            </button>
+            <div className="cal-period-title">{periodTitle}</div>
+            <button type="button" className="icon-btn" aria-label="→" onClick={next}>
+              ›
+            </button>
           </div>
           <div className="header-actions">
+            <button type="button" className="btn secondary btn-today" onClick={goToday}>
+              {t('calendar.today')}
+            </button>
             <button
               type="button"
               className="icon-btn"
@@ -198,9 +204,6 @@ export function CalendarPage(): React.JSX.Element {
               onClick={() => navigate('/tools')}
             >
               🔍
-            </button>
-            <button type="button" className="icon-btn" aria-label={t('calendar.today')} onClick={goToday}>
-              •
             </button>
           </div>
         </div>
@@ -219,18 +222,6 @@ export function CalendarPage(): React.JSX.Element {
           ))}
         </div>
       </header>
-
-      <div className="cal-nav">
-        <button type="button" className="icon-btn" aria-label="←" onClick={prev}>
-          ‹
-        </button>
-        <button type="button" className="btn secondary" onClick={goToday}>
-          {t('calendar.today')}
-        </button>
-        <button type="button" className="icon-btn" aria-label="→" onClick={next}>
-          ›
-        </button>
-      </div>
 
       <div className="cal-body" {...swipe}>
         {view === 'month' && (

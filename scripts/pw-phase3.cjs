@@ -67,7 +67,7 @@ const { chromium } = require('C:/Users/NGUYEN HUY HOANG/AppData/Local/npm-cache/
   await page.getByRole('tab', { name: 'Tháng' }).click();
   await page.waitForTimeout(300);
   for (let i = 0; i < 9; i++) {
-    await page.locator('.cal-nav .icon-btn').first().click();
+    await page.locator('.cal-period-nav .icon-btn').first().click();
     await page.waitForTimeout(120);
   }
   const mar3 = page.locator('.cal-day[aria-label*="3/3/2026"]');

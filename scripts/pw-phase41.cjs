@@ -51,18 +51,18 @@ async function main() {
     await sleep(600);
 
     // P41-01: vuốt NGANG trên SelectedDayPanel (dưới cùng) → đổi tháng
-    const capBefore = await page.locator('.month-caption').textContent();
+    const capBefore = await page.locator('.cal-period-title').textContent();
     const panelBox = await page.locator('.selected-day-panel').boundingBox();
     await swipe(page, '.selected-day-panel', panelBox.x + 150, panelBox.y + 40, panelBox.x + 150 - 120, panelBox.y + 40);
     await sleep(500);
-    const capAfterPanel = await page.locator('.month-caption').textContent();
+    const capAfterPanel = await page.locator('.cal-period-title').textContent();
     check('P41-01', 'Vuốt ngang trên Panel (dưới cùng) → đổi tháng', capBefore !== capAfterPanel, `${capBefore?.trim()} → ${capAfterPanel?.trim()}`);
 
     // P41-02: vuốt NGANG giữa lưới tháng → đổi tháng tiếp
     const gridBox = await page.locator('.month-grid').boundingBox();
     await swipe(page, '.month-grid', gridBox.x + 200, gridBox.y + 100, gridBox.x + 200 - 120, gridBox.y + 100);
     await sleep(500);
-    const capAfterGrid = await page.locator('.month-caption').textContent();
+    const capAfterGrid = await page.locator('.cal-period-title').textContent();
     check('P41-02', 'Vuốt ngang trên lưới tháng → đổi tháng tiếp', capAfterPanel !== capAfterGrid, `${capAfterPanel?.trim()} → ${capAfterGrid?.trim()}`);
 
     // P41-03: vuốt dọc trên lưới — máy trạng thái compact → strip → compact → expanded
@@ -112,14 +112,14 @@ async function main() {
     // P41-07: vuốt ngang ở view Tuần → đổi tuần (qua cal-body)
     await page.locator('.cal-switch .seg-item:nth-child(2)').click();
     await sleep(500);
-    const wkBefore = await page.locator('.page-sub').textContent();
+    const wkBefore = await page.locator('.cal-period-title').textContent();
     const wkBox = await page.locator('.week-view').boundingBox();
     await swipe(page, '.week-view', wkBox.x + 200, wkBox.y + 60, wkBox.x + 200 - 120, wkBox.y + 60);
     await sleep(500);
-    const wkAfter = await page.locator('.page-sub').textContent();
+    const wkAfter = await page.locator('.cal-period-title').textContent();
     check('P41-07', 'Vuốt ngang view Tuần → đổi tuần', wkBefore !== wkAfter, `${wkBefore?.trim()} → ${wkAfter?.trim()}`);
 
-    // P41-08: vuốt xuống ở Tuần → về Tháng (dispatch qua evaluate cho chắc chắn)
+    // P41-08 (P-B — LOG #025): vuốt xuống ở Tuần KHÔNG còn về Tháng (ND yêu cầu bỏ)
     await page.evaluate(() => {
       const el = document.querySelector('.week-view');
       const mk = (x, y) => new Touch({ identifier: 1, target: el, clientX: x, clientY: y });
@@ -128,8 +128,12 @@ async function main() {
       el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], changedTouches: [mk(200, 190)] }));
     });
     await sleep(500);
-    const monthBack = await page.locator('.month-view').count();
-    check('P41-08', 'Vuốt xuống ở Tuần → về Tháng', monthBack === 1);
+    const stillWeek = (await page.locator('.week-view').count()) === 1 && (await page.locator('.month-view').count()) === 0;
+    check('P41-08', 'Vuốt xuống ở Tuần → KHÔNG về Tháng (P-B)', stillWeek);
+
+    // Về view Tháng cho các test 0.9.4/0.9.5 phía dưới
+    await page.locator('.cal-switch .seg-item:nth-child(3)').click();
+    await sleep(500);
 
     // ==== 0.9.4: trang Lịch CAO CỐ ĐỊNH — không cuộn tài liệu, swipe mọi vị trí ====
     // Thu nhỏ viewport để chứng minh: dù viewport thấp, trang vẫn KHÔNG cuộn,
@@ -153,10 +157,10 @@ async function main() {
     await sleep(400);
 
     // P41-10: vuốt NGANG giữa trang → đổi tháng
-    const capM = await page.locator('.month-caption').textContent();
+    const capM = await page.locator('.cal-period-title').textContent();
     await swipe(page, '.month-view', 200, 300, 80, 300);
     await sleep(400);
-    const capM2 = await page.locator('.month-caption').textContent();
+    const capM2 = await page.locator('.cal-period-title').textContent();
     check('P41-10', 'Ở giữa trang: vuốt ngang vẫn đổi tháng', capM !== capM2, `${capM?.trim()} → ${capM2?.trim()}`);
 
     // P41-11: vuốt XUỐNG giữa trang → giãn lịch (compact → expanded)
@@ -166,7 +170,7 @@ async function main() {
     check('P41-11', 'Ở giữa trang: vuốt xuống → giãn lịch', expandedMid === 1);
 
     // ==== P41-12 (V4 regression hình 2 ND): chip tên DÀI không được phép lệch cột ====
-    await page.locator('.cal-nav .btn.secondary').click(); // về hôm nay (anchor đã trôi sau P41-10)
+    await page.locator('.btn-today').click(); // về hôm nay (anchor đã trôi sau P41-10)
     await sleep(400);
     await page.locator('.fab').click();
     await sleep(500);
