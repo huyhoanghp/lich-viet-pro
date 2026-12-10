@@ -410,6 +410,53 @@
 
 **Trạng thái:** REPORTED — chờ ND chạy thử lại trên điện thoại (đặc biệt: vuốt mọi vị trí + thông báo không còn lặp + sự kiện cũ kẹt 'failed' sẽ tự lên Google ở lần "Đồng bộ ngay" đầu tiên) → nghiệm thu Phase 4.1.
 
+### LOG #017 — 2026-12-09
+
+**Người gửi:** ND
+
+**Loại tương tác:** Kết quả chạy thử lại Phase 4.1 trên máy thật
+
+**Nội dung ND:**
+- **V1 (một nửa):** sự kiện ND nhập trên app ĐÃ lên Google lịch ✓; nhưng sự kiện từ Google lịch KHÔNG hiện trên app ✗.
+- **V2–V4:** chưa xử lý xong — vẫn tồn tại lỗi cũ (vuốt bất ổn, thông báo lặp, giãn tháng phá ngang).
+- Yêu cầu: phân tích đánh giá, báo cáo lại, đề xuất phương án xử lý — **chờ ND duyệt**.
+
+**Trạng thái:** ACKNOWLEDGED — Agent phân tích, xem LOG #018.
+
+### LOG #018 — 2026-12-09
+
+**Người gửi:** Agent
+
+**Loại tương tác:** Báo cáo phân tích lại + ĐỀ XUẤT phương án Phase 4.2 — **CHỜ ND DUYỆT, chưa sửa code**
+
+**1. Xác minh khách quan trước khi phân tích:**
+- Fetch trực tiếp live site: đang phục vụ bundle mới `index-CYLX7XV_.js`, có đầy đủ mã fix (`cal-body` swipe zone ✓, lock-axis ✓, `manual` syncAll ✓).
+- Chạy lại E2E trên bundle mới: pw-phase41 12/12 + regression 39/39 PASS — 4 tình huống ND mô tả đều đúng hành vi mới trên bản mới.
+- Kết luận sơ bộ: **các fix có trên live**, nhưng ND vẫn thấy lỗi cũ → khả năng cao máy ND đang chạy **bundle cũ** (PWA service worker precache giữ bản cũ cho đến khi được cập nhật).
+
+**2. Phân tích từng kết quả ND báo:**
+
+| # | ND báo | Phân tích |
+|---|---|---|
+| V1a | Sự kiện trên app → Google ✓ | Đường push hoạt động (mọi bundle gần đây đều có) |
+| V1b | Google → app KHÔNG hiện ✗ | **Lỗi thật còn sót (không phụ thuộc bundle):** token GIS chỉ nằm trong `sessionStorage` (~1h). Khi Android giết tiến trình PWA rồi mở lại → sessionStorage RỖNG → `syncNowSilent()` thấy không có token cache → **trả null im lặng, KHÔNG pull** (`syncBridge.ts:67-68`). Auto-sync khi mở app vì thế là no-op sau mỗi lần cold start. ND chỉ pull được nếu tự bấm "Kết nối/Đồng bộ ngay" trong phiên đó. Cơ chế re-auth SILENT (GIS `prompt:''` — không popup khi đã cấp quyền) đã có sẵn nhưng `syncNowSilent` chưa dùng |
+| V2–V4 | Lỗi cũ vẫn còn | Khớp chính xác hành vi **bundle cũ** (V3 toast lặp = bug materialize đã sửa; V2 swipe touchend cũ; V4 CSS cũ). Nghi ngờ chính: ND chưa nhận bản #9 vì (a) SW cũ precache giữ bundle cũ; (b) **lỗi thiết kế của chính fix 0.9.2**: ReloadPrompt cooldown 24h — nếu ND từng bấm ✕ (kể cả trước deploy #9), toast cập nhật bị ĐÈ 24h → không bao giờ được mời tải bản mới. Bản thân fix V3 đã "giết" kênh giao bản mới |
+
+**3. ĐỀ XUẤT PHƯƠNG ÁN (Phase 4.2 — chờ duyệt):**
+
+| Hạng mục | Nội dung | Lý do |
+|---|---|---|
+| P-1 (bắt buộc — sửa V1b) | `syncNowSilent`: khi có Client ID mà thiếu token → thử **re-auth SILENT** (GIS `prompt:''`, không popup; thất bại → trả null đúng nguyên tắc); gặp 401 giữa phiên → xóa token → re-auth silent 1 lần → retry pull | Pull tự động hoạt động sau mọi cold start; không popup tự nhiên (§VIII) |
+| P-2 (bắt buộc — đưa fix đến ND) | PWA chuyển `registerType: 'autoUpdate'` + workbox `skipWaiting: true` (clientsClaim đã có): **bản mới tự kích hoạt ở lần mở app kế tiếp, ND không cần bấm gì**; ReloadPrompt giữ dạng toast thông tin nhỏ TỰ ẨN ~6s, bỏ cooldown 24h | Chấm dứt tình trạng ND kẹt bundle cũ; mọi deploy sau này đến ND tự động. Đánh đổi trung thực: nếu SW activate giữa phiên, app reload — dữ liệu nằm IndexedDB nên không mất |
+| P-3 (minh bạch — giúp ND xác nhận) | Cài đặt → "Phiên bản" hiển thị `__APP_VERSION__` (đã có từ 0.9.2). Sau deploy: ND mở app → Cài đặt → phải thấy **0.9.3**; nếu không → hướng dẫn xử lý tăng dần: đóng hẳn app mở lại → xóa dữ liệu trang (mất cài đặt local, cần nhập lại Client ID + kết nối lại; có Backup/Restore) | Thước đo khách quan ND tự kiểm tra được |
+| P-4 (kiểm chứng) | Thêm unit test SYNC-14 (cold start không token → silent re-auth → pull OK; silent fail → không popup); E2E pw-phase41 chạy lại trên bundle P-1/P-3 + kiểm tra SW auto-activate qua 2 lần nạp | Đóng vòng kiểm thử |
+
+**Ước lượng:** P-1 + P-2 + P-4 ≈ 2 giờ làm + test; P-3 chỉ hướng dẫn.
+
+**Kiến nghị duyệt:** ND duyệt P-1…P-4 → Agent triển khai + deploy + báo cáo. Nếu ND muốn xác nhận giả thuyết "đang chạy bundle cũ" trước: mở app → Cài đặt → "Phiên bản" — < 0.9.2 nghĩa là đúng chẩn đoán.
+
+**Trạng thái:** PROPOSED — chờ ND duyệt.
+
 ## 5. Báo cáo thực hiện theo từng Phase
 
 ### PHASE 0 — DISCOVERY & PROJECT SETUP
@@ -1021,16 +1068,16 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 
 ## 10. Working Checkpoint
 
-- **Phase hiện tại:** **PHASE 4.1 — XỬ LÝ 4 PHẢN HỒI ND** (COMPLETED — chờ ND chạy thử lại máy thật + nghiệm thu; LOG #015/#016).
+- **Phase hiện tại:** **PHASE 4.2 — ĐỀ XUẤT CHỜ DUYỆT** (LOG #018: P-1 silent re-auth fix pull cold start; P-2 PWA autoUpdate đưa fix đến ND; P-3/P-4 minh bạch + kiểm chứng). ND báo V1 pull ✗ + V2–V4 "lỗi cũ" → chẩn đoán: V1b là lỗi thật (token sessionStorage mất khi cold start → auto-sync no-op); V2–V4 khớp hành vi bundle CŨ trên máy ND (live đã có fix, kiểm chứng bằng fetch bundle + E2E 12/12).
 - **Việc đã hoàn thành:** Phase 1–3.6 ACCEPTED; Phase 4 COMPLETED + LIVE TEST 9/9 (LOG #014); Phase 4.1: 87/87 unit + 12/12 E2E mới + regression 39/39 PASS; deploy #9 live v0.9.2.
-- **Việc đang thực hiện:** Chờ ND tải bản #9 (ReloadPrompt/PWA) → chạy thử lại: (1) vuốt mọi vị trí thân trang; (2) mở app lại — không còn thông báo lặp; (3) bấm "Đồng bộ ngay" 1 lần → các sự kiện cũ kẹt 'failed' sẽ tự lên Google; (4) giãn tháng chỉ dọc.
+- **Việc đang thực hiện:** Chờ ND duyệt Phase 4.2 (LOG #018). Ghi chú trung thực: fix V3 (ReloadPrompt cooldown 24h) vô tình ĐÈ kênh cập nhật — nếu ND từng dismiss toast, bản #9 không bao giờ được mời tải → phải bỏ cooldown + autoUpdate (P-2).
 - **Việc chưa thực hiện:** KI-011 (GIS timeout), KI-012 (Google Tasks), KI-006 (split series), Phase 5–7.
 - **File quan trọng:** `src/engines/{lunar,recurrence}/*`, `src/features/google/{gis,googleApi,mapping,rrule}.ts`, `src/features/sync/{syncEngine,syncBridge,materialize}.ts` (`syncAll(manual)`, `installAutoSync`, `toRfc3339`), `src/features/calendar/{CalendarPage,MonthView,useSwipe}.ts(x)` (swipe zone `.cal-body`, mode controlled), `src/features/events/eventService.ts` (materialize giữ state), `src/components/{ReloadPrompt,ReminderToasts}.tsx`, `src/db/*`, `src/i18n/*`, `scripts/pw-phase{2,3,35,4,41}.cjs`, `scripts/pw-audit36.cjs`, `chat_lich_viet.md`.
 - **Lệnh:** `npm run dev` / `npm test` / `npm run lint` / `npm run build`; E2E: `npx vite preview --port 4173` + `node scripts/pw-phase41.cjs` (+ phase2/3/35/4/audit36).
 - **Lưu ý kỹ thuật:** (1) KHÔNG dùng `Get-Content`/`Set-Content` PowerShell cho file source (dùng edit/write tool); (2) KHÔNG đặt `width:100%` cho phần tử có margin ngang; (3) token chuẩn `--text-1/--surface/...`; (4) key i18n động qua helper + `check-i18n-keys.cjs`; (5) upsertMapping khóa `lunarOccurrenceKey`; (6) token Google chỉ memory + sessionStorage; (7) schema không nâng version khi thêm cột không index; (8) `toRfc3339` bắt buộc cho mọi dateTime gửi Google; (9) syncQueue key `seq`, mappings key `id`; (10) Google xóa → `cancelled`; (11) test live phải unregister SW + clear caches; (12) **materialize job phải giữ state cũ khi id trùng** (B-3a); (13) **swipe kích trong touchmove + zone = thân trang** (B-4); (14) **queue có thể mất — sync khôi phục từ events.dirty** (B-3); (15) **version đọc `__APP_VERSION__` (vite define)** — không hardcode.
 - **BÀI HỌC PHASE 4.1 (B-x, tham chiếu LOG #016):** B-1 silent phải silent thật (không toast tự động); B-2 put đè state = lặp hiệu ứng — giữ state bản ghi trùng id; B-3 DB là nguồn sự thật, queue chỉ tối ưu; B-4 vùng nhận cử chỉ = toàn bộ vùng nhìn thấy + kích trong touchmove; B-5 giãn/co 1 trục, trục kia bất biến; B-6 stub không thay thiết bị thật — sau mỗi phase có touch/sync cần vòng ND chạy thử thật trước nghiệm thu.
-- **Công việc tiếp theo:** ND nghiệm thu Phase 4.1 → Phase 5 (Pro features) hoặc polish KI-007/011.
-- **Quyết định đang chờ ND:** (1) Nghiệm thu Phase 4 + 4.1; (2) PWA install + Notification thiết bị thật (KI-004); (3) có cần Google Tasks sync (KI-012) không; (4) hướng đi: Phase 5 hay polish trước.
+- **Công việc tiếp theo:** ND duyệt phương án Phase 4.2 (LOG #018: P-1 silent re-auth, P-2 PWA autoUpdate, P-3 xác minh phiên bản, P-4 test) → triển khai.
+- **Quyết định đang chờ ND:** (1) Duyệt P-1…P-4 Phase 4.2; (2) xác nhận phiên bản đang chạy trong Cài đặt (nếu < 0.9.2 = đang chạy bundle cũ); (3) PWA install + Notification thiết bị thật (KI-004); (4) có cần Google Tasks sync (KI-012) không; (5) hướng đi: Phase 5 hay polish trước.
 
 ## 11. Lịch sử phiên bản
 
