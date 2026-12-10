@@ -1186,9 +1186,10 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 
 | Hạng mục | Giá trị |
 |---|---|
-| Commit | fix 2 phản hồi ND trên 0.9.3: minmax(0,1fr) chống lệch cột chip dài + trang Lịch cao cố định (swipe mọi vị trí) + YearView bỏ double-swipe |
-| CI | (điền sau push) |
+| Commit | `a20c468` — minmax(0,1fr) chống lệch cột chip dài + trang Lịch cao cố định (swipe mọi vị trí) + YearView bỏ double-swipe |
+| Run | https://github.com/huyhoanghp/lich-viet-pro/actions/runs/48499974264 — ✓ success |
 | URL | https://huyhoanghp.github.io/lich-viet-pro/ — HTTP 200 |
+| Bundle | index-DV3hg51F.js — xác minh live: chứa "0.9.4" + "cal-page"; CSS chứa `minmax(0,1fr)` + `.cal-page` |
 | Ghi chú | autoUpdate: ND đóng app mở lại → "Phiên bản" = 0.9.4 |
 
 ## 9. Known Issues
