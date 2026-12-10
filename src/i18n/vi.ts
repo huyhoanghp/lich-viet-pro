@@ -363,6 +363,7 @@ export const vi = {
   'backup.chooseFile': 'Chọn file…',
 
   'update.available': 'Có bản cập nhật mới',
+  'update.applied': 'Đã cập nhật bản mới — đang tải lại trang…',
   'update.note': 'Khởi động lại để dùng phiên bản mới. Dữ liệu của bạn được giữ nguyên.',
   'update.reload': 'Tải lại',
   'update.dismiss': 'Để sau',

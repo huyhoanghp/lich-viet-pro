@@ -3,68 +3,40 @@ import { registerSW } from 'virtual:pwa-register';
 import { useI18n } from '../i18n';
 
 /**
- * Thông báo cập nhật PWA (doc §5.4: "Có thông báo khi có bản cập nhật").
- * registerType='prompt' — SW mới chờ người dùng xác nhận, không tự cài đè,
- * dữ liệu IndexedDB không bị ảnh hưởng.
- * Bài học (phản hồi ND): dismiss chỉ ẩn toast trong phiên — lần mở app sau
- * SW mới vẫn waiting nên toast hiện lại. Ghi nhớ thời điểm dismiss, không
- * hỏi lại trong 24h.
+ * Cập nhật PWA (doc §5.4 "Có thông báo khi có bản cập nhật").
+ * registerType='autoUpdate' + skipWaiting: SW mới tự activate; khi nó tiếp
+ * quyền điều khiển trang (controllerchange) → toast thông báo ngắn 1.5s →
+ * tự tải lại trang để chạy bundle mới. Không cần ND bấm gì (LOG #018 P-2).
+ * Chỉ reload khi trang ĐÃ có SW cũ (hadController) — lần cài đầu không reload.
+ * Bài học 0.9.2: cooldown 24h sau dismiss đã ĐÈ kênh cập nhật → bỏ hẳn.
  */
-const DISMISS_KEY = 'lvp.updateDismissedAt';
-const DISMISS_COOLDOWN_MS = 24 * 60 * 60 * 1000;
-
 export function ReloadPrompt(): React.JSX.Element | null {
   const { t } = useI18n();
-  const [needRefresh, setNeedRefresh] = useState(false);
-  const updateFnRef = useRef<(() => Promise<void>) | null>(null);
+  const [showNotice, setShowNotice] = useState(false);
+  const hadController = useRef(false);
 
   useEffect(() => {
-    let dismissedAt = 0;
-    try {
-      dismissedAt = Number(localStorage.getItem(DISMISS_KEY) ?? '0');
-    } catch {
-      // localStorage bị chặn — coi như chưa từng dismiss
-    }
-    if (Date.now() - dismissedAt < DISMISS_COOLDOWN_MS) return;
-    const register = registerSW({
-      immediate: true,
-      onNeedRefresh() {
-        setNeedRefresh(true);
-      },
-    });
-    updateFnRef.current = register;
+    if (!('serviceWorker' in navigator)) return;
+    hadController.current = navigator.serviceWorker.controller !== null;
+    registerSW({ immediate: true });
+    const onChange = (): void => {
+      if (!hadController.current) return; // cài đầu: claim lần đầu, không reload
+      setShowNotice(true);
+      setTimeout(() => {
+        window.location.reload();
+      }, 1500);
+    };
+    navigator.serviceWorker.addEventListener('controllerchange', onChange);
+    return () => navigator.serviceWorker.removeEventListener('controllerchange', onChange);
   }, []);
 
-  if (!needRefresh) return null;
+  if (!showNotice) return null;
 
   return (
-    <div className="toast" role="alert">
+    <div className="toast" role="status">
       <div className="toast-text">
-        <b>🔄 {t('update.available')}</b>
-        <small>{t('update.note')}</small>
+        <b>🔄 {t('update.applied')}</b>
       </div>
-      <button
-        type="button"
-        onClick={() => {
-          void updateFnRef.current?.();
-        }}
-      >
-        {t('update.reload')}
-      </button>
-      <button
-        type="button"
-        className="toast-close"
-        onClick={() => {
-          try {
-            localStorage.setItem(DISMISS_KEY, String(Date.now()));
-          } catch {
-            // localStorage đầy/bị chặn — vẫn ẩn toast trong phiên này
-          }
-          setNeedRefresh(false);
-        }}
-      >
-        ✕
-      </button>
     </div>
   );
 }

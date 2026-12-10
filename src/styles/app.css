@@ -959,12 +959,11 @@ body {
 .week-strip .cal-row:not(.cal-head) .cal-day { min-height: 4rem; }
 
 /* Vùng nhận cử chỉ thống nhất: swipe JS xử lý ở mọi vị trí của thân trang;
-   panel vẫn cuộn dọc được (pan-y) — vuốt ngang ở panel = đổi kỳ. */
-.cal-body { touch-action: pan-y; }
-.month-grid {
-  /* Cử chỉ vuốt co/giãn trên lưới do JS xử lý — không cuộn trang từ lưới */
-  touch-action: none;
-}
+   pan-y cho phép cuộn dọc từ LƯỚI (bài học máy thật: touch-action:none chặn
+   cuộn → ND không cuộn được xuống panel bằng lưới). Co/giãn dọc được gate
+   theo vị trí cuộn trong CalendarPage (top/bottom). */
+.cal-body,
+.month-grid { touch-action: pan-y; }
 
 /* Week count pill */
 .week-row-right { display: flex; align-items: center; }

@@ -256,9 +256,9 @@ export async function materializeReminderJobs(event: CalendarEvent): Promise<voi
   }
 
   const jobs: ReminderJob[] = [];
-  // Giữ nguyên trạng thái runtime của job trùng id (fired/snoozed) — nếu put
-  // đè state:'pending' thì reminder quá hạn sẽ bắn lại mỗi lần mở app (bug đã
-  // gặp: toast hiện lại vô hạn dù ND đã đóng).
+  // Giữ nguyên trạng thái runtime của job trùng id (state/firedAt/snoozedUntil/
+  // fireAt của job SNOOZED) — put đè sẽ reset fired→pending (toast lặp mỗi lần
+  // mở app) và reset fireAt làm nhắc đã snooze bắn lại tức thì.
   const existingJobs = await db.reminderJobs.where('eventId').equals(event.id).toArray();
   const stateById = new Map(existingJobs.map((j) => [j.id, j]));
   for (const s of starts) {
@@ -273,7 +273,7 @@ export async function materializeReminderJobs(event: CalendarEvent): Promise<voi
         id,
         eventId: event.id,
         ruleId: `${event.id}:${offset}`,
-        fireAt: fireAt.toISOString(),
+        fireAt: prev?.fireAt ?? fireAt.toISOString(),
         state: prev?.state ?? 'pending',
         snoozedUntil: prev?.snoozedUntil ?? null,
         firedAt: prev?.firedAt ?? null,

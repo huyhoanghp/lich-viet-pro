@@ -5,6 +5,7 @@
  */
 
 import { db } from '../../db/db';
+import { GoogleApiError } from '../google/googleApi';
 import {
   clearCachedToken,
   getCachedToken,
@@ -60,13 +61,53 @@ export async function connectFlow(): Promise<{ ok: boolean; error?: string }> {
   }
 }
 
+/**
+ * Re-auth SILENT (GIS prompt:'' — không popup khi đã cấp quyền trước).
+ * Cold start: sessionStorage rỗng nhưng Google session (cookie) còn →
+ * lấy token mới im lặng để pull tự động hoạt động sau mỗi lần mở app.
+ * Timeout 15s chống treo (popup bị đóng ép — KI-011).
+ */
+async function silentToken(clientId: string): Promise<string | null> {
+  try {
+    await initTokenClient(clientId);
+    const token = await Promise.race([
+      requestAccessToken(''),
+      new Promise<never>((_, rej) => setTimeout(() => rej(new Error('silent timeout')), 15000)),
+    ]);
+    return token as string;
+  } catch {
+    return null;
+  }
+}
+
 /** Silent-first đồng bộ; trả null nếu cần ND xác thực lại (không popup tự nhiên). */
 export async function syncNowSilent(manual = false): Promise<SyncAllResult | null> {
   const clientId = await getStoredClientId();
   if (!isGoogleConfigured(clientId)) return null;
-  const cached = getCachedToken();
-  if (!cached) return null;
-  return syncAll(cached, { manual });
+  let token = getCachedToken();
+  if (!token) {
+    token = await silentToken(clientId!);
+    if (!token) return null;
+  }
+  try {
+    const res = await syncAll(token, { manual });
+    if (res.errors.some((e) => /401|invalid credentials/i.test(e))) {
+      // Token hết hạn giữa phiên — re-auth silent 1 lần rồi thử lại
+      clearCachedToken();
+      const retry = await silentToken(clientId!);
+      if (!retry) return null;
+      return await syncAll(retry, { manual });
+    }
+    return res;
+  } catch (err) {
+    if (err instanceof GoogleApiError && err.status === 401) {
+      clearCachedToken();
+      const retry = await silentToken(clientId!);
+      if (!retry) return null;
+      return await syncAll(retry, { manual });
+    }
+    throw err;
+  }
 }
 
 /** ND bấm "Đồng bộ ngay": cho phép popup nếu chưa có token + retry cả 'failed'. */

@@ -41,31 +41,32 @@ const { chromium } = require('C:/Users/NGUYEN HUY HOANG/AppData/Local/npm-cache/
   check('EVT35-LIVE-03', 'Handle → giãn lịch (chip tên sự kiện)', chips >= 1 && modeExpanded === 1, `chips=${chips}`);
 
   // EVT35-LIVE-04: máy trạng thái co/giãn — vuốt lên: expanded → compact → strip 1 dòng
-  await page.locator('.month-view').dispatchEvent('touchstart', {
-    touches: [{ clientX: 200, clientY: 400, identifier: 1 }],
-    changedTouches: [{ clientX: 200, clientY: 400, identifier: 1 }],
-  });
-  await page.locator('.month-view').dispatchEvent('touchend', {
-    touches: [],
-    changedTouches: [{ clientX: 200, clientY: 300, identifier: 1 }],
-  });
-  await page.waitForTimeout(400);
+  // (gate mới: vuốt lên chỉ co lịch khi ở ĐÁY trang — cuộn xuống đáy trước)
+  const swipeUp = async () => {
+    await page.evaluate(() => { document.scrollingElement.scrollTop = document.scrollingElement.scrollHeight; });
+    await page.waitForTimeout(250);
+    await page.locator('.month-view').dispatchEvent('touchstart', {
+      touches: [{ clientX: 200, clientY: 400, identifier: 1 }],
+      changedTouches: [{ clientX: 200, clientY: 400, identifier: 1 }],
+    });
+    await page.locator('.month-view').dispatchEvent('touchend', {
+      touches: [],
+      changedTouches: [{ clientX: 200, clientY: 300, identifier: 1 }],
+    });
+    await page.waitForTimeout(400);
+  };
+  await swipeUp();
   const backCompact = await page.locator('.month-view.mode-compact').count();
   check('EVT35-LIVE-04a', 'Vuốt lên: giãn → co gọn', backCompact === 1);
-  await page.locator('.month-view').dispatchEvent('touchstart', {
-    touches: [{ clientX: 200, clientY: 400, identifier: 1 }],
-    changedTouches: [{ clientX: 200, clientY: 400, identifier: 1 }],
-  });
-  await page.locator('.month-view').dispatchEvent('touchend', {
-    touches: [],
-    changedTouches: [{ clientX: 200, clientY: 300, identifier: 1 }],
-  });
-  await page.waitForTimeout(400);
+  await swipeUp();
   const strip = await page.locator('.month-view.mode-strip .week-strip').count();
   const stripCells = await page.locator('.week-strip .cal-day').count();
   check('EVT35-LIVE-04b', 'Vuốt lên: co còn 1 dòng (7 ngày ngang)', strip === 1 && stripCells === 7, `cells=${stripCells}`);
   // vuốt nhẹ xuống từ strip → giãn lại thành tháng đầy đủ (yêu cầu ND)
-  await page.locator('.week-strip').dispatchEvent('touchstart', {
+  // (gate: vuốt xuống chỉ khi ở ĐỈNH trang)
+  await page.evaluate(() => { document.scrollingElement.scrollTop = 0; });
+  await page.waitForTimeout(250);
+  await page.locator('.month-view').dispatchEvent('touchstart', {
     touches: [{ clientX: 200, clientY: 200, identifier: 1 }],
     changedTouches: [{ clientX: 200, clientY: 200, identifier: 1 }],
   });

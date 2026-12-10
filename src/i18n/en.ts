@@ -364,6 +364,7 @@ export const en: Record<keyof typeof vi, string> = {
   'backup.chooseFile': 'Choose file…',
 
   'update.available': 'Update available',
+  'update.applied': 'Updated — reloading page…',
   'update.note': 'Reload to use the new version. Your data is kept.',
   'update.reload': 'Reload',
   'update.dismiss': 'Later',

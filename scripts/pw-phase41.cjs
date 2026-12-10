@@ -12,10 +12,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function gotoApp(page) {
   await page.goto('http://localhost:4173/lich-viet-pro/', { waitUntil: 'networkidle' });
-  await page.evaluate(() => {
-    const openDb = () => new Promise((res, rej) => { const r = indexedDB.open('lich-viet-pro'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-    openDb().then((db) => { db.close(); }).catch(() => {});
-  });
+  // Xóa cả localStorage + IndexedDB để trạng thái xác định (gate cuộn phụ thuộc độ dài panel)
+  await page.evaluate(() => new Promise((res) => {
+    const req = indexedDB.deleteDatabase('lich-viet-pro');
+    req.onsuccess = req.onerror = req.onblocked = () => res();
+  }));
   await page.evaluate(() => localStorage.clear());
   await page.reload({ waitUntil: 'networkidle' });
   await page.waitForTimeout(1200);
@@ -86,8 +87,10 @@ async function main() {
     const expandedH = await page.locator('.month-view.mode-expanded .cal-day').first().evaluate((el) => el.getBoundingClientRect().height);
     check('P41-04c', 'Expanded: ô cao hơn compact (giãn dọc)', expandedH > 50, `h=${Math.round(expandedH)}px`);
 
-    // P41-05: chip 1 dòng ellipsis (không tràn nội dung)
-    await swipe(page, '.month-view', 200, gridBox.y + 120, 200, gridBox.y + 120 - 90);
+    // P41-05: chip 1 dòng ellipsis (không tràn nội dung) + co lại khi ở ĐÁY trang
+    await page.evaluate(() => { document.scrollingElement.scrollTop = document.scrollingElement.scrollHeight; });
+    await sleep(300);
+    await swipe(page, '.month-view', 200, 400, 200, 300);
     await sleep(450);
     const chipStyle = await page.locator('.event-chip').first().evaluate((el) => {
       const cs = getComputedStyle(el);
@@ -126,6 +129,37 @@ async function main() {
     await sleep(500);
     const monthBack = await page.locator('.month-view').count();
     check('P41-08', 'Vuốt xuống ở Tuần → về Tháng', monthBack === 1);
+
+    // ==== Gate dọc theo vị trí cuộn (fix máy thật 0.9.2: lịch "kẹt cuộn") ====
+    // Thu nhỏ viewport để trang cuộn được (panel dài)
+    await page.setViewportSize({ width: 390, height: 520 });
+    await sleep(400);
+
+    // P41-09: ở GIỮA trang, vuốt lên trên lưới = CUỘN (không co lịch)
+    const scrollable = await page.evaluate(() => document.scrollingElement.scrollHeight > document.scrollingElement.clientHeight);
+    check('P41-09a', 'Trang có thể cuộn (viewport thấp)', scrollable, `sh=${await page.evaluate(() => document.scrollingElement.scrollHeight)}`);
+    await page.evaluate(() => { document.scrollingElement.scrollTop = 60; });
+    await sleep(300);
+    const modeBefore = await page.locator('.month-view').getAttribute('class');
+    await swipe(page, '.month-view', 200, 300, 200, 200);
+    await sleep(400);
+    const modeAfter = await page.locator('.month-view').getAttribute('class');
+    check('P41-09', 'Ở giữa trang: vuốt lên KHÔNG co lịch (thuộc về cuộn)', modeBefore === modeAfter, `${modeBefore} → ${modeAfter}`);
+
+    // P41-10: cuộn giữa trang, vuốt NGANG vẫn đổi tháng
+    const capM = await page.locator('.month-caption').textContent();
+    await swipe(page, '.month-view', 200, 300, 80, 300);
+    await sleep(400);
+    const capM2 = await page.locator('.month-caption').textContent();
+    check('P41-10', 'Ở giữa trang: vuốt ngang vẫn đổi tháng', capM !== capM2, `${capM?.trim()} → ${capM2?.trim()}`);
+
+    // P41-11: về ĐỈNH trang, vuốt xuống = giãn lịch
+    await page.evaluate(() => { document.scrollingElement.scrollTop = 0; });
+    await sleep(300);
+    await swipe(page, '.month-view', 200, 200, 200, 300);
+    await sleep(400);
+    const expandedTop = await page.locator('.month-view.mode-expanded').count();
+    check('P41-11', 'Ở đỉnh trang: vuốt xuống → giãn lịch', expandedTop === 1);
   } finally {
     await browser.close();
   }

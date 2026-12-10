@@ -14,7 +14,9 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'prompt',
+      // autoUpdate + skipWaiting: bản mới tự kích hoạt ở lần mở app kế tiếp —
+      // không phụ thuộc ND bấm "Tải lại" (sự cố ND kẹt bundle cũ, LOG #018)
+      registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'offline.html'],
       manifest: {
         id: BASE,
@@ -42,6 +44,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2}'],
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
+        skipWaiting: true,
         clientsClaim: true,
       },
     }),
