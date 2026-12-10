@@ -28,7 +28,7 @@ const { chromium } = require('C:/Users/NGUYEN HUY HOANG/AppData/Local/npm-cache/
   check('AUD-01 calendar no h-overflow', ovCalendar.sw <= ovCalendar.cw, `sw=${ovCalendar.sw} cw=${ovCalendar.cw}`);
 
   // AUD-02: dark mode — màu chữ picker label trên nền sheet (contrast số học)
-  await page.locator('.fab').click();
+  await page.locator('.vp-active .fab').click();
   await page.waitForTimeout(500);
   await page.locator('.picker-button', { hasText: /một lần|Lặp lại/ }).first().click();
   await page.waitForTimeout(400);
@@ -105,7 +105,7 @@ const { chromium } = require('C:/Users/NGUYEN HUY HOANG/AppData/Local/npm-cache/
   // AUD-05: editor input dark contrast (ô ngày bắt đầu)
   await page.getByRole('tab', { name: 'Tháng' }).click();
   await page.waitForTimeout(300);
-  await page.locator('.fab').click();
+  await page.locator('.vp-active .fab').click();
   await page.waitForTimeout(500);
   const inputContrast = await page.evaluate(() => {
     const input = document.querySelector('.sheet input.input');

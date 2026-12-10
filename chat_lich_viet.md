@@ -682,6 +682,44 @@
 
 **Trạng thái:** REPORTED — chờ ND: (1) mở app (bản 0.9.7 tự áp dụng trong ~2s — toast "Đã cập nhật"); (2) xác nhận Cài đặt → "Phiên bản" = **0.9.7**; (3) vuốt thử giữa màn hình mọi tab; (4) nếu vẫn lỗi: Cài đặt → "Kiểm tra cảm ứng" → vuốt trong khung → CHỤP MÀN HÌNH gửi Agent (khung ghi đúng những gì app nhận được trên máy thật).
 
+### LOG #031 — 2026-12-10
+
+**Người gửi:** ND
+
+**Loại tương tác:** Phản hồi lỗi + ảnh chụp màn hình (lần đầu có dữ liệu máy thật!)
+
+**Nội dung:** "Vấn đề vẫn chưa được khắc phục, không vuốt được từ các vị trí khác ngoại trừ khu vực dưới cùng trong giao diện app. Hãy kiểm tra sâu và xử lý" + ảnh `file_access.jpg`.
+
+**Phân tích ảnh (BẬT MÍ quan trọng):**
+1. **Phiên bản 0.9.7 ✓** — force-check SW hoạt động, ND ĐÃ nhận bản mới. Mọi fix 0.9.4–0.9.7 đã tới máy nhưng vẫn không đủ.
+2. **TouchDiagnostic hoạt động**: ND vuốt lên trong khung chẩn đoán → log `move(322,543)…end(322,542)` + mũi tên ↑ nhận diện đúng → **sự kiện touch đầy đủ chạm tới app khi bề mặt KHÔNG cuộn được (touch-action: none)**.
+3. **Kết luận logic:** JS swipe chỉ nhận cử chỉ trên bề mặt không cuộn; trên mọi bề mặt cuộn được (giữa màn hình — nơi có nội dung), Chrome Android chiếm cử chỉ cho cuộn. **Không thể thắng trình duyệt bằng touchmove JS — phải dùng chính cơ chế cuộn của trình duyệt.**
+
+### LOG #032 — 2026-12-10
+
+**Người gửi:** Agent
+
+**Loại tương tác:** Báo cáo Phase 4.8 (v0.9.8, deploy #16)
+
+**Giải pháp tận gốc — ViewPager NATIVE (scroll-snap):** 5 tab nav nằm cạnh nhau trong `.viewpager` (overflow-x: auto + `scroll-snap-type: x mandatory` + `scroll-snap-stop: always`); Chrome TỰ phân tuyến ngang/dọc ở tầng compositor (GPU) — vuốt ngang BẤT KỲ VỊ TRÍ NÀO (giữa màn hình, trên nội dung, ở đáy) = kéo pager; vuốt dọc = cuộn nội dung. Đây là cơ chế native chuẩn của mọi app feed (Twitter/Instagram Lite). Chi tiết kỹ thuật phát hiện trong quá trình làm:
+
+| # | Vấn đề phát hiện | Fix |
+|---|---|---|
+| V1 | `.vp-page` có `overflow-y: auto` → theo spec `overflow-x` tính thành `auto` → thành scroll container X range-0, nuốt cử chỉ ngang | Tách scroller dọc sang `.vp-scroll` con (`overflow-x: hidden` tường minh — không bao giờ là ứng viên pan ngang) |
+| V2 | Trang nội dung ngắn (Home trống) không có range dọc → Chrome bỏ qua scroller range~0 và chọn PAGER → **vuốt DỌC pan nhầm pager ngang** (T2 p45-real-touch) | `.vp-scroll { min-height: calc(100% + 3rem) }` — range dọc thật luôn ≥48px, fling dọc hấp thụ hết + `overscroll-behavior-y: contain` |
+| V3 | **FAB `position: fixed` nằm NGOÀI cây scroll của Chrome** → vuốt bắt đầu trên FAB không bao giờ pan được pager (F1) | FAB bọc `.fab-wrap` sticky trong `.vp-scroll` (margin-top:auto đẩy xuống đáy khi trang ngắn); `.vp-scroll` flex column; `.cal-page` flex:1 |
+| V4 | Tab Lịch bị pager "đapture" cử chỉ ngang | `.vp-page-calendar { touch-action: pan-y }` — giao cắt touch-action dọc chuỗi hit-test chặn pager pan ngang từ vùng Lịch → **giữ nguyên cử đổi tháng/tuần/năm riêng (JS detectSwipe + dung sai cung)** |
+| V5 | FAB/sheet của trang ẩn trôi nổi trên tab khác (5 trang mounted song song) | `.vp-page:not(.vp-active) .fab-wrap { visibility: hidden }`; `.sheet-backdrop { touch-action: pan-y }` chặn đổi tab khi sheet mở |
+| V6 | Sync Google ghi thẳng DB không phát sự kiện → các trang ẩn trong pager không nạp lại (P4-E2E-04a fail) | `syncAll()` gọi `notifyEventsChanged()` sau khi hoàn tất |
+| V7 | Route → pager: đè history? — dùng `navigate(replace)` sau khi pager settle (debounce 140ms + `snapIndex()` thuần); deep-link/nav-click `scrollTo` instant | `src/app/viewpager.ts`: `TAB_ORDER` + `inPager()` + `snapIndex()` (+ test VP-01..04); xóa `useTabSwipe` (TABSWIPE) |
+| V8 | 5 trang mounted → class trùng (`panel-date` ở TouchDiagnostic) làm E2E đếm sai | Đổi `.touch-diag-head`; selectors E2E scope `.vp-active`/`.day-view` |
+
+**Đánh đổi ghi nhận:** cử chỉ khởi đầu CONG XUỐNG ≥15px trên 4 tab nav giờ do Chrome khóa trục (hành vi native của mọi carousel — G1); riêng LỊCH vẫn giữ dung sai cung (H1 pass — JS vẫn nhận đủ move nhờ pan-y).
+
+**Kiểm thử:** unit **96/96** (VP-01..04 thay TABSWIPE); E2E **76/76**: pw-phase44 **14/14 (viết lại bằng CDP touch thật — TS-01: vuốt giữa màn Home → Lịch)**, pw-real-touch **12/12** (A1/A2/B1/C1/C2/D1/E1/F1/G0/G1/H1/I1), phase2 7, phase3 8, phase35 10, phase4 9, phase41 18, audit36 5; lint 0 error; i18n PASS; build PASS.
+
+**Trạng thái:** REPORTED — chờ ND nghiệm thu: vuốt ngang giữa màn hình mọi tab (kể cả nơi có nội dung), Lịch vẫn đổi tháng khi vuốt ngang trên lưới.
+
 ## 5. Báo cáo thực hiện theo từng Phase
 
 ### PHASE 0 — DISCOVERY & PROJECT SETUP
@@ -1192,17 +1230,35 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | P41-11 | Ở giữa trang: vuốt xuống → GIÃN lịch | PASS | mode-expanded |
 | P41-12 | **Regression bug hình 2 ND:** sự kiện tên dài → 7 cột vẫn đều | PASS | widths = [54,54,54,54,54,54,54] |
 
-### E2E PHASE 4.4 — swipe chuyển tab + P-B/C/D (Playwright, 390×844) — 2026-12-10 — 10/10 PASS
+### E2E PHASE 4.8 — ViewPager NATIVE (0.9.8) — Playwright + CDP touch thật, 390×844 — 2026-12-10 — 14/14 + 12/12 PASS
+
+**pw-phase44 (14/14)** — viết lại bằng `Input.dispatchTouchEvent` (pipeline cử chỉ thật của Chrome):
 
 | Test ID | Nội dung | Kết quả | Bằng chứng |
 |---|---|---|---|
-| TS-01/01b/01c | Home→Lịch, Việc→Lịch, Agenda→Cài đặt bằng vuốt ngang | PASS | hash=/calendar, /calendar, /settings |
-| TS-02/02b | Biên chuỗi: Cài đặt vuốt trái, Home vuốt phải = no-op | PASS | hash giữ nguyên |
-| TS-03 | **Lịch vuốt ngang VẪN đổi tháng — không chuyển tab** (duyệt LOG #025) | PASS | 12/2026 → 1/2027 |
+| TS-01/01b/01c | **Vuốt ngang GIỮA MÀN HÌNH** (CDP thật): Home→Lịch, Việc→Lịch, Agenda→Cài đặt | PASS | hash + scrollLeft pager đúng 390/1170 |
+| TS-02/02b | Biên chuỗi: Cài đặt vuốt trái, Home vuốt phải = no-op | PASS | scrollLeft giữ nguyên |
+| TS-03 | **Lịch vuốt ngang giữa lưới → đổi tháng, pager KHÔNG nhúc nhích** (touch-action pan-y) | PASS | 12/2026 → 1/2027, sl 390→390 |
 | TS-04 | Tuần vuốt xuống KHÔNG về Tháng (P-B) | PASS | vẫn week-view |
 | TS-05 | Header 2 hàng: hết .cal-nav + caption; có period title + Hôm nay (P-D) | PASS | nav/cap = 0 |
 | TS-06 | 8 sự kiện/ngày: panel = 41.99% thân trang, tự cuộn, đủ 8 mục (P-C) | PASS | ratio 0.42 |
-| TS-07 | Vuốt ngang TRONG input (Cài đặt) không đổi tab (gate) | PASS | hash=/settings |
+| TS-07 | Cài đặt vuốt phải GIỮA NỘI DUNG → Agenda (native trên bề mặt cuộn được) | PASS | hash=/agenda |
+| TS-08 | Nav TAP → đổi tab + pager cuộn đúng vị trí | PASS | sl=390 |
+| TS-09a/09b/10 | TouchDiagnostic: hiển thị + nhận sự kiện + nhận diện ← + nút check-update | PASS | gesture=← |
+
+**pw-real-touch (12/12)** — ma trận cử chỉ thật CDP:
+
+| ID | Nội dung | Kết quả |
+|---|---|---|
+| A1/A2 | Lịch: vuốt ngang thật giữa lưới drift 6px/30px → đổi tháng | PASS |
+| B1 | Lịch: vuốt lên thật → co lịch | PASS |
+| C1/C2 | **Home: vuốt ngang thật giữa trang (kể cả drift 30px) → sang Lịch** (chỗ 0.9.5–0.9.7 chết) | PASS |
+| D1 | Home: vuốt dọc thật → cuộn nội bộ, KHÔNG đổi tab | PASS |
+| E1 | Cài đặt: vuốt phải thật giữa trang → Agenda | PASS |
+| F1 | Home: vuốt ngang ở ĐÁY trang (trên FAB sticky) → sang Lịch | PASS |
+| G0/G1 | Cài đặt có cuộn ✓; vuốt cong xuống 15px trước → Chrome khóa trục dọc, KHÔNG đổi tab (native) | PASS |
+| H1 | Lịch: vuốt cong xuống 15px trước → VẪN đổi tháng (detectSwipe giữ dung sai cung) | PASS |
+| I1 | Lịch expanded: vuốt ngang drift 25px → đổi tháng | PASS |
 
 **CHƯA KIỂM THỬ (cần thiết bị thật / cấu hình thật)**
 
@@ -1400,15 +1456,15 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 
 ## 10. Working Checkpoint
 
-- **Phase hiện tại:** **PHASE 4.6 — COMPLETED, chờ ND nghiệm thu** (LOG #029 ND vẫn không vuốt được từ giữa màn hình → LOG #030: force-check SW update (chấm dứt kẹt bundle cũ) + .app-shell đủ viewport + TouchDiagnostic; v0.9.7 deploy #15).
-- **Việc đã hoàn thành:** Phase 1–3.6 ACCEPTED; Phase 4 COMPLETED + LIVE TEST 9/9 (LOG #014); Phase 4.1 (LOG #016); Phase 4.2 (LOG #020 — silent re-auth, autoUpdate, scroll-gate, snooze fireAt); Phase 4.3 (LOG #022): **minmax(0,1fr)** chống lệch cột chip tên dài (bug hình 2 ND) + **trang Lịch cao cố định** (không cuộn tài liệu → bỏ gate — swipe mọi vị trí, hết vùng chết) + YearView bỏ double-swipe + week-num-head bỏ nhãn cắt "T"; 88/88 unit + 18/18 E2E + regression 39/39 PASS.
-- **Việc đang thực hiện:** Chờ ND nghiệm thu Phase 4.4 (0.9.5): (1) vuốt ngang chuyển tab trên Home/Việc/Agenda/Cài đặt; (2) Tuần vuốt xuống không nhảy Tháng; (3) panel ≤42% không che lịch; (4) header Lịch 2 hàng.
+- **Phase hiện tại:** **PHASE 4.8 — COMPLETED, chờ ND nghiệm thu** (LOG #031 ảnh ND: 0.9.7 tới máy, JS swipe vẫn thua scroll-claim Chrome Android → LOG #032: **ViewPager NATIVE scroll-snap** — Chrome tự phân tuyến ngang/dọc, vuốt giữa màn hình mọi tab; Lịch giữ đổi kỳ riêng; v0.9.8 deploy #16).
+- **Việc đã hoàn thành:** Phase 1–3.6 ACCEPTED; Phase 4 COMPLETED + LIVE TEST 9/9 (LOG #014); Phase 4.1 (LOG #016); Phase 4.2 (LOG #020 — silent re-auth, autoUpdate, scroll-gate, snooze fireAt); Phase 4.3 (LOG #022 — minmax(0,1fr) + Lịch cao cố định); Phase 4.4 (LOG #026 — tab-swipe JS, panel 42%, header 2 hàng); Phase 4.5 (LOG #028 — bỏ LOCK_PX, detectSwipe); Phase 4.6 (LOG #030 — force-check SW, TouchDiagnostic); **Phase 4.8 (LOG #032 — ViewPager native: `.viewpager` scroll-snap + `.vp-scroll` + FAB sticky + syncAll notifyEventsChanged)**; unit 96/96 + E2E 76/76 + real-touch 12/12 PASS.
+- **Việc đang thực hiện:** Chờ ND nghiệm thu Phase 4.8 (0.9.8): vuốt ngang giữa màn hình chuyển tab trên MỌI tab (kể cả trên nội dung, đáy trang, trên FAB); Lịch vẫn đổi tháng/tuần/năm khi vuốt ngang trên lưới; xác nhận "Phiên bản 0.9.8" trong Cài đặt.
 - **Việc chưa thực hiện:** KI-011 (GIS timeout), KI-012 (Google Tasks), KI-006 (split series), Phase 5–7.
-- **File quan trọng:** `src/engines/{lunar,recurrence}/*`, `src/features/google/{gis,googleApi,mapping,rrule}.ts`, `src/features/sync/{syncEngine,syncBridge,materialize}.ts` (`syncAll(manual)`, `installAutoSync`, `toRfc3339`), `src/features/calendar/{CalendarPage,MonthView,useSwipe}.ts(x)` (swipe zone `.cal-body`, mode controlled), `src/features/events/eventService.ts` (materialize giữ state), `src/components/{ReloadPrompt,ReminderToasts}.tsx`, `src/db/*`, `src/i18n/*`, `scripts/pw-phase{2,3,35,4,41}.cjs`, `scripts/pw-audit36.cjs`, `chat_lich_viet.md`.
-- **Lệnh:** `npm run dev` / `npm test` / `npm run lint` / `npm run build`; E2E: `npx vite preview --port 4173` + `node scripts/pw-phase41.cjs` (+ phase2/3/35/4/audit36).
+- **File quan trọng:** `src/engines/{lunar,recurrence}/*`, `src/features/google/{gis,googleApi,mapping,rrule}.ts`, `src/features/sync/{syncEngine,syncBridge,materialize}.ts` (`syncAll(manual)` + `notifyEventsChanged`, `installAutoSync`, `toRfc3339`), `src/features/calendar/{CalendarPage,MonthView,useSwipe}.ts(x)` (swipe zone `.cal-body`, mode controlled), `src/app/{AppShell,viewpager}.ts(x)` (ViewPager native — TAB_ORDER/snapIndex), `src/components/{Fab,ReloadPrompt,ReminderToasts}.tsx`, `src/features/settings/TouchDiagnostic.tsx`, `src/features/events/eventService.ts` (materialize giữ state), `src/db/*`, `src/i18n/*`, `scripts/pw-phase{2,3,35,4,41,44}.cjs`, `scripts/{pw-audit36,pw-real-touch}.cjs`, `chat_lich_viet.md`.
+- **Lệnh:** `npm run dev` / `npm test` / `npm run lint` / `npm run build`; E2E: `npx vite preview --port 4173` + `node scripts/pw-phase44.cjs` (+ phase2/3/35/4/41/audit36/real-touch).
 - **Lưu ý kỹ thuật:** (1) KHÔNG dùng `Get-Content`/`Set-Content` PowerShell cho file source (dùng edit/write tool); (2) KHÔNG đặt `width:100%` cho phần tử có margin ngang; (3) token chuẩn `--text-1/--surface/...`; (4) key i18n động qua helper + `check-i18n-keys.cjs`; (5) upsertMapping khóa `lunarOccurrenceKey`; (6) token Google chỉ memory + sessionStorage; (7) schema không nâng version khi thêm cột không index; (8) `toRfc3339` bắt buộc cho mọi dateTime gửi Google; (9) syncQueue key `seq`, mappings key `id`; (10) Google xóa → `cancelled`; (11) test live phải unregister SW + clear caches; (12) **materialize job phải giữ state cũ khi id trùng** (B-3a); (13) **swipe kích trong touchmove + zone = thân trang** (B-4); (14) **queue có thể mất — sync khôi phục từ events.dirty** (B-3); (15) **version đọc `__APP_VERSION__` (vite define)** — không hardcode.
-- **BÀI HỌC PHASE 4.1–4.5 (B-x):** B-1 silent phải silent thật; B-2 put đè state = lặp hiệu ứng — giữ state bản ghi trùng id (kể cả fireAt snooze — B-2b); B-3 DB là nguồn sự thật, queue chỉ tối ưu; B-4 vùng nhận cử chỉ = toàn bộ vùng nhìn thấy + kích trong touchmove; B-5 giãn/co 1 trục, trục kia bất biến; B-6 stub không thay thiết bị thật — vòng ND chạy thật là cổng nghiệm thu; **B-7 giả thuyết phải kiểm chứng bằng dữ liệu ND trước khi chốt**; **B-8 `touch-action: none` trên vùng lớn = lấy cuộn của ND làm giá**; **B-9 CSS `1fr` = `minmax(auto, 1fr)` — lưới nội dung động bắt buộc `minmax(0, 1fr)`, và test phải tái tạo đúng điều kiện lỗi của ND**; **B-10 trang cần swipe thì không được cuộn theo tài liệu**; **B-11 synthetic dispatchEvent KHÔNG đi qua gesture pipeline của trình duyệt — test cử chỉ bắt buộc dùng CDP `Input.dispatchTouchEvent`; với cử chỉ 2 trục KHÔNG lock trục theo ngưỡng nhỏ — để ngưỡng hành động + độ trội tương đối quyết định (vuốt ngón thật khởi đầu luôn hơi cong)**.
-- **Công việc tiếp theo:** ND nghiệm thu Phase 4.2 (0.9.3) → Phase 5 (Pro features) hoặc polish KI-007/011.
+- **BÀI HỌC PHASE 4.1–4.5 (B-x):** B-1 silent phải silent thật; B-2 put đè state = lặp hiệu ứng — giữ state bản ghi trùng id (kể cả fireAt snooze — B-2b); B-3 DB là nguồn sự thật, queue chỉ tối ưu; B-4 vùng nhận cử chỉ = toàn bộ vùng nhìn thấy + kích trong touchmove; B-5 giãn/co 1 trục, trục kia bất biến; B-6 stub không thay thiết bị thật — vòng ND chạy thật là cổng nghiệm thu; **B-7 giả thuyết phải kiểm chứng bằng dữ liệu ND trước khi chốt**; **B-8 `touch-action: none` trên vùng lớn = lấy cuộn của ND làm giá**; **B-9 CSS `1fr` = `minmax(auto, 1fr)` — lưới nội dung động bắt buộc `minmax(0, 1fr)`, và test phải tái tạo đúng điều kiện lỗi của ND**; **B-10 trang cần swipe thì không được cuộn theo tài liệu**; **B-11 synthetic dispatchEvent KHÔNG đi qua gesture pipeline của trình duyệt — test cử chỉ bắt buộc dùng CDP `Input.dispatchTouchEvent`; với cử chỉ 2 trục KHÔNG lock trục theo ngưỡng nhỏ — để ngưỡng hành động + độ trội tương đối quyết định (vuốt ngón thật khởi đầu luôn hơi cong)**; **B-12 KHÔNG thể thắng scroll-claim của Chrome Android bằng touchmove JS trên bề mặt cuộn được — chuyển tab phải dùng chính cơ chế cuộn native (scroll-snap pager); cẩn thận 3 bẫy: (a) `overflow-y:auto` tính `overflow-x` thành auto → scroll container X range-0 nuốt cử chỉ ngang; (b) scroller range~0 bị Chrome bỏ qua → cử chỉ dọc pan nhầm pager (cần range thật ≥ vài chục px + overscroll-behavior contain); (c) `position:fixed` nằm ngoài cây scroll → vuốt bắt đầu trên nó chết**.
+- **Công việc tiếp theo:** ND nghiệm thu Phase 4.8 (0.9.8) → Phase 5 (Pro features) hoặc polish KI-007/011.
 - **Quyết định đang chờ ND:** (1) Nghiệm thu Phase 4 + 4.1 + 4.2; (2) PWA install + Notification thiết bị thật (KI-004); (3) có cần Google Tasks sync (KI-012) không; (4) hướng đi: Phase 5 hay polish trước.
 
 ## 11. Lịch sử phiên bản
@@ -1431,3 +1487,4 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | 0.9.5 | 2026-12-10 | **Phase 4.4 — duyệt P-A…P-D (LOG #023–#026):** vuốt ngang **chuyển tab** trên Home/Việc/Agenda/Cài đặt (`useTabSwipe` + gate input/sheet; Lịch giữ riêng: ngang=đổi kỳ theo duyệt); **bỏ** vuốt xuống Tuần→Tháng; panel sự kiện **trần 42%** + tự cuộn + đệm FAB (không che lịch); header Lịch **2 hàng** (‹kỳ› + Hôm nay + 🔍 / seg) bỏ .cal-nav + caption — giải phóng ~70–100px; 92/92 unit (TABSWIPE-01..04) + 10/10 pw-phase44 + 18/18 pw-phase41 + regression 39/39; deploy #13 |
 | 0.9.6 | 2026-12-10 | **Phase 4.5 — tìm ra root cause thật của "vùng chết vuốt" (LOG #027/#028):** kiểm tra bằng CDP `Input.dispatchTouchEvent` (pipeline cử chỉ thật — lần đầu tiên, script `pw-real-touch.cjs`) tái hiện được lỗi ND: vuốt khởi đầu "cong" xuống 10–20px (kiểu ngón thật) bị **lock trục sớm (LOCK_PX 14px)** chốt nhầm trục dọc → cử chỉ chết. Fix: bỏ lock sớm — `detectSwipe()` chỉ bắn khi trục vượt ngưỡng hành động VÀ trội trục kia; 96/96 unit (SWIPE-01..04) + real-touch 11/12 + E2E 67/67; deploy #14; bài học B-11 |
 | 0.9.7 | 2026-12-10 | **Phase 4.6 — đẩy bản mới tới máy ND + phủ hết vùng chết (LOG #029/#030):** (1) **force-check SW update** — `registration.update()` khi mở app/visibilitychange/focus/online (Chrome chỉ tự check khi cold start — PWA trong RAM kẹt bundle cũ vô thời hạn, ND chưa từng nhận 0.9.4–0.9.6); (2) `.app-shell` flex đủ viewport — vùng trống trên nav không còn rơi vào #root không-handler; (3) **TouchDiagnostic** trong Cài đặt: khung ghi touch events + cử chỉ + nút check-update để ND tự đo máy thật; unit 96/96 + E2E 81/81 (pw-phase44 14/14) + real-touch 12/12; deploy #15 |
+| 0.9.8 | 2026-12-10 | **Phase 4.8 — ViewPager NATIVE, giải pháp tận gốc (LOG #031/#032):** ảnh ND chứng minh 0.9.7 tới máy nhưng JS swipe vẫn thua scroll-claim của Chrome Android trên bề mặt cuộn được (TouchDiagnostic chỉ nhận đủ sự kiện khi touch-action:none). Thay tab-swipe JS bằng **pager scroll-snap native** (Chrome tự phân tuyến ngang/dọc ở compositor): vuốt ngang giữa màn hình MỌI tab = đổi tab; Lịch giữ đổi kỳ riêng qua `touch-action: pan-y`; 5 trang mounted song song (giữ state khi chuyển tab); FAB sticky (fixed nằm ngoài cây scroll — vuốt trên FAB chết); `.vp-scroll` overflow-x:hidden + min-height 100%+3rem (tránh Chrome chọn nhầm scroller); syncAll → notifyEventsChanged (trang ẩn nạp lại); unit 96/96 (VP) + E2E 76/76 (pw-phase44 14/14 CDP thật + real-touch 12/12); deploy #16; bài học B-12 |

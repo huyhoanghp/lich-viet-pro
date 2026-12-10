@@ -26,9 +26,13 @@ body {
 }
 
 #root {
-  min-height: 100dvh;
+  /* height cứng (0.9.8): mọi trang cuộn NỘI BỘ (.vp-page / .page), tài liệu
+     không bao giờ cuộn → Chrome Android không còn đích cuộn dọc để "chiếm"
+     cử chỉ, và pager ngang có bề cao đúng viewport. */
+  height: 100dvh;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 /* ---------- Typography ---------- */
@@ -88,17 +92,68 @@ body {
 }
 
 /* ---------- Layout ---------- */
-/* Vỏ app chứa .page + BottomNav — nhận tab-swipe (0.9.7): PHẢI chiếm đủ
-   viewport, nếu co theo nội dung thì vùng trống dưới cùng rơi vào #root =
-   vùng chết cảm ứng (F1 p46-diag2: (200,754) hit DIV#root). */
+/* Vỏ app chứa pager + BottomNav. #root height cứng 100dvh → app-shell chiếm
+   đủ viewport, tài liệu không bao giờ cuộn (không có đích cuộn dọc cho
+   Chrome Android "chiếm" cử chỉ; vùng trống không rơi vào #root). */
 .app-shell {
   flex: 1;
   display: flex;
   flex-direction: column;
   min-height: 0;
 }
+
+/* ViewPager native (0.9.8): 5 trang cạnh nhau, scroll-snap bắt buộc theo
+   trang. Chrome Android TỰ phân tuyến: vuốt ngang bất kỳ đâu (kể cả giữa
+   màn hình, trên nội dung cuộn dọc) = kéo pager; vuốt dọc = cuộn nội dung.
+   Đây là cơ chế native của trình duyệt — không phụ thuộc touchmove JS. */
+.viewpager {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.viewpager::-webkit-scrollbar { display: none; }
+
+.vp-page {
+  flex: 0 0 100%;
+  min-width: 100%;
+  min-height: 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+/* Scroller dọc RIÊNG (0.9.8): overflow-x:hidden tường minh → KHÔNG bao giờ
+   là ứng viên pan ngang (Chrome luôn bỏ qua, cử chỉ ngang đi thẳng vào
+   pager); overflow-y:auto = cuộn nội dung trang. Nếu để .vp-page tự cuộn
+   (overflow-y:auto → overflow-x tính thành auto) thì Chrome hết ứng viên
+   dọc trên trang ngắn sẽ pan NHẦM pager ngang (D1 p45-real-touch). */
+.vp-scroll {
+  height: 100%;
+  /* +3rem: đảm bảo LUÔN có range dọc THẬT (1px không đủ neo fling nhanh —
+     T2 p45-real-touch: Chrome bỏ qua scroller range~0 và chọn pager → vuốt
+     dọc trên trang ngắn pan NHẦM pager ngang). 3rem slack vô hình, fling dọc
+     hấp thụ hết trong đó, overscroll-behavior:contain chặn chaining. */
+  min-height: calc(100% + 3rem);
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  /* flex column: .fab-wrap margin-top:auto đẩy FAB xuống đáy khi trang ngắn */
+  display: flex;
+  flex-direction: column;
+  padding-bottom: calc(var(--nav-height) + env(safe-area-inset-bottom) + 0.75rem);
+}
+/* Tab Lịch: chặn pager cuộn ngang cho cử chỉ bắt đầu trên trang Lịch
+   (touch-action giao cắt dọc chuỗi hit-test) → vuốt ngang trên Lịch vẫn là
+   ĐỔI KỲ (JS swipe giữ nguyên); vuốt dọc vẫn cuộn nội bộ bình thường. */
+.vp-page-calendar { touch-action: pan-y; }
+
+/* Trang ngoài pager (/tools): cuộn nội bộ như .vp-page. */
 .page {
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   padding-bottom: calc(var(--nav-height) + env(safe-area-inset-bottom) + 0.75rem);
 }
 
@@ -825,11 +880,25 @@ body {
 
 /* ===================== PHASE 3 — EVENTS / REMINDERS / TASKS ===================== */
 
-/* FAB */
+/* FAB — sticky trong .vp-scroll (KHÔNG position:fixed: fixed nằm ngoài cây
+   scroll của Chrome → vuốt bắt đầu trên FAB chết, không pan được pager).
+   Chỉ hiện FAB của trang active (5 trang mounted song song trong pager). */
+.vp-page:not(.vp-active) .fab-wrap {
+  visibility: hidden;
+  pointer-events: none;
+}
+.fab-wrap {
+  position: sticky;
+  bottom: calc(var(--nav-height) + env(safe-area-inset-bottom) + 0.75rem);
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 max(1rem, env(safe-area-inset-right));
+  margin-top: auto;
+  z-index: 40;
+  pointer-events: none;
+}
 .fab {
-  position: fixed;
-  right: max(1rem, env(safe-area-inset-right));
-  bottom: calc(4.6rem + env(safe-area-inset-bottom));
+  pointer-events: auto;
   width: 3.5rem;
   height: 3.5rem;
   border-radius: 50%;
@@ -852,6 +921,8 @@ body {
   background: rgba(15, 23, 42, 0.45);
   z-index: 60;
   display: flex;
+  /* Chặn pager cuộn ngang khi sheet mở (vuốt trên backdrop không được đổi tab) */
+  touch-action: pan-y;
   align-items: flex-end;
   animation: fadeIn 0.15s ease;
 }
@@ -998,9 +1069,10 @@ body {
    hit-test) → không touchcancel → swipe ăn ở MỌI vị trí (kể cả lệch chéo).
    pan-y giữ để cho phép cuộn NỘI BỘ panel/grid khi chúng tràn. */
 .cal-page {
-  /* .page padding-bottom = nav + safe + 0.75rem → thân nằm gọn phía trên nav */
-  height: calc(100vh - var(--nav-height) - env(safe-area-inset-bottom) - 0.75rem);
-  height: calc(100dvh - var(--nav-height) - env(safe-area-inset-bottom) - 0.75rem);
+  /* Flex item của .vp-scroll (đi cùng .fab-wrap sticky phía sau): chiếm phần
+     còn lại — thân nằm gọn phía trên nav, FAB luôn thấy được. */
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1218,6 +1290,7 @@ body {
 }
 .panel-head { display: flex; flex-direction: column; gap: 0.1rem; }
 .panel-date { font-weight: 700; color: var(--text, #0f172a); }
+.touch-diag-head { font-weight: 700; color: var(--text, #0f172a); }
 .panel-lunar { font-size: 0.82rem; color: var(--text-sub, #64748b); }
 .panel-empty { font-size: 0.85rem; color: var(--text-sub, #64748b); padding: 0.25rem 0; }
 

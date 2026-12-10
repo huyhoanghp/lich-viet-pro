@@ -13,7 +13,7 @@ const { chromium } = require('C:/Users/NGUYEN HUY HOANG/AppData/Local/npm-cache/
   await page.waitForTimeout(1200);
 
   // EVT-LIVE-01: FAB hiển thị trên trang Lịch
-  const fab = page.locator('.fab');
+  const fab = page.locator('.vp-active .fab');
   check('EVT-LIVE-01', 'FAB hiển thị', (await fab.count()) === 1);
 
   // EVT-LIVE-02: tap FAB → Event Editor mở với các section
@@ -29,8 +29,8 @@ const { chromium } = require('C:/Users/NGUYEN HUY HOANG/AppData/Local/npm-cache/
   await page.waitForTimeout(600);
   await page.getByRole('tab', { name: 'Ngày' }).click();
   await page.waitForTimeout(500);
-  const dayEvents = await page.locator('.event-item').count();
-  const hasEvent = await page.locator('.event-item', { hasText: 'Họp live test' }).count();
+  const dayEvents = await page.locator('.day-view .event-item').count();
+  const hasEvent = await page.locator('.day-view .event-item', { hasText: 'Họp live test' }).count();
   check('EVT-LIVE-03', 'Sự kiện vừa tạo hiện trong DayView', dayEvents >= 1 && hasEvent === 1, `events=${dayEvents}`);
 
   // EVT-LIVE-04: sự kiện lặp hằng ngày → chấm event trên Month grid (compact mặc định)
@@ -42,7 +42,7 @@ const { chromium } = require('C:/Users/NGUYEN HUY HOANG/AppData/Local/npm-cache/
   // EVT-LIVE-05: EventDetail mở khi tap sự kiện trong DayView
   await page.getByRole('tab', { name: 'Ngày' }).click();
   await page.waitForTimeout(400);
-  await page.locator('.event-item').first().click();
+  await page.locator('.day-view .event-item').first().click();
   await page.waitForTimeout(400);
   const detailTitle = await page.locator('.sheet-title').innerText().catch(() => '');
   check('EVT-LIVE-05', 'EventDetailSheet mở', /Chi tiết sự kiện/.test(detailTitle), detailTitle);
@@ -50,7 +50,7 @@ const { chromium } = require('C:/Users/NGUYEN HUY HOANG/AppData/Local/npm-cache/
   await page.waitForTimeout(300);
 
   // EVT-LIVE-06: tạo sự kiện âm lịch (rằm tháng Giêng = 03/03/2026 dương) → hiện đúng ngày
-  await page.locator('.fab').click();
+  await page.locator('.vp-active .fab').click();
   await page.waitForTimeout(400);
   await page.locator('.sheet input.input').first().fill('Rằm tháng Giêng test');
   // chuyển sang Âm lịch
@@ -91,7 +91,7 @@ const { chromium } = require('C:/Users/NGUYEN HUY HOANG/AppData/Local/npm-cache/
   await page.waitForTimeout(800);
   await page.getByRole('tab', { name: 'Ngày' }).click();
   await page.waitForTimeout(500);
-  const eventAfterReload = await page.locator('.event-item', { hasText: 'Họp live test' }).count();
+  const eventAfterReload = await page.locator('.day-view .event-item', { hasText: 'Họp live test' }).count();
   check('EVT-LIVE-08', 'Dữ liệu giữ nguyên sau reload (IndexedDB)', taskAfterReload === 1 && eventAfterReload === 1, `task=${taskAfterReload} event=${eventAfterReload}`);
 
   const pass = results.filter((r) => r.ok).length;

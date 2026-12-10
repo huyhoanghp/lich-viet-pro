@@ -1,20 +1,53 @@
-import { useEffect } from 'react';
-import { Outlet } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { BottomNav } from '../components/BottomNav';
 import { ReloadPrompt } from '../components/ReloadPrompt';
 import { ReminderToasts } from '../components/ReminderToasts';
 import { startReminderScheduler } from '../features/reminders/reminderEngine';
 import { installAutoSync, syncNowSilent } from '../features/sync/syncBridge';
-import { useTabSwipe } from './useTabSwipe';
+import { DashboardPage } from '../features/dashboard/DashboardPage';
+import { CalendarPage } from '../features/calendar/CalendarPage';
+import { TasksPage } from '../features/tasks/TasksPage';
+import { AgendaPage } from '../features/agenda/AgendaPage';
+import { SettingsPage } from '../features/settings/SettingsPage';
+import { TAB_ORDER, inPager, snapIndex } from './viewpager';
 
 /**
- * App shell mobile-first: nội dung + bottom navigation + FAB (trong page)
- * + Reminder Engine (tick 30s khi app mở; phục hồi nhắc quá hạn khi mở lại)
- * + Auto-sync Google (silent, chỉ khi đã có token còn hạn — không popup tự nhiên)
- * + Vuốt ngang chuyển tab trên Home/Việc/Agenda/Cài đặt (tab Lịch giữ cử chỉ riêng).
+ * App shell mobile-first: ViewPager native (5 tab cạnh nhau, scroll-snap) +
+ * bottom navigation + Reminder Engine + Auto-sync Google.
+ *
+ * 0.9.8 (LOG #031/#032): BỎ tab-swipe JS (useTabSwipe) — dữ liệu TouchDiagnostic
+ * trên máy ND (0.9.7) chứng minh Chrome Android chiếm cử chỉ trên mọi bề mặt
+ * cuộn được; JS chỉ nhận sự kiện khi bề mặt không cuộn. Giờ Chrome tự phân
+ * tuyến ngang/dọc trong .viewpager: vuốt ngang Ở BẤT KỲ VỊ TRÍ NÀO = kéo
+ * pager (native, GPU), cuộn dọc = cuộn nội dung trang. Tab Lịch chặn pager
+ * ngang bằng touch-action:pan-y (.vp-page-calendar) để giữ cử đổi kỳ riêng.
+ * 5 trang mounted song song → giữ nguyên trạng thái khi chuyển tab.
  */
+const PAGER_PAGES: Record<(typeof TAB_ORDER)[number], React.JSX.Element> = {
+  '/': <DashboardPage />,
+  '/calendar': <CalendarPage />,
+  '/tasks': <TasksPage />,
+  '/agenda': <AgendaPage />,
+  '/settings': <SettingsPage />,
+};
+
+const PAGE_CLASS: Record<(typeof TAB_ORDER)[number], string> = {
+  '/': 'vp-page-home',
+  '/calendar': 'vp-page-calendar',
+  '/tasks': 'vp-page-tasks',
+  '/agenda': 'vp-page-agenda',
+  '/settings': 'vp-page-settings',
+};
+
+/** Debounce settle pager → navigate (module-level: app đơn thể). */
+let settleTimer: number | null = null;
+
 export function AppShell(): React.JSX.Element {
-  const tabSwipe = useTabSwipe();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const pagerRef = useRef<HTMLDivElement | null>(null);
+  const pagerActive = inPager(pathname);
 
   useEffect(() => {
     installAutoSync();
@@ -74,12 +107,59 @@ export function AppShell(): React.JSX.Element {
     };
   }, []);
 
+  /** Route → vị trí pager (instant; mount/deep-link/nav-click đều khớp ngay). */
+  useEffect(() => {
+    const el = pagerRef.current;
+    if (!el) return;
+    const idx = (TAB_ORDER as readonly string[]).indexOf(pathname);
+    if (idx < 0) return;
+    el.scrollTo({ left: idx * el.clientWidth, behavior: 'auto' });
+  }, [pathname]);
+
+  /** Xoay/khác bề rộng: đưa pager về đúng trang hiện tại. */
+  useEffect(() => {
+    const onResize = (): void => {
+      const el = pagerRef.current;
+      if (!el) return;
+      const idx = (TAB_ORDER as readonly string[]).indexOf(pathname);
+      if (idx < 0) return;
+      el.scrollTo({ left: idx * el.clientWidth, behavior: 'auto' });
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [pathname]);
+
+  /** Pager ngừng cuộn (snap xong) → đồng bộ route bằng replace (không đè history). */
+  const onPagerScroll = (e: React.UIEvent<HTMLDivElement>): void => {
+    const el = e.currentTarget;
+    if (settleTimer !== null) window.clearTimeout(settleTimer);
+    settleTimer = window.setTimeout(() => {
+      settleTimer = null;
+      const idx = snapIndex(el.scrollLeft, el.clientWidth, TAB_ORDER.length);
+      const target: string = TAB_ORDER[idx];
+      if (target && target !== pathname) navigate(target, { replace: true });
+    }, 140);
+  };
+
   return (
     <>
-      <div className="app-shell" {...tabSwipe}>
-        <div className="page">
-          <Outlet />
-        </div>
+      <div className="app-shell">
+        {pagerActive ? (
+          <div className="viewpager" ref={pagerRef} onScroll={onPagerScroll}>
+            {TAB_ORDER.map((p) => (
+              <div
+                key={p}
+                className={`vp-page ${PAGE_CLASS[p]}${p === pathname ? ' vp-active' : ''}`}
+              >
+                <div className="vp-scroll">{PAGER_PAGES[p]}</div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="page">
+            <Outlet />
+          </div>
+        )}
         <BottomNav />
       </div>
       <ReminderToasts />

@@ -172,7 +172,7 @@ async function main() {
     // ==== P41-12 (V4 regression hình 2 ND): chip tên DÀI không được phép lệch cột ====
     await page.locator('.btn-today').click(); // về hôm nay (anchor đã trôi sau P41-10)
     await sleep(400);
-    await page.locator('.fab').click();
+    await page.locator('.vp-active .fab').click();
     await sleep(500);
     await page.locator('.sheet input.input').first().fill('Họp dự án kéo dài tên rất dài để thử nghiệm chip không phá vỡ kích thước ô lịch');
     await page.locator('.sheet-actions .btn.primary').click();

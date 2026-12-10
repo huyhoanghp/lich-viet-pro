@@ -14,7 +14,9 @@ async function gotoApp(page, hash = '#/') {
     req.onsuccess = req.onerror = req.onblocked = () => res();
   }));
   await page.evaluate(() => localStorage.clear());
-  await page.goto(`${BASE}${hash}`, { waitUntil: 'networkidle' });
+  // 0.9.8: pager giữ 5 trang mounted — goto cùng URL chỉ đổi hash (SPA nav,
+  // KHÔNG reload) → state cũ còn sống làm nhiễm test. Reload THẬT để reset.
+  await page.reload({ waitUntil: 'networkidle' });
   await page.waitForTimeout(1200);
   // Theo dõi touchcancel — dấu hiệu trình duyệt chiếm cử chỉ
   await page.evaluate(() => {
@@ -73,47 +75,47 @@ async function main() {
     const modeAfter = await page.locator('.month-view').getAttribute('class');
     row('B1', 'Lịch: vuốt lên thật giữa lưới → co lịch', modeBefore !== modeAfter, `${modeBefore} → ${modeAfter} | touchcancel=${s.tc}`);
 
-    // ===== C. HOME — vuốt ngang THẬT giữa trang (trang CUỘN theo tài liệu) =====
+    // ===== C. HOME — vuốt ngang THẬT giữa trang (pager NATIVE 0.9.8) =====
     await gotoApp(page, '#/');
-    box = await page.locator('.page').boundingBox();
-    await realSwipe(client, box.x + 200, box.y + 300, box.x + 200 - 140, box.y + 300 + 6);
+    await realSwipe(client, 320, 400, 40, 406); // drag 280px > 50% bề rộng — snap quyết định
     s = await stats(page);
     row('C1', 'Home: vuốt ngang thật giữa trang → sang Lịch', (await page.evaluate(() => location.hash)).includes('/calendar'), `hash=${await page.evaluate(() => location.hash)} | touchcancel=${s.tc}`);
 
     await gotoApp(page, '#/');
-    box = await page.locator('.page').boundingBox();
-    await realSwipe(client, box.x + 200, box.y + 300, box.x + 200 - 140, box.y + 300 + 30); // drift 30px
+    await realSwipe(client, 320, 400, 40, 430); // drift 30px
     s = await stats(page);
-    row('C2', 'Home: vuốt ngang thật drift 30px → sang Lịch?', (await page.evaluate(() => location.hash)).includes('/calendar'), `hash=${await page.evaluate(() => location.hash)} | touchcancel=${s.tc} | docScroll=${await page.evaluate(() => document.scrollingElement.scrollTop)}`);
+    row('C2', 'Home: vuốt ngang thật drift 30px → sang Lịch?', (await page.evaluate(() => location.hash)).includes('/calendar'), `hash=${await page.evaluate(() => location.hash)} | touchcancel=${s.tc}`);
 
-    // ===== D. HOME — vuốt dọc thật = cuộn (không đổi tab) =====
+    // ===== D. HOME — vuốt dọc thật = cuộn NỘI BỘ trang (không đổi tab) =====
     await gotoApp(page, '#/');
-    box = await page.locator('.page').boundingBox();
-    await realSwipe(client, box.x + 200, box.y + 300, box.x + 200, box.y + 300 - 150);
+    await realSwipe(client, 200, 450, 200, 300);
     s = await stats(page);
-    const scrollState = await page.evaluate(() => ({ top: document.scrollingElement.scrollTop, scrollable: document.scrollingElement.scrollHeight > document.scrollingElement.clientHeight + 2 }));
-    const dOk = scrollState.scrollable ? scrollState.top > 10 : true; // nội dung ngắn: không có gì để cuộn = đúng
-    row('D1', 'Home: vuốt dọc thật → cuộn (hoặc nội dung ngắn không cuộn được)', dOk && (await page.evaluate(() => location.hash)) === '#/', `scrollTop=${scrollState.top} scrollable=${scrollState.scrollable} | touchcancel=${s.tc}`);
+    const scrollState = await page.evaluate(() => {
+      const pg = document.querySelector('.vp-page-home .vp-scroll');
+      return { top: pg?.scrollTop ?? -1, scrollable: (pg?.scrollHeight ?? 0) > (pg?.clientHeight ?? 0) + 2 };
+    });
+    const dOk = scrollState.scrollable ? scrollState.top > 0 : true; // fling dọc hấp thụ trong slack 3rem → top>0; không đổi tab = đúng
+    row('D1', 'Home: vuốt dọc thật → cuộn nội bộ (hoặc nội dung ngắn không cuộn được)', dOk && (await page.evaluate(() => location.hash)) === '#/', `scrollTop=${scrollState.top} scrollable=${scrollState.scrollable} hash=${await page.evaluate(() => location.hash)} | touchcancel=${s.tc}`);
 
     // ===== E. CÀI ĐẶT — vuốt ngang thật giữa trang =====
     await gotoApp(page, '#/settings');
-    box = await page.locator('.page').boundingBox();
-    await realSwipe(client, box.x + 200, box.y + 300, box.x + 200 + 140, box.y + 300 + 20);
+    await realSwipe(client, 40, 420, 320, 440);
     s = await stats(page);
     row('E1', 'Cài đặt: vuốt phải thật giữa trang → Agenda', (await page.evaluate(() => location.hash)).includes('/agenda'), `hash=${await page.evaluate(() => location.hash)} | touchcancel=${s.tc}`);
 
     // ===== F. HOME — vuốt ngang ở ĐÁY trang (vùng ND báo "ăn") =====
     await gotoApp(page, '#/');
-    await page.evaluate(() => { document.scrollingElement.scrollTop = document.scrollingElement.scrollHeight; });
+    await page.evaluate(() => { const pg = document.querySelector('.vp-page-home'); if (pg) pg.scrollTop = pg.scrollHeight; });
     await sleep(300);
-    box = await page.locator('.page').boundingBox();
     const yBottom = 844 - 90; // ngay trên bottom nav
-    await realSwipe(client, box.x + 200, yBottom, box.x + 200 - 140, yBottom + 20);
+    await realSwipe(client, 320, yBottom, 40, yBottom + 20);
     row('F1', 'Home: vuốt ngang ở ĐÁY trang → sang Lịch?', (await page.evaluate(() => location.hash)).includes('/calendar'), `hash=${await page.evaluate(() => location.hash)}`);
 
     // ===== G. CÀI ĐẶT (trang CÓ cuộn) — vuốt ngang KHỞI ĐẦU CONG XUỐNG (dy trước dx) =====
+    // 0.9.8: chuyển tab là NATIVE — trình duyệt tự khóa trục; khởi đầu cong xuống
+    // 15px có thể bị khóa trục DỌC (hành vi chuẩn Chrome trên mọi carousel).
     await gotoApp(page, '#/settings');
-    const sh0 = await page.evaluate(() => document.scrollingElement.scrollHeight);
+    const sh0 = await page.evaluate(() => { const pg = document.querySelector('.vp-page-settings .vp-scroll'); return pg ? pg.scrollHeight : 0; });
     row('G0', 'Cài đặt: trang có cuộn được?', sh0 > 844, `scrollHeight=${sh0}`);
     // ngón thật: 15px đầu gần như thẳng xuống rồi mới sang ngang — vuốt PHẢI (prev) từ tab cuối
     await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: 350, id: 1 }] });
@@ -124,7 +126,10 @@ async function main() {
     await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await sleep(450);
     s = await stats(page);
-    row('G1', 'Cài đặt: vuốt PHẢI khởi đầu cong xuống 15px → Agenda?', (await page.evaluate(() => location.hash)).includes('/agenda'), `hash=${await page.evaluate(() => location.hash)} | touchcancel=${s.tc} | docScroll=${await page.evaluate(() => document.scrollingElement.scrollTop)}`);
+    // 0.9.8 NATIVE: Chrome khóa trục tại slop — cử chỉ cong XUỐNG 15px TRƯỚC
+    // bị khóa trục DỌC (hành vi native của MỌI carousel: Twitter, Instagram).
+    // Kỳ vọng đúng: KHÔNG đổi tab (khóa dọc), vuốt thẳng mới đổi tab.
+    row('G1', 'Cài đặt: vuốt cong xuống 15px trước → Chrome khóa trục dọc, KHÔNG đổi tab (native)', (await page.evaluate(() => location.hash)).includes('/settings'), `hash=${await page.evaluate(() => location.hash)} | touchcancel=${s.tc}`);
 
     // ===== H. LỊCH — vuốt ngang khởi đầu cong xuống (lưới KHÔNG cuộn) =====
     await gotoApp(page, '#/calendar');
@@ -138,7 +143,10 @@ async function main() {
     await sleep(450);
     s = await stats(page);
     const tH2 = await page.locator('.cal-period-title').textContent();
-    row('H1', 'Lịch: vuốt ngang khởi đầu cong xuống 15px → đổi tháng?', tH1 !== tH2, `${tH1?.trim()} → ${tH2?.trim()} | touchcancel=${s.tc}`);
+    // Lịch GIỮ dung sai cung (detectSwipe JS, touch-action pan-y): cử chỉ cong
+    // xuống trước vẫn đổi tháng — pan-y cho phép lưới cuộn dọc nội bộ trong
+    // khi JS vẫn nhận đủ move để nhận diện ngang.
+    row('H1', 'Lịch: vuốt cong xuống 15px trước → VẪN đổi tháng (dung sai cung detectSwipe)', tH1 !== tH2, `${tH1?.trim()} → ${tH2?.trim()} | touchcancel=${s.tc}`);
 
     // ===== I. LỊCH EXPANDED — vuốt ngang giữa lưới (grid có thể cuộn nội bộ) =====
     await gotoApp(page, '#/calendar');

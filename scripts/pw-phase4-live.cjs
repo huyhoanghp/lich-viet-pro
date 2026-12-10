@@ -146,7 +146,7 @@ async function main() {
   // LIVE-2: tạo sự kiện local → push lên Google
   await navTo(page, '/calendar');
   await page.waitForTimeout(400);
-  await page.locator('.fab').click();
+  await page.locator('.vp-active .fab').click();
   await page.waitForTimeout(400);
   await page.locator('.sheet input.input').first().fill(TITLE);
   await page.locator('.sheet-actions .btn.primary').click();
@@ -188,7 +188,7 @@ async function main() {
     // fallback: agenda
     await navTo(page, '/agenda');
     await page.waitForTimeout(600);
-    const agItem = page.locator('.event-item', { hasText: TITLE }).first();
+    const agItem = page.locator('.vp-active .event-item', { hasText: TITLE }).first();
     await agItem.click();
   } else {
     await todayItem.click();

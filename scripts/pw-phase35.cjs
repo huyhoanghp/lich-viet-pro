@@ -13,7 +13,7 @@ const { chromium } = require('C:/Users/NGUYEN HUY HOANG/AppData/Local/npm-cache/
   await page.waitForTimeout(1200);
 
   // Tạo sự kiện nền cho test (context mới = IndexedDB rỗng)
-  await page.locator('.fab').click();
+  await page.locator('.vp-active .fab').click();
   await page.waitForTimeout(500);
   await page.locator('.sheet input.input').first().fill('Họp live 35');
   await page.locator('.sheet-actions .btn.primary').click();
@@ -79,7 +79,7 @@ const { chromium } = require('C:/Users/NGUYEN HUY HOANG/AppData/Local/npm-cache/
   check('EVT35-LIVE-04c', 'Vuốt nhẹ xuống từ strip → tháng gọn', reExpanded === 1);
 
   // EVT35-LIVE-05: editor → picker lặp mở với đủ 8 lựa chọn (ND #3, #4)
-  await page.locator('.fab').click();
+  await page.locator('.vp-active .fab').click();
   await page.waitForTimeout(500);
   await page.locator('.picker-button', { hasText: /một lần|Lặp lại/ }).first().click();
   await page.waitForTimeout(400);

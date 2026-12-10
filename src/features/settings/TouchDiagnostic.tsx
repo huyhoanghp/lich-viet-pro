@@ -84,7 +84,9 @@ export function TouchDiagnostic(): React.JSX.Element {
 
   return (
     <div className="card touch-diag">
-      <div className="panel-date">{t('settings.touchDiag.title')}</div>
+      {/* KHÔNG dùng .panel-date (của panel Lịch) — 0.9.8 mount 5 trang song
+          song, class trùng làm E2E đếm sai (P41-06). */}
+      <div className="touch-diag-head">{t('settings.touchDiag.title')}</div>
       <div
         className="touch-diag-area"
         onTouchStart={onTrack('start')}

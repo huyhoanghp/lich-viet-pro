@@ -9,6 +9,7 @@
  */
 
 import { db } from '../../db/db';
+import { notifyEventsChanged } from '../events/eventService';
 import type {
   CalendarEvent,
   CalendarSource,
@@ -766,6 +767,9 @@ export async function syncAll(token: string, opts: SyncAllOptions = {}): Promise
     result.pushed = push.processed;
     result.failed += push.failed;
   }
+  // 0.9.8: 5 trang mounted song song trong pager — sync ghi thẳng vào DB
+  // (không qua eventService) nên phải phát sự kiện để các trang ẩn nạp lại.
+  notifyEventsChanged();
   return result;
 }
 
