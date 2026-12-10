@@ -615,6 +615,41 @@
 
 **Trạng thái:** REPORTED — chờ ND: đóng app mở lại (autoUpdate nhận 0.9.5) → nghiệm thu: (1) vuốt ngang Home/Việc/Agenda/Cài đặt chuyển tab; (2) Tuần vuốt xuống không còn nhảy Tháng; (3) ngày nhiều sự kiện: panel gọn ≤42%, tự cuộn, lịch luôn nhìn thấy; (4) header Lịch gọn, nhiều không gian hơn cho lưới.
 
+### LOG #027 — 2026-12-10
+
+**Người gửi:** ND
+
+**Loại tương tác:** Phản hồi — lỗi còn tồn tại
+
+**Nội dung ND:** "Vẫn chưa sửa khu vực nhận cảm ứng (thao tác vuốt) — hiện tại chỉ có tác dụng ở khu vực dưới cùng của giao diện ứng dụng. Kiểm tra và báo cáo."
+
+**Trạng thái:** ACKNOWLEDGED — Agent kiểm tra chuyên sâu, xem LOG #028.
+
+### LOG #028 — 2026-12-10
+
+**Người gửi:** Agent
+
+**Loại tương tác:** Báo cáo kiểm tra + fix gốc v0.9.6 (deploy #14)
+
+**Phương pháp mới — lần đầu test QUA PIPELINE CỬ CHỈ THẬT của Chrome:** toàn bộ E2E trước nay dùng synthetic `dispatchEvent` (không đi qua bộ nhận diện cử chỉ của trình duyệt — scroll-claim/touchcancel/direction-lock chưa từng được kiểm chứng). Script mới `pw-real-touch.cjs` dùng **CDP `Input.dispatchTouchEvent`** (input thật, nhiều bước move 16ms như ngón tay).
+
+**Kết quả kiểm tra trên 0.9.5 — TÁI HIỆN ĐƯỢC LỖI ND:**
+
+| Vụ | Kết quả 0.9.5 |
+|---|---|
+| Vuốt ngang THẲNG giữa trang (mọi tab, drift 6–30px) | ✓ ăn hết (A1/A2/C1/C2/E1/F1/I1) |
+| **Vuốt ngang KHỞI ĐẦU CONG XUỐNG 15px** (dy trước dx — kiểu ngón thật rất phổ biến) | ✗ **CHẾT HOÀN TOÀN** — cả tab cuộn được lẫn tab Lịch (G1/H1), touchcancel=0 |
+
+**Nguyên nhân gốc (không phải trình duyệt, không phải layout — là useSwipe của app):** lock trục sớm `LOCK_PX = 14px`: bước move đầu tiên dy=15 > 14 trong khi dx=2 → **chốt trục DỌC sai ngay lập tức** → ngưỡng dọc 70px không bao giờ đạt (ý đồ là ngang) → cử chỉ chết. E2E cũ không bắt được vì synthetic swipe đi THẲNG (dx trội từng bước). Trên máy thật, ngón khởi đầu vuốt ngang gần như luôn "cong" xuống 10–20px → chết → ND cảm nhận "vuốt chỉ ăn ở vùng nào mình hay vuốt phẳng" (dải dưới cùng).
+
+**Fix (v0.9.6):** bỏ lock trục sớm hoàn toàn — logic mới trong `detectSwipe()` (hàm thuần, test được): trục chỉ "thắng" khi **vượt ngưỡng hành động VÀ trội trục kia** (ngang: |dx|≥40 & |dx|≥|dy|; dọc: |dy|≥70 & |dy|>|dx|). Cử chỉ cong đầu vẫn ăn đúng ý đồ cuối; chống kích 2 hướng giữ nguyên qua cờ `fired` (1 cử chỉ = 1 hành động).
+
+**Kiểm chứng:** unit **96/96** (thêm SWIPE-01..04: vuốt cong đầu 15px → vẫn ngang); **real-touch 11/12** (G1+H1 giờ PASS — D1 "fail" là đúng hành vi: Home không có gì để cuộn); E2E synthetic full **67/67** (pw-phase2 7, phase3 8, phase35 10, phase4 9, phase41 18, phase44 10, audit36 5); lint 0 error; build PASS.
+
+**Bài học (B-11):** synthetic `dispatchEvent` KHÔNG đi qua gesture pipeline của trình duyệt — mọi test cử chỉ bắt buộc phải dùng CDP `Input.dispatchTouchEvent` (script `scripts/pw-real-touch.cjs`); và với cử chỉ 2 trục, KHÔNG lock trục theo ngưỡng nhỏ — hãy để NGƯỠNG HÀNH ĐỘNG + độ trội tương đối quyết định.
+
+**Trạng thái:** REPORTED — chờ ND: đóng app mở lại (autoUpdate nhận 0.9.6) → kiểm tra lại: vuốt ngang/dọc ở MỌI vị trí, MỌI tab, kể cả vuốt hơi cong. Nếu vẫn có vấn đề: cho Agent biết (1) tab nào, (2) vuốt hướng nào, (3) kỳ vọng gì xảy ra.
+
 ## 5. Báo cáo thực hiện theo từng Phase
 
 ### PHASE 0 — DISCOVERY & PROJECT SETUP
@@ -1293,6 +1328,15 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | Bundle | index-CCFkrHeh.js — xác minh live: "0.9.5" + TAB_ORDER `[`/`,`/calendar`,`/tasks`,`/agenda`,`/settings`]` + gate `closest`; CSS `.cal-period-title` + panel `max-height: 42%` |
 | Ghi chú | autoUpdate: ND đóng app mở lại → "Phiên bản" = 0.9.5 |
 
+### Deploy #14 — 2026-12-10 (Phase 4.5 — v0.9.6)
+
+| Hạng mục | Giá trị |
+|---|---|
+| Commit | fix useSwipe: bỏ lock trục sớm (LOCK_PX) — detectSwipe theo ngưỡng hành động + độ trội (vuốt cong đầu 15px vẫn ăn) + pw-real-touch.cjs (CDP Input.dispatchTouchEvent) |
+| CI | (điền sau push) |
+| URL | https://huyhoanghp.github.io/lich-viet-pro/ — HTTP 200 |
+| Ghi chú | autoUpdate: ND đóng app mở lại → "Phiên bản" = 0.9.6 |
+
 ## 9. Known Issues
 
 | ID | Mô tả | Mức độ | Ảnh hưởng | Hướng xử lý | Trạng thái |
@@ -1313,14 +1357,14 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 
 ## 10. Working Checkpoint
 
-- **Phase hiện tại:** **PHASE 4.4 — COMPLETED, chờ ND nghiệm thu** (LOG #025 ND duyệt → LOG #026 triển khai v0.9.5 deploy #13: P-A swipe chuyển tab, P-B bỏ Tuần→Tháng, P-C trần panel, P-D header 2 hàng).
+- **Phase hiện tại:** **PHASE 4.5 — COMPLETED, chờ ND nghiệm thu** (LOG #027 ND báo swipe vẫn chết → LOG #028 kiểm tra bằng CDP real-touch pipeline, tìm ra root cause: lock trục sớm trong useSwipe → fix v0.9.6 deploy #14). Phase 4.4 (v0.9.5) trước đó đã triển khai P-A…P-D.
 - **Việc đã hoàn thành:** Phase 1–3.6 ACCEPTED; Phase 4 COMPLETED + LIVE TEST 9/9 (LOG #014); Phase 4.1 (LOG #016); Phase 4.2 (LOG #020 — silent re-auth, autoUpdate, scroll-gate, snooze fireAt); Phase 4.3 (LOG #022): **minmax(0,1fr)** chống lệch cột chip tên dài (bug hình 2 ND) + **trang Lịch cao cố định** (không cuộn tài liệu → bỏ gate — swipe mọi vị trí, hết vùng chết) + YearView bỏ double-swipe + week-num-head bỏ nhãn cắt "T"; 88/88 unit + 18/18 E2E + regression 39/39 PASS.
 - **Việc đang thực hiện:** Chờ ND nghiệm thu Phase 4.4 (0.9.5): (1) vuốt ngang chuyển tab trên Home/Việc/Agenda/Cài đặt; (2) Tuần vuốt xuống không nhảy Tháng; (3) panel ≤42% không che lịch; (4) header Lịch 2 hàng.
 - **Việc chưa thực hiện:** KI-011 (GIS timeout), KI-012 (Google Tasks), KI-006 (split series), Phase 5–7.
 - **File quan trọng:** `src/engines/{lunar,recurrence}/*`, `src/features/google/{gis,googleApi,mapping,rrule}.ts`, `src/features/sync/{syncEngine,syncBridge,materialize}.ts` (`syncAll(manual)`, `installAutoSync`, `toRfc3339`), `src/features/calendar/{CalendarPage,MonthView,useSwipe}.ts(x)` (swipe zone `.cal-body`, mode controlled), `src/features/events/eventService.ts` (materialize giữ state), `src/components/{ReloadPrompt,ReminderToasts}.tsx`, `src/db/*`, `src/i18n/*`, `scripts/pw-phase{2,3,35,4,41}.cjs`, `scripts/pw-audit36.cjs`, `chat_lich_viet.md`.
 - **Lệnh:** `npm run dev` / `npm test` / `npm run lint` / `npm run build`; E2E: `npx vite preview --port 4173` + `node scripts/pw-phase41.cjs` (+ phase2/3/35/4/audit36).
 - **Lưu ý kỹ thuật:** (1) KHÔNG dùng `Get-Content`/`Set-Content` PowerShell cho file source (dùng edit/write tool); (2) KHÔNG đặt `width:100%` cho phần tử có margin ngang; (3) token chuẩn `--text-1/--surface/...`; (4) key i18n động qua helper + `check-i18n-keys.cjs`; (5) upsertMapping khóa `lunarOccurrenceKey`; (6) token Google chỉ memory + sessionStorage; (7) schema không nâng version khi thêm cột không index; (8) `toRfc3339` bắt buộc cho mọi dateTime gửi Google; (9) syncQueue key `seq`, mappings key `id`; (10) Google xóa → `cancelled`; (11) test live phải unregister SW + clear caches; (12) **materialize job phải giữ state cũ khi id trùng** (B-3a); (13) **swipe kích trong touchmove + zone = thân trang** (B-4); (14) **queue có thể mất — sync khôi phục từ events.dirty** (B-3); (15) **version đọc `__APP_VERSION__` (vite define)** — không hardcode.
-- **BÀI HỌC PHASE 4.1–4.3 (B-x):** B-1 silent phải silent thật; B-2 put đè state = lặp hiệu ứng — giữ state bản ghi trùng id (kể cả fireAt snooze — B-2b); B-3 DB là nguồn sự thật, queue chỉ tối ưu; B-4 vùng nhận cử chỉ = toàn bộ vùng nhìn thấy + kích trong touchmove; B-5 giãn/co 1 trục, trục kia bất biến; B-6 stub không thay thiết bị thật — vòng ND chạy thật là cổng nghiệm thu; **B-7 giả thuyết phải kiểm chứng bằng dữ liệu ND trước khi chốt** (0.9.2 bác "bundle cũ" → tìm ra lỗi thật: touch-action none chặn cuộn + snooze fireAt); **B-8 `touch-action: none` trên vùng lớn = lấy cuộn của ND làm giá — cử chỉ dọc phải nhường cuộn theo vị trí**; **B-9 CSS `1fr` = `minmax(auto, 1fr)` — lưới nội dung động bắt buộc `minmax(0, 1fr)`, và test phải tái tạo đúng điều kiện lỗi của ND (tên dài)**; **B-10 trang cần swipe thì không được cuộn theo tài liệu — cuộc giành cử chỉ browser-scroll vs JS-gesture là gốc mọi "vùng chết vuốt" (0.9.2 touch-action:none → 0.9.3 gate → 0.9.4 fixed-height chấm dứt triệt để)**.
+- **BÀI HỌC PHASE 4.1–4.5 (B-x):** B-1 silent phải silent thật; B-2 put đè state = lặp hiệu ứng — giữ state bản ghi trùng id (kể cả fireAt snooze — B-2b); B-3 DB là nguồn sự thật, queue chỉ tối ưu; B-4 vùng nhận cử chỉ = toàn bộ vùng nhìn thấy + kích trong touchmove; B-5 giãn/co 1 trục, trục kia bất biến; B-6 stub không thay thiết bị thật — vòng ND chạy thật là cổng nghiệm thu; **B-7 giả thuyết phải kiểm chứng bằng dữ liệu ND trước khi chốt**; **B-8 `touch-action: none` trên vùng lớn = lấy cuộn của ND làm giá**; **B-9 CSS `1fr` = `minmax(auto, 1fr)` — lưới nội dung động bắt buộc `minmax(0, 1fr)`, và test phải tái tạo đúng điều kiện lỗi của ND**; **B-10 trang cần swipe thì không được cuộn theo tài liệu**; **B-11 synthetic dispatchEvent KHÔNG đi qua gesture pipeline của trình duyệt — test cử chỉ bắt buộc dùng CDP `Input.dispatchTouchEvent`; với cử chỉ 2 trục KHÔNG lock trục theo ngưỡng nhỏ — để ngưỡng hành động + độ trội tương đối quyết định (vuốt ngón thật khởi đầu luôn hơi cong)**.
 - **Công việc tiếp theo:** ND nghiệm thu Phase 4.2 (0.9.3) → Phase 5 (Pro features) hoặc polish KI-007/011.
 - **Quyết định đang chờ ND:** (1) Nghiệm thu Phase 4 + 4.1 + 4.2; (2) PWA install + Notification thiết bị thật (KI-004); (3) có cần Google Tasks sync (KI-012) không; (4) hướng đi: Phase 5 hay polish trước.
 
@@ -1342,3 +1386,4 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | 0.9.3 | 2026-12-09 | **Phase 4.2 — P-1…P-4 đã duyệt (LOG #017–#020):** silent re-auth khi cold start + retry 401 (pull Google tự động sau mọi lần mở app); PWA **autoUpdate + skipWaiting** (bản mới tự áp dụng, không phụ thuộc ND bấm — chấm dứt kẹt bundle cũ); swipe dọc gate theo scroll (đỉnh=giãn, đáy=co, giữa=cuộn — fix "kẹt cuộn" máy thật); materialize giữ fireAt job snoozed (EVT-SVC-12); 88/88 unit + 16/16 E2E + regression 39/39; deploy #11; bài học B-7/B-8 |
 | 0.9.4 | 2026-12-10 | **Phase 4.3 — 2 lỗi còn lại trên 0.9.3 (LOG #021/#022):** `repeat(7, minmax(0, 1fr))` + `min-width: 0` — chip sự kiện tên dài không còn phá vỡ đều cột (bug lộ qua ảnh ND; P41-12 regression 7 cột đều); **trang Lịch cao cố định** (`.cal-page` 100dvh−nav, panel/view tự cuộn trong) → bỏ gate top/bottom — swipe co/giãn/đổi kỳ ăn MỌI vị trí (hết "vùng chết" dải dưới cùng); YearView bỏ useSwipe riêng (hết double-fire nhảy 2 năm); week-num-head bỏ nhãn "T"; 88/88 unit + 18/18 E2E + regression 39/39; deploy #12; bài học B-9/B-10 |
 | 0.9.5 | 2026-12-10 | **Phase 4.4 — duyệt P-A…P-D (LOG #023–#026):** vuốt ngang **chuyển tab** trên Home/Việc/Agenda/Cài đặt (`useTabSwipe` + gate input/sheet; Lịch giữ riêng: ngang=đổi kỳ theo duyệt); **bỏ** vuốt xuống Tuần→Tháng; panel sự kiện **trần 42%** + tự cuộn + đệm FAB (không che lịch); header Lịch **2 hàng** (‹kỳ› + Hôm nay + 🔍 / seg) bỏ .cal-nav + caption — giải phóng ~70–100px; 92/92 unit (TABSWIPE-01..04) + 10/10 pw-phase44 + 18/18 pw-phase41 + regression 39/39; deploy #13 |
+| 0.9.6 | 2026-12-10 | **Phase 4.5 — tìm ra root cause thật của "vùng chết vuốt" (LOG #027/#028):** kiểm tra bằng CDP `Input.dispatchTouchEvent` (pipeline cử chỉ thật — lần đầu tiên, script `pw-real-touch.cjs`) tái hiện được lỗi ND: vuốt khởi đầu "cong" xuống 10–20px (kiểu ngón thật) bị **lock trục sớm (LOCK_PX 14px)** chốt nhầm trục dọc → cử chỉ chết. Fix: bỏ lock sớm — `detectSwipe()` chỉ bắn khi trục vượt ngưỡng hành động VÀ trội trục kia; 96/96 unit (SWIPE-01..04) + real-touch 11/12 + E2E 67/67; deploy #14; bài học B-11 |
