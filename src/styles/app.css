@@ -1184,6 +1184,18 @@ body {
 .form-error.ok { color: var(--accent, #2563eb); }
 .detail-line { color: var(--text-sub, #64748b); font-size: 0.9rem; overflow-wrap: anywhere; }
 
+/* Cloud backup section (Phase 5 — LOG #037) */
+.cloud-backup { gap: 0.2rem; }
+.cloud-config-row { flex-direction: column; align-items: stretch; gap: 0.5rem; }
+.cloud-config-row .input {
+  width: 100%; min-width: 0; font-size: 0.8rem;
+  font-family: ui-monospace, monospace; resize: vertical;
+}
+.cloud-actions { gap: 0.6rem; flex-wrap: wrap; }
+.cloud-actions .btn { flex: 1 1 auto; }
+.cloud-backup-row .cloud-backup-info { min-width: 0; font-size: 0.88rem; overflow-wrap: anywhere; }
+.cloud-note { margin: 0.5rem 0 0; }
+
 /* Reminder toasts */
 .reminder-stack {
   position: fixed;

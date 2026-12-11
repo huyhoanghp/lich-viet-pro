@@ -1,8 +1,8 @@
 {
   "name": "lich-viet-pro",
   "private": true,
-  "version": "0.9.11",
-  "description": "Lịch Việt Pro — Professional mobile-first PWA calendar with Vietnamese lunar calendar and Google Calendar two-way sync",
+  "version": "0.10.0",
+  "description": "Lá»‹ch Viá»‡t Pro â€” Professional mobile-first PWA calendar with Vietnamese lunar calendar and Google Calendar two-way sync",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -15,6 +15,7 @@
   "dependencies": {
     "@fontsource/be-vietnam-pro": "^5.2.8",
     "dexie": "^4.4.7",
+    "firebase": "^13.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.9.0"

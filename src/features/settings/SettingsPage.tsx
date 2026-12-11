@@ -14,6 +14,7 @@ import {
   type BackupFile,
 } from '../../db/backup';
 import { GoogleSyncSection } from './GoogleSyncSection';
+import { CloudBackupSection } from './CloudBackupSection';
 
 type Toast = { kind: 'ok' | 'err'; text: string } | null;
 
@@ -294,6 +295,9 @@ export function SettingsPage(): React.JSX.Element {
 
       <div className="section-label">{t('settings.group.google')}</div>
       <GoogleSyncSection />
+
+      <div className="section-label">{t('settings.group.cloud')}</div>
+      <CloudBackupSection />
 
       <div className="section-label">{t('settings.group.data')}</div>
       <div className="card settings-card">

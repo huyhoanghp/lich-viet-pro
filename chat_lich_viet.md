@@ -799,6 +799,31 @@
 
 **Trạng thái:** REPORTED — chờ ND nghiệm thu: Cài đặt sạch khung chẩn đoán; Lịch tháng lưới kín đến handle + panel sát nav; strip → panel chiếm toàn màn hình.
 
+### LOG #037 - 2026-12-11
+
+**Người gửi:** ND → Agent
+
+**Loại tương tác:** Yêu cầu tính năng mới — Phase 5
+
+**Nội dung ND:** "ND muốn dữ liệu nhập trên lịch được lưu trữ trên server (không mất khi hỏng đt). Lên kế hoạch thực hiện báo cáo phương án chờ ND duyệt. (Server Firebase)."
+
+**Báo cáo phương án (Agent):** 3 phương án — **A)** Firestore đồng bộ từng bản ghi realtime multi-device (đầy đủ nhất, ~2-3 phiên); **B)** Backup toàn bộ DB lên Firebase Storage (nhanh ~1 phiên, dùng lại pipeline backup JSON + checksum sẵn có); **C)** B trước → A sau. Kèm: tái dùng Google Cloud project hiện tại, đăng nhập tài khoản Google, rules theo uid, chi phí gói Spark miễn phí, phạm vi ~11/20 bảng (bỏ bảng vận hành thiết bị), SDK lazy-load.
+
+**ND duyệt (cùng ngày):** ✅ **Phương án C** (B trước — an toàn dữ liệu sớm nhất; nâng cấp A sau nếu cần multi-device) + ✅ **dùng lại Google Cloud project hiện tại** (Agent thực hiện cấu hình console theo ủy quyền như LOG #014).
+
+**Điều chỉnh kỹ thuật khi triển khai B (minh bạch, cùng UX đã báo):** bucket Cloud Storage MỚI từ 30/10/2024 bắt buộc gói Blaze (thẻ tín dụng) — trái cam kết "không cần thẻ". Chuyển đích backup sang **Firestore chunked** (chia file JSON <1MB/doc): Spark miễn phí đủ (1GiB + 50k đọc/20k ghi/ngày), không cần thẻ, và **đồng bộ công nghệ với Phương án A** (Firestore) — sau này nâng cấp không phải đổi hệ thống. Firebase Storage vẫn mở nếu sau này ND muốn gắn thẻ Blaze.
+
+**Kế hoạch được duyệt (Phase 5.1–5.3):**
+
+| Phần | Công việc | Nghiệm thu |
+|---|---|---|
+| 5.1 | Cài SDK Firebase (lazy-load) + module cấu hình (Settings DB `firebaseConfig` JSON + fallback env `VITE_FIREBASE_*` — cùng pattern Client ID Google) + Auth Google (popup; ẩn danh không đủ — uid ẩn danh chết theo máy, không khôi phục được) | Đăng nhập trong app được |
+| 5.2 | Service backup: tạo JSON (reuse backup v1 + SHA-256) → chunk → ghi `users/{uid}/backups/{id}` + tự động sau thay đổi (debounce ~30s) + danh sách/nhật ký backup | Xóa dữ liệu app → khôi phục nguyên vẹn |
+| 5.3 | UI Cài đặt card "Sao lưu đám mây" (dán config, kết nối/ngắt, backup ngay, danh sách, khôi phục) + E2E (Firebase Emulator — không cần console) + deploy | Đổi máy: đăng nhập → khôi phục đủ dữ liệu |
+| Console (cần ND) | Bật Firebase trong GCP project hiện tại + đăng ký Web app + bật Auth Google + tạo Firestore + rules | Config dán vào app / env build |
+
+**Trạng thái:** APPROVED — Phase 5.1–5.3 IN PROGRESS.
+
 ## 5. Báo cáo thực hiện theo từng Phase
 
 ### PHASE 0 — DISCOVERY & PROJECT SETUP

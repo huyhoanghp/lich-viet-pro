@@ -48,6 +48,10 @@ export interface AppSettings {
   defaultCalendarView: 'day' | 'week' | 'month' | 'year' | 'agenda';
   /** OAuth Client ID do ND tự tạo (§XV — không hardcode, không client secret) */
   googleClientId: string | null;
+  /** Firebase web config (JSON ND dán từ console) — Phase 5.1 LOG #037 */
+  firebaseConfig: string | null;
+  /** Tự động sao lưu đám mây sau thay đổi (mặc định bật) */
+  cloudAutoBackup: boolean;
   updatedAt: string;
 }
 
@@ -243,7 +247,7 @@ export interface BackupHistory {
   id: string;
   createdAt: string;
   /** 'manual' | 'pre-migration' | 'pre-import' */
-  reason: 'manual' | 'pre-migration' | 'pre-import';
+  reason: 'manual' | 'pre-migration' | 'pre-import' | 'cloud-auto' | 'cloud-manual' | 'pre-cloud-restore';
   schemaVersion: number;
   sizeBytes: number;
   /** JSON string của bản backup đầy đủ */

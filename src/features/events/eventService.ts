@@ -30,6 +30,7 @@ import {
 } from '../../engines/recurrence/lunar';
 import { lunar2Solar } from '../../engines/lunar';
 import { enqueueEvent } from '../sync/syncEngine';
+import { scheduleCloudBackup } from '../cloud/cloudBackup';
 
 const REMINDER_WINDOW_DAYS = 60;
 const EVENT_CHANGED_EVENT = 'lichviet:events-changed';
@@ -38,6 +39,7 @@ const EVENT_CHANGED_EVENT = 'lichviet:events-changed';
 export function notifyEventsChanged(): void {
   if (typeof window === 'undefined') return; // môi trường test/node
   window.dispatchEvent(new CustomEvent(EVENT_CHANGED_EVENT));
+  scheduleCloudBackup(); // Phase 5.2: auto backup đám mây sau mutation (debounce + dedupe)
 }
 
 export function onEventsChanged(cb: () => void): () => void {

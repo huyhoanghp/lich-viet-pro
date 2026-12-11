@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { DEFAULT_SETTINGS, db } from '../../db/db';
 import type { AppSettings } from '../../db/types';
+import { scheduleCloudBackup } from '../cloud/cloudBackup';
 import type { SettingsPatch } from './types';
 
 /**
@@ -87,6 +88,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       };
       await db.settings.put(updated);
       setSettings(updated);
+      scheduleCloudBackup();
     },
     [settings],
   );
