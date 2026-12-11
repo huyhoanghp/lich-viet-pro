@@ -376,6 +376,8 @@ export const en: Record<keyof typeof vi, string> = {
   'settings.touchDiag.checking': 'Checking…',
   'settings.touchDiag.checked': 'Checked. If a new version exists, the app reloads itself in ~2s.',
   'settings.touchDiag.noSw': 'Service Worker is not supported by this browser.',
+  'settings.touchDiag.global': 'App-wide gesture log (▶ start @ element + pager position · • drag · ■ release + pager before→after snap · ⚠CANCEL = browser claimed the gesture)',
+  'settings.touchDiag.globalEmpty': 'No gesture yet — swipe anywhere in the app (including outside this box).',
 
   'about.version': 'Version',
   'about.phase': 'Development phase',

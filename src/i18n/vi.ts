@@ -375,6 +375,8 @@ export const vi = {
   'settings.touchDiag.checking': 'Đang kiểm tra…',
   'settings.touchDiag.checked': 'Đã kiểm tra. Nếu có bản mới, app sẽ tự tải lại trong ~2 giây.',
   'settings.touchDiag.noSw': 'Trình duyệt không hỗ trợ Service Worker.',
+  'settings.touchDiag.global': 'Nhật ký cử chỉ toàn app (▶ bắt đầu @ phần tử + vị trí pager · • kéo · ■ nhả + pager trước→sau snap · ⚠HỦY = trình duyệt chiếm cử chỉ)',
+  'settings.touchDiag.globalEmpty': 'Chưa có cử chỉ nào — hãy vuốt bất kỳ đâu trong app (kể cả ngoài khung này).',
 
   'about.version': 'Phiên bản',
   'about.phase': 'Giai đoạn phát triển',

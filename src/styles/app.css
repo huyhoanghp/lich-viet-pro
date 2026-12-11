@@ -122,7 +122,10 @@ body {
   min-width: 100%;
   min-height: 0;
   scroll-snap-align: start;
-  scroll-snap-stop: always;
+  /* KHÔNG dùng scroll-snap-stop:always (0.9.9, p49-repro3): Chrome GIỮ động
+     năng fling tại snap point bị chặn và "hồi sinh" ở touchstart KẾ TIẾP —
+     cú vuốt sau bị giật ngược ~180px rồi snap về nhầm trang. Bỏ nó: fling
+     chạy tự nhiên rồi chết (flick mạnh có thể vắt 1 tab — hành vi chuẩn). */
 }
 /* Scroller dọc RIÊNG (0.9.8): overflow-x:hidden tường minh → KHÔNG bao giờ
    là ứng viên pan ngang (Chrome luôn bỏ qua, cử chỉ ngang đi thẳng vào
@@ -1306,6 +1309,9 @@ body {
 }
 .touch-diag-gesture { font-weight: 700; color: var(--primary); font-size: 1.4rem; line-height: 1; min-height: 1.5rem; }
 .touch-diag-log { font-size: 0.72rem; color: var(--text-2); font-family: monospace; line-height: 1.5; overflow: hidden; max-height: 3.6rem; }
+.touch-diag-global { display: flex; flex-direction: column; gap: 0.25rem; }
+.touch-diag-global-title { font-size: 0.75rem; color: var(--text-3); line-height: 1.4; }
+.touch-diag-global .touch-diag-log { max-height: 8rem; overflow-y: auto; word-break: break-all; }
 .touch-diag-row { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
 .touch-diag-row .btn { flex: none; }
 
