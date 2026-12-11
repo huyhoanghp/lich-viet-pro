@@ -19,6 +19,18 @@ export interface FirebaseWebConfig {
 
 const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
 
+/**
+ * Config mặc định của project Lịch Việt Pro (thông tin CÔNG KHAI theo thiết kế
+ * Firebase web — bảo mật do Firestore rules đảm bảo, không phải bí mật config).
+ * Ưu tiên: Settings DB (ND dán) → env build → default này.
+ */
+export const DEFAULT_FIREBASE_CONFIG: FirebaseWebConfig = {
+  apiKey: 'AIzaSyAeJLkbhw7g4xRKc-n6uXLr3-vVopk-liw',
+  authDomain: 'lich-viet-pro-517123.firebaseapp.com',
+  projectId: 'lich-viet-pro-517123',
+  appId: '1:597092662200:web:021db439f2ff2fd25ced4d',
+};
+
 /** Parser khoan dung: JSON thuần hoăc JS literal (key không ngoặc, nháy đơn). */
 export function tolerantParseObject(text: string): Record<string, unknown> | null {
   const start = text.indexOf('{');
@@ -77,12 +89,14 @@ export function parseFirebaseConfig(raw: string | null | undefined): FirebaseWeb
   return validateConfig(obj);
 }
 
-/** Config từ Settings DB, fallback env build. */
+/** Config từ Settings DB, fallback env build, cuối cùng default project. */
 export async function getStoredFirebaseConfig(): Promise<FirebaseWebConfig | null> {
   const s = await db.settings.get('app');
   const fromDb = parseFirebaseConfig(s?.firebaseConfig ?? null);
   if (fromDb) return fromDb;
-  return parseFirebaseConfig(env.VITE_FIREBASE_CONFIG ?? null);
+  const fromEnv = parseFirebaseConfig(env.VITE_FIREBASE_CONFIG ?? null);
+  if (fromEnv) return fromEnv;
+  return DEFAULT_FIREBASE_CONFIG;
 }
 
 export async function saveFirebaseConfig(raw: string): Promise<{ ok: boolean; error?: string }> {
