@@ -1510,6 +1510,15 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | URL | https://huyhoanghp.github.io/lich-viet-pro/ — HTTP 200 |
 | Bundle | index-Cfpf0_AO.js — xác minh live: "0.9.9" ✓ + logger signals ✓; CSS index-BmAMdQUQ.css (33415 bytes = local) ✓ |
 
+### Deploy #18 — 2026-12-11 (Phase 4.10 — v0.9.10)
+
+| Hạng mục | Giá trị |
+|---|---|
+| Commit | `d551d38` — vp-scroll flex-shrink:0 (fix Cài đặt ẩn) + cal-swipe-zone tách vùng vuốt Lịch/panel + padding-bottom +3rem (fix Agenda đáy) + bảng version/deploy/git (v0.9.10) |
+| Run | https://github.com/huyhoanghp/lich-viet-pro/actions/runs/48742548621 — ✓ success |
+| URL | https://huyhoanghp.github.io/lich-viet-pro/ — HTTP 200 |
+| Bundle | index-BxbwkQGZ.js — xác minh live: "0.9.10" ✓ + flex-shrink/cal-swipe-zone signals ✓; CSS index-CUBWw2BT.css |
+
 ### Bảng tổng hợp phiên bản ↔ commit ↔ deploy (yêu cầu ND LOG #035: .md thiếu thông tin phiên bản/deploy/git)
 
 | Version | Phase | Deploy # | Commit | Ngày | Xác minh live |
@@ -1526,7 +1535,7 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | 0.9.7 | Phase 4.6 | #15 | `80f86e0` | 2026-12-10 | bundle CHqmXol1 |
 | 0.9.8 | Phase 4.8 | #16 | `8324675` | 2026-12-10 | bundle C2bxGLft |
 | 0.9.9 | Phase 4.9 | #17 | `699ddcf` | 2026-12-11 | bundle Cfpf0_AO |
-| 0.9.10 | Phase 4.10 | #18 | (xem Deploy #18) | 2026-12-11 | (xem Deploy #18) |
+| 0.9.10 | Phase 4.10 | #18 | `d551d38` | 2026-12-11 | bundle BxbwkQGZ |
 
 ## 9. Known Issues
 
