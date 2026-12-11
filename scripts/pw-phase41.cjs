@@ -50,13 +50,15 @@ async function main() {
     await page.locator('.bottom-nav a[href$="/calendar"]').click();
     await sleep(600);
 
-    // P41-01: vuốt NGANG trên SelectedDayPanel (dưới cùng) → đổi tháng
+    // P41-01 (p50 cập nhật theo ND): vuốt NGANG trên SelectedDayPanel KHÔNG
+    // được tác động sang Lịch — panel tách biệt khỏi vùng đổi tháng
+    // (cal-swipe-zone chỉ bọc lưới). Tháng giữ nguyên.
     const capBefore = await page.locator('.cal-period-title').textContent();
     const panelBox = await page.locator('.selected-day-panel').boundingBox();
     await swipe(page, '.selected-day-panel', panelBox.x + 150, panelBox.y + 40, panelBox.x + 150 - 120, panelBox.y + 40);
     await sleep(500);
     const capAfterPanel = await page.locator('.cal-period-title').textContent();
-    check('P41-01', 'Vuốt ngang trên Panel (dưới cùng) → đổi tháng', capBefore !== capAfterPanel, `${capBefore?.trim()} → ${capAfterPanel?.trim()}`);
+    check('P41-01', 'Vuốt ngang trên Panel (dưới cùng) → KHÔNG đổi tháng (tách vùng theo ND)', capBefore === capAfterPanel, `${capBefore?.trim()} → ${capAfterPanel?.trim()}`);
 
     // P41-02: vuốt NGANG giữa lưới tháng → đổi tháng tiếp
     const gridBox = await page.locator('.month-grid').boundingBox();

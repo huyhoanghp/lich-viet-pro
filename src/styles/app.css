@@ -142,10 +142,20 @@ body {
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior-y: contain;
-  /* flex column: .fab-wrap margin-top:auto đẩy FAB xuống đáy khi trang ngắn */
+  /* flex column: .fab-wrap margin-top:auto đẩy FAB xuống đáy khi trang ngắn.
+     p50-settings: con của scroller PHẢI flex-shrink:0 — nếu không, nội dung
+     cao hơn viewport (Cài đặt) bị CƠ CHẾ flex co lại vừa màn hình thay vì
+     tràn ra để cuộn → card nén còn 5-40px, overflow:hidden cắt mất nội dung
+     (ND: "các mục ẩn, nhấn không mở"). */
   display: flex;
   flex-direction: column;
-  padding-bottom: calc(var(--nav-height) + env(safe-area-inset-bottom) + 0.75rem);
+  /* +3rem bù cho phần scroller bị .viewpager overflow-y:hidden cắt cụt
+     (min-height 100%+3rem kéo đáy scroller xuống dưới viewport — p50-ND:
+     Agenda "vùng dưới cùng bị che nội dung": thiếu 14-28px) */
+  padding-bottom: calc(var(--nav-height) + env(safe-area-inset-bottom) + 0.75rem + 3rem);
+}
+.vp-scroll > * {
+  flex-shrink: 0;
 }
 /* Tab Lịch: chặn pager cuộn ngang cho cử chỉ bắt đầu trên trang Lịch
    (touch-action giao cắt dọc chuỗi hit-test) → vuốt ngang trên Lịch vẫn là
@@ -1088,6 +1098,17 @@ body {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+/* p50-ND: vùng nhận swipe ĐỔI KỲ — bọc riêng view (lưới tháng/ngày/tuần),
+   KHÔNG phủ panel Sự kiện (vuốt trong panel phải độc lập hoàn toàn với
+   Lịch). Layout: kế thừa vị trí flex của view trong .cal-body. */
+.cal-swipe-zone {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  touch-action: pan-y;
 }
 .day-view,
 .week-view,

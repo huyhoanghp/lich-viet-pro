@@ -223,18 +223,24 @@ export function CalendarPage(): React.JSX.Element {
         </div>
       </header>
 
-      <div className="cal-body" {...swipe}>
+      {/* p50-ND: swipe KHÔNG nằm trên .cal-body nữa — panel Sự kiện phải
+          tách biệt hoàn toàn khỏi vùng cử chỉ Lịch (ND: vuốt trong vùng
+          Sự kiện bị tác động sang vùng Lịch → khoá). Month view: swipe zone
+          bọc RIÊNG lưới; view khác (ngày/tuần/năm) giữ swipe trên view đó. */}
+      <div className="cal-body">
         {view === 'month' && (
           <>
-            <MonthView
-              anchor={anchor}
-              selected={selected}
-              mode={monthMode}
-              onSelect={(d) => setSelected(d)}
-              onModeChange={setMonthMode}
-              eventsByDate={eventsByDate}
-              onEventClick={setDetail}
-            />
+            <div className="cal-swipe-zone" {...swipe}>
+              <MonthView
+                anchor={anchor}
+                selected={selected}
+                mode={monthMode}
+                onSelect={(d) => setSelected(d)}
+                onModeChange={setMonthMode}
+                eventsByDate={eventsByDate}
+                onEventClick={setDetail}
+              />
+            </div>
             <SelectedDayPanel
               date={selected}
               events={selectedEvents}
@@ -244,25 +250,29 @@ export function CalendarPage(): React.JSX.Element {
           </>
         )}
         {view === 'day' && (
-          <DayView
-            anchor={selected}
-            onPrev={() => setSelected((s) => addDays(s, -1))}
-            onNext={() => setSelected((s) => addDays(s, 1))}
-            events={eventsByDate.get(`${selected.getFullYear()}-${`${selected.getMonth() + 1}`.padStart(2, '0')}-${`${selected.getDate()}`.padStart(2, '0')}`) ?? []}
-            onEventClick={setDetail}
-          />
+          <div className="cal-swipe-zone" {...swipe}>
+            <DayView
+              anchor={selected}
+              onPrev={() => setSelected((s) => addDays(s, -1))}
+              onNext={() => setSelected((s) => addDays(s, 1))}
+              events={eventsByDate.get(`${selected.getFullYear()}-${`${selected.getMonth() + 1}`.padStart(2, '0')}-${`${selected.getDate()}`.padStart(2, '0')}`) ?? []}
+              onEventClick={setDetail}
+            />
+          </div>
         )}
         {view === 'week' && (
-          <WeekView
-            anchor={anchor}
-            onSelect={(d) => {
-              setSelected(d);
-              setView('day');
-            }}
-            onPrev={prev}
-            onNext={next}
-            eventsByDate={eventsByDate}
-          />
+          <div className="cal-swipe-zone" {...swipe}>
+            <WeekView
+              anchor={anchor}
+              onSelect={(d) => {
+                setSelected(d);
+                setView('day');
+              }}
+              onPrev={prev}
+              onNext={next}
+              eventsByDate={eventsByDate}
+            />
+          </div>
         )}
         {view === 'year' && <YearView anchor={anchor} onPickMonth={(m) => {
           setAnchor(new Date(anchor.getFullYear(), m, 1));

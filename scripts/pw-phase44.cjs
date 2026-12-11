@@ -242,11 +242,16 @@ async function main() {
 
     // ==== TS-11 (0.9.9): LOGGER TOÀN CỤC — ghi cả touch bắt đầu NGOÀI khung chẩn đoán ====
     await gotoApp(page, '#/settings');
+    // p50: trang Cài đặt giờ cao thật (fix flex-shrink) → cuộn khung chẩn đoán
+    // vào viewport TRƯỚC rồi mới tính y ngoài khung; nếu không y rơi ngoài
+    // viewport → touch trúng html → logger không thấy cử chỉ.
+    await page.locator('.touch-diag-area').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await sleep(300);
     const gBox = await page.locator('.touch-diag-area').boundingBox();
     const gY = gBox.y - 150; // NGOÀI khung (trên nó — vùng nội dung thường)
     await realFlick(cd, 60, gY, 330, gY);
     const gText = await waitLog(page, (g) => g.includes('▶') && g.includes('■'));
-    const hasStart = gText.includes('▶') && gText.includes('@div.vp-scroll') && !gText.includes('@div.touch-diag-area');
+    const hasStart = gText.includes('▶') && /@div\./.test(gText) && !gText.includes('@div.touch-diag-area');
     const hasEnd = gText.includes('■') && /pager=\d+→\d+/.test(gText);
     check('TS-11', 'Logger toàn cục ghi cử chỉ bắt đầu NGOÀI khung (hit element + pager)', hasStart && hasEnd, `start=${hasStart} end=${hasEnd} | ${gText.slice(0, 110)}`);
 
