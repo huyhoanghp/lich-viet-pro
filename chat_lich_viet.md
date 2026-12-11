@@ -776,6 +776,29 @@
 
 **Trạng thái:** REPORTED — chờ ND nghiệm thu: Cài đặt hiện đủ nội dung + nhấn mở được; vuốt panel sự kiện KHÔNG đổi tháng; vuốt lưới đổi tháng; Agenda đáy không bị che.
 
+### LOG #036 - 2026-12-11
+
+**Người gửi:** ND → Agent
+
+**Loại tương tác:** Phản hồi nghiệm thu Phase 4.10 + 2 yêu cầu UI mới
+
+**Nội dung ND:** (1) ✅ Cài đặt đã nhận vuốt; (2) ❌ **Bỏ khung kiểm tra cảm ứng trong Cài đặt** (hình 1: "vùng kiểm tra cảm ứng" — mục đích chẩn đoán đã hoàn thành); (3) ❌ **Lịch tháng còn khoảng trống lãng phí** (hình 2: dải trống giữa panel sự kiện và nav) → mở rộng vùng lịch, đưa panel xuống dưới.
+
+**Chẩn đoán + fix (Agent):**
+
+| # | Yêu cầu | Root cause (đo trực tiếp Playwright) | Fix |
+|---|---|---|---|
+| U1 | Bỏ khung kiểm tra cảm ứng | TouchDiagnostic đã hoàn thành sứ mệnh (phát hiện B-11/B-12) | Xóa `TouchDiagnostic.tsx` (182 dòng) + import/render trong SettingsPage + CSS `.touch-diag*` + i18n `settings.touchDiag.*` (vi/en); pw-phase44 bỏ TS-09…12 (16→11 check) |
+| U2 | Lịch tháng lãng phí không gian | 3 lớp khoảng chết: (a) `.fab-wrap` sticky chiếm 56px in-flow giữa panel và nav (trước đây 712→768 trống — hình 2 ND); (b) `.month-grid` `flex: 0 1 auto` KHÔNG dãn — 6 hàng × 50px = 337px trong month-view 472px → trống ~123px giữa lưới và panel; (c) mode strip trống ~370px (strip 89px, panel `flex: 0` + trần 42% bị đẩy xuống đáy) | (a) `.fab-wrap { height: 0; overflow: visible }` + `.fab { position: relative; top: -3.5rem }` — FAB vẫn nổi đúng chỗ, không chiếm flow; (b) `.month-view:not(.mode-strip) .month-grid { flex: 1 1 auto }` + hàng `.cal-row:not(.cal-head) { flex: 1 1 auto }` — 6 hàng dãn đều 50→71px, lưới kín 115→575, handle + panel liền dưới; (c) `.month-view.mode-strip { flex: 0 0 auto }` + `.cal-body:has(.mode-strip) .cal-swipe-zone { flex: 0 0 auto }` + panel `flex: 1 1 auto; max-height: none` — strip co tối đa, panel chiếm toàn phần còn lại |
+
+**Verify đo lại (p52-modes.cjs, 390×844):** compact — hàng 71px × 6, lưới 115→575 kín, panel 594→760, hết khoảng chết; strip — strip 115→215, panel 223→760 kín; expanded — ô 78px (min-height quyết định), cuộn nội bộ như cũ; Home FAB 636→692 không đổi; transitions compact→strip→compact→expanded OK (swipe-down phải bắt trên strip 100px sau khi layout co — flick y=300 giờ rơi vào panel, đúng thiết kế P41-01).
+
+**Kiểm thử:** unit **96/96**; E2E **73/73**: pw-phase44 11/11 (bỏ 4 check khung chẩn đoán), real-touch 12/12, phase41 18/18, phase3 8/8, phase35 10/10, phase4 9/9, audit36 5/5; lint 0 error; build PASS.
+
+**Deploy:** #19 — commit `808112b` (v0.9.11), run 48746826674 ✓, bundle index-BIQ-TNKJ.js — xác minh live: "0.9.11" ✓ + month-handle ✓ + KHÔNG còn touchDiag ✓; CSS index-BGw6RsIH.css (mode-strip stretch + fab-wrap ✓).
+
+**Trạng thái:** REPORTED — chờ ND nghiệm thu: Cài đặt sạch khung chẩn đoán; Lịch tháng lưới kín đến handle + panel sát nav; strip → panel chiếm toàn màn hình.
+
 ## 5. Báo cáo thực hiện theo từng Phase
 
 ### PHASE 0 — DISCOVERY & PROJECT SETUP
@@ -1519,6 +1542,15 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | URL | https://huyhoanghp.github.io/lich-viet-pro/ — HTTP 200 |
 | Bundle | index-BxbwkQGZ.js — xác minh live: "0.9.10" ✓ + flex-shrink/cal-swipe-zone signals ✓; CSS index-CUBWw2BT.css |
 
+### Deploy #19 — 2026-12-11 (Phase 4.11 — v0.9.11)
+
+| Hạng mục | Giá trị |
+|---|---|
+| Commit | `808112b` — bỏ TouchDiagnostic (component + CSS + i18n + 4 check E2E) + dãn hàng lưới tháng (compact/expanded) + panel chiếm hết vùng còn lại ở strip + fab-wrap height:0 (v0.9.11) |
+| Run | https://github.com/huyhoanghp/lich-viet-pro/actions/runs/48746826674 — ✓ success |
+| URL | https://huyhoanghp.github.io/lich-viet-pro/ — HTTP 200 |
+| Bundle | index-BIQ-TNKJ.js — xác minh live: "0.9.11" ✓ + month-handle ✓ + không còn touchDiag ✓; CSS index-BGw6RsIH.css |
+
 ### Bảng tổng hợp phiên bản ↔ commit ↔ deploy (yêu cầu ND LOG #035: .md thiếu thông tin phiên bản/deploy/git)
 
 | Version | Phase | Deploy # | Commit | Ngày | Xác minh live |
@@ -1536,6 +1568,7 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | 0.9.8 | Phase 4.8 | #16 | `8324675` | 2026-12-10 | bundle C2bxGLft |
 | 0.9.9 | Phase 4.9 | #17 | `699ddcf` | 2026-12-11 | bundle Cfpf0_AO |
 | 0.9.10 | Phase 4.10 | #18 | `d551d38` | 2026-12-11 | bundle BxbwkQGZ |
+| 0.9.11 | Phase 4.11 | #19 | `808112b` | 2026-12-11 | bundle BIQ-TNKJ |
 
 ## 9. Known Issues
 
@@ -1557,15 +1590,15 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 
 ## 10. Working Checkpoint
 
-- **Phase hiện tại:** **PHASE 4.10 — COMPLETED, chờ ND nghiệm thu** (LOG #035 ND xác nhận Cài đặt nhận vuốt ✓ + 3 lỗi mới: mục Cài đặt ẩn do flex-shrink nén card, vuốt panel Lịch đổi tháng, Agenda đáy bị che — tất cả fix + verify; v0.9.10 deploy #18).
-- **Việc đã hoàn thành:** Phase 1–3.6 ACCEPTED; Phase 4 COMPLETED + LIVE TEST 9/9 (LOG #014); Phase 4.1 (LOG #016); Phase 4.2 (LOG #020 — silent re-auth, autoUpdate, scroll-gate, snooze fireAt); Phase 4.3 (LOG #022 — minmax(0,1fr) + Lịch cao cố định); Phase 4.4 (LOG #026 — tab-swipe JS, panel 42%, header 2 hàng); Phase 4.5 (LOG #028 — bỏ LOCK_PX, detectSwipe); Phase 4.6 (LOG #030 — force-check SW, TouchDiagnostic); Phase 4.8 (LOG #032 — ViewPager native); Phase 4.9 (LOG #034 — positionPager + WATCHDOG + logger toàn cục; ND xác nhận Cài đặt nhận vuốt ✓); **Phase 4.10 (LOG #035 — `.vp-scroll > *` flex-shrink:0 fix Cài đặt ẩn + `.cal-swipe-zone` tách vùng vuốt Lịch/panel + padding-bottom +3rem bù slack cắt đáy Agenda + bảng tổng hợp version/deploy/git)**; unit 96/96 + E2E 78/78 PASS.
-- **Việc đang thực hiện:** Chờ ND nghiệm thu Phase 4.10 (0.9.10): Cài đặt hiện đủ nội dung + nhấn mở; vuốt panel sự kiện KHÔNG đổi tháng; vuốt lưới đổi tháng; Agenda đáy không che.
+- **Phase hiện tại:** **PHASE 4.11 — COMPLETED, chờ ND nghiệm thu** (LOG #036 ND yêu cầu bỏ khung kiểm tra cảm ứng + mở rộng vùng lịch tháng — tất cả fix + verify đo 3 mode; v0.9.11 deploy #19).
+- **Việc đã hoàn thành:** Phase 1–3.6 ACCEPTED; Phase 4 COMPLETED + LIVE TEST 9/9 (LOG #014); Phase 4.1 (LOG #016); Phase 4.2 (LOG #020 — silent re-auth, autoUpdate, scroll-gate, snooze fireAt); Phase 4.3 (LOG #022 — minmax(0,1fr) + Lịch cao cố định); Phase 4.4 (LOG #026 — tab-swipe JS, panel 42%, header 2 hàng); Phase 4.5 (LOG #028 — bỏ LOCK_PX, detectSwipe); Phase 4.6 (LOG #030 — force-check SW, TouchDiagnostic); Phase 4.8 (LOG #032 — ViewPager native); Phase 4.9 (LOG #034 — positionPager + WATCHDOG + logger toàn cục; ND xác nhận Cài đặt nhận vuốt ✓); Phase 4.10 (LOG #035 — `.vp-scroll > *` flex-shrink:0 fix Cài đặt ẩn + `.cal-swipe-zone` tách vùng vuốt Lịch/panel + padding-bottom +3rem bù slack cắt đáy Agenda + bảng tổng hợp version/deploy/git); **Phase 4.11 (LOG #036 — bỏ TouchDiagnostic + dãn hàng lưới tháng 50→71px + panel strip chiếm hết vùng còn lại + fab-wrap height:0)**; unit 96/96 + E2E 73/73 PASS.
+- **Việc đang thực hiện:** Chờ ND nghiệm thu Phase 4.11 (0.9.11): Cài đặt sạch khung chẩn đoán; Lịch tháng lưới kín đến handle + panel sát nav; strip → panel chiếm toàn màn hình; FAB nổi đúng chỗ cả Lịch và Home.
 - **Việc chưa thực hiện:** KI-011 (GIS timeout), KI-012 (Google Tasks), KI-006 (split series), Phase 5–7.
-- **File quan trọng:** `src/engines/{lunar,recurrence}/*`, `src/features/google/{gis,googleApi,mapping,rrule}.ts`, `src/features/sync/{syncEngine,syncBridge,materialize}.ts` (`syncAll(manual)` + `notifyEventsChanged`, `installAutoSync`, `toRfc3339`), `src/features/calendar/{CalendarPage,MonthView,useSwipe}.ts(x)` (swipe zone `.cal-body`, mode controlled), `src/app/{AppShell,viewpager}.ts(x)` (ViewPager + positionPager + `startPagerWatchdog` — TAB_ORDER/snapIndex), `src/components/{Fab,ReloadPrompt,ReminderToasts}.tsx`, `src/features/settings/TouchDiagnostic.tsx` (logger toàn cục), `src/features/events/eventService.ts` (materialize giữ state), `src/db/*`, `src/i18n/*`, `scripts/pw-phase{2,3,35,4,41,44}.cjs`, `scripts/{pw-audit36,pw-real-touch}.cjs`, `chat_lich_viet.md`.
+- **File quan trọng:** `src/engines/{lunar,recurrence}/*`, `src/features/google/{gis,googleApi,mapping,rrule}.ts`, `src/features/sync/{syncEngine,syncBridge,materialize}.ts` (`syncAll(manual)` + `notifyEventsChanged`, `installAutoSync`, `toRfc3339`), `src/features/calendar/{CalendarPage,MonthView,useSwipe}.ts(x)` (swipe zone `.cal-body`, mode controlled), `src/app/{AppShell,viewpager}.ts(x)` (ViewPager + positionPager + `startPagerWatchdog` — TAB_ORDER/snapIndex), `src/components/{Fab,ReloadPrompt,ReminderToasts}.tsx`, `src/features/events/eventService.ts` (materialize giữ state), `src/db/*`, `src/i18n/*`, `scripts/pw-phase{2,3,35,4,41,44}.cjs`, `scripts/{pw-audit36,pw-real-touch}.cjs`, `chat_lich_viet.md`. *(TouchDiagnostic.tsx đã XÓA ở 0.9.11 — LOG #036.)*
 - **Lệnh:** `npm run dev` / `npm test` / `npm run lint` / `npm run build`; E2E: `npx vite preview --port 4173` + `node scripts/pw-phase44.cjs` (+ phase2/3/35/4/41/audit36/real-touch; `P44_CONSOLE=1` để bắt log [POS]/cử chỉ).
 - **Lưu ý kỹ thuật:** (1) KHÔNG dùng `Get-Content`/`Set-Content` PowerShell cho file source (dùng edit/write tool); (2) KHÔNG đặt `width:100%` cho phần tử có margin ngang; (3) token chuẩn `--text-1/--surface/...`; (4) key i18n động qua helper + `check-i18n-keys.cjs`; (5) upsertMapping khóa `lunarOccurrenceKey`; (6) token Google chỉ memory + sessionStorage; (7) schema không nâng version khi thêm cột không index; (8) `toRfc3339` bắt buộc cho mọi dateTime gửi Google; (9) syncQueue key `seq`, mappings key `id`; (10) Google xóa → `cancelled`; (11) test live phải unregister SW + clear caches; (12) **materialize job phải giữ state cũ khi id trùng** (B-3a); (13) **swipe kích trong touchmove + zone = thân trang** (B-4); (14) **queue có thể mất — sync khôi phục từ events.dirty** (B-3); (15) **version đọc `__APP_VERSION__` (vite define)** — không hardcode.
 - **BÀI HỌC PHASE 4.1–4.5 (B-x):** B-1 silent phải silent thật; B-2 put đè state = lặp hiệu ứng — giữ state bản ghi trùng id (kể cả fireAt snooze — B-2b); B-3 DB là nguồn sự thật, queue chỉ tối ưu; B-4 vùng nhận cử chỉ = toàn bộ vùng nhìn thấy + kích trong touchmove; B-5 giãn/co 1 trục, trục kia bất biến; B-6 stub không thay thiết bị thật — vòng ND chạy thật là cổng nghiệm thu; **B-7 giả thuyết phải kiểm chứng bằng dữ liệu ND trước khi chốt**; **B-8 `touch-action: none` trên vùng lớn = lấy cuộn của ND làm giá**; **B-9 CSS `1fr` = `minmax(auto, 1fr)` — lưới nội dung động bắt buộc `minmax(0, 1fr)`, và test phải tái tạo đúng điều kiện lỗi của ND**; **B-10 trang cần swipe thì không được cuộn theo tài liệu**; **B-11 synthetic dispatchEvent KHÔNG đi qua gesture pipeline của trình duyệt — test cử chỉ bắt buộc dùng CDP `Input.dispatchTouchEvent`; với cử chỉ 2 trục KHÔNG lock trục theo ngưỡng nhỏ — để ngưỡng hành động + độ trội tương đối quyết định (vuốt ngón thật khởi đầu luôn hơi cong)**; **B-12 KHÔNG thể thắng scroll-claim của Chrome Android bằng touchmove JS trên bề mặt cuộn được — chuyển tab phải dùng chính cơ chế cuộn native (scroll-snap pager); cẩn thận 3 bẫy: (a) `overflow-y:auto` tính `overflow-x` thành auto → scroll container X range-0 nuốt cử chỉ ngang; (b) scroller range~0 bị Chrome bỏ qua → cử chỉ dọc pan nhầm pager (cần range thật ≥ vài chục px + overscroll-behavior contain); (c) `position:fixed` nằm ngoài cây scroll → vuốt bắt đầu trên nó chết**; **B-13 Chrome pager 3 bẫy programmatic: scrollTo không hủy fling cũ (tiếp tục từ vị trí mới); fling bị teleport đóng băng VÔ HÌNH (không scrollend, chỉ `display:none`+reflow diệt được); release thiếu vận tốc → pager bỏ lửng giữa đường, mandatory snap KHÔNG tự kéo (cần watchdog kiểm định kỳ: đứng yên + lệch snap point → snap điểm gần nhất); positioner phải so tuổi route vs pager trước khi yank (route mới hơn → theo route; pager mới hơn → theo ý đồ vuốt)**.
-- **Công việc tiếp theo:** ND nghiệm thu Phase 4.10 (0.9.10) → Phase 5 (Pro features) hoặc polish KI-007/011.
+- **Công việc tiếp theo:** ND nghiệm thu Phase 4.11 (0.9.11) → Phase 5 (Pro features) hoặc polish KI-007/011.
 - **Quyết định đang chờ ND:** (1) Nghiệm thu Phase 4 + 4.1 + 4.2; (2) PWA install + Notification thiết bị thật (KI-004); (3) có cần Google Tasks sync (KI-012) không; (4) hướng đi: Phase 5 hay polish trước.
 
 ## 11. Lịch sử phiên bản
@@ -1590,4 +1623,5 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | 0.9.7 | 2026-12-10 | **Phase 4.6 — đẩy bản mới tới máy ND + phủ hết vùng chết (LOG #029/#030):** (1) **force-check SW update** — `registration.update()` khi mở app/visibilitychange/focus/online (Chrome chỉ tự check khi cold start — PWA trong RAM kẹt bundle cũ vô thời hạn, ND chưa từng nhận 0.9.4–0.9.6); (2) `.app-shell` flex đủ viewport — vùng trống trên nav không còn rơi vào #root không-handler; (3) **TouchDiagnostic** trong Cài đặt: khung ghi touch events + cử chỉ + nút check-update để ND tự đo máy thật; unit 96/96 + E2E 81/81 (pw-phase44 14/14) + real-touch 12/12; deploy #15 |
 | 0.9.8 | 2026-12-10 | **Phase 4.8 — ViewPager NATIVE, giải pháp tận gốc (LOG #031/#032):** ảnh ND chứng minh 0.9.7 tới máy nhưng JS swipe vẫn thua scroll-claim của Chrome Android trên bề mặt cuộn được (TouchDiagnostic chỉ nhận đủ sự kiện khi touch-action:none). Thay tab-swipe JS bằng **pager scroll-snap native** (Chrome tự phân tuyến ngang/dọc ở compositor): vuốt ngang giữa màn hình MỌI tab = đổi tab; Lịch giữ đổi kỳ riêng qua `touch-action: pan-y`; 5 trang mounted song song (giữ state khi chuyển tab); FAB sticky (fixed nằm ngoài cây scroll — vuốt trên FAB chết); `.vp-scroll` overflow-x:hidden + min-height 100%+3rem (tránh Chrome chọn nhầm scroller); syncAll → notifyEventsChanged (trang ẩn nạp lại); unit 96/96 (VP) + E2E 76/76 (pw-phase44 14/14 CDP thật + real-touch 12/12); deploy #16; bài học B-12 |
 | 0.9.9 | 2026-12-11 | **Phase 4.9 — fix fling "đóng băng" + watchdog + nhật ký cử chỉ toàn cục (LOG #033/#034):** ND xác nhận 4/5 tab OK, Cài đặt chỉ nhận trong khung chẩn đoán. Điều tra CDP trap phát hiện bộ ba bug Chrome: scrollTo không hủy fling cũ (W1 — chờ yên tĩnh rồi mới teleport); fling đóng băng vô hình chỉ display:none mới diệt được (W2); **release không fling → Chrome bỏ lửng pager giữa đường, mandatory snap không tự kéo (W3 — WATCHDOG 300ms snap về điểm gần nhất, tôn trọng ý đồ vuốt)**; positioner stale yank ngược route (W4 — so tuổi route vs pager); touchstart giữa verify (W5 — dời sang sau cử chỉ). TouchDiagnostic thêm **nhật ký cử chỉ toàn app** (▶/•/■/⚠HỦY + element trúng + pager trước→sau) — công cụ chẩn đoán máy thật; unit 96/96 + E2E 78/78 (pw-phase44 16/16 ×4 lần); deploy #17 |
+| 0.9.11 | 2026-12-11 | **Phase 4.11 — dọn dẹp + mở rộng vùng lịch (LOG #036):** (U1) **bỏ TouchDiagnostic** — khung chẩn đoán đã hoàn thành sứ mệnh (phát hiện B-11/B-12), xóa component 182 dòng + CSS + i18n + 4 check E2E (pw-phase44 16→11); (U2) **hết khoảng chết trang Lịch tháng** (hình 2 ND): fab-wrap `height:0` + FAB `top:-3.5rem` (bỏ dải 56px giữa panel và nav), lưới tháng dãn hàng (`flex:1` + hàng `flex:1 1 auto` — ô 50→71px, lưới kín 115→575), strip → panel chiếm toàn phần còn lại (`:has(.mode-strip)` + bỏ trần 42% — hết ~370px trống); đo verify 3 mode; unit 96/96 + E2E 73/73; deploy #19 |
 | 0.9.10 | 2026-12-11 | **Phase 4.10 — fix 3 lỗi nghiệm thu + tài liệu deploy (LOG #035):** ND xác nhận Cài đặt nhận vuốt ✓. Fix: (S1) **`.vp-scroll > * { flex-shrink: 0 }`** — scroller flex column đang CO nội dung cao hơn viewport (Cài đặt nén còn 5-40px, "mục ẩn nhấn không mở"); (S2) **`.cal-swipe-zone` tách vùng** — swipe đổi tháng chỉ bọc lưới, panel Sự kiện độc lập hoàn toàn (theo yêu cầu ND); (S3) **padding-bottom +3rem** bù slack bị `.viewpager` overflow-y:hidden cắt (Agenda đáy bị che 14px); bổ sung Deploy #16/#17 + **bảng tổng hợp Version↔Deploy↔Commit**; TS-11 scrollIntoView + P41-01 đổi kỳ vọng theo ND; unit 96/96 + E2E 78/78; deploy #18 |
