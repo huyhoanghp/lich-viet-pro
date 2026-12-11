@@ -909,9 +909,17 @@ body {
   margin-top: auto;
   z-index: 40;
   pointer-events: none;
+  /* p51-ND (hình 2): wrap KHÔNG chiếm chỗ trong flow (height 0 + overflow
+     visible) — trước đây strip 56px giữa panel và nav là vùng lãng phí.
+     Vùng lịch mở rộng 56px, panel dịch xuống sát nav; FAB vẫn nổi đúng chỗ
+     nhờ top âm và vẫn thuộc scroll tree (vuốt trên FAB vẫn pan pager). */
+  height: 0;
+  overflow: visible;
 }
 .fab {
   pointer-events: auto;
+  position: relative;
+  top: -3.5rem; /* p51-ND: nổi lên trên wrap height-0 — không lọt dưới nav */
   width: 3.5rem;
   height: 3.5rem;
   border-radius: 50%;
@@ -1074,6 +1082,18 @@ body {
    như compact, chip 1 dòng ellipsis, không đổi bố cục ngang của từng ô. */
 .month-view.mode-expanded .cal-day { min-height: 4.9rem; }
 .week-strip .cal-row:not(.cal-head) .cal-day { min-height: 4rem; }
+
+/* Dãn dọc (0.9.11 — hình 2 ND): compact/expanded lưới chiếm hết vùng tháng,
+   các hàng chia đều phần dư → hết khoảng chết giữa lưới và panel.
+   Expanded: ô đã min 4.9rem > phần chia → tự cuộn như cũ (min-height:auto
+   của hàng chặn co lấn nhau). Strip loại trừ (1 hàng không thể dãn). */
+.month-view:not(.mode-strip) .month-grid { flex: 1 1 auto; }
+.month-view:not(.mode-strip) .month-grid > .cal-row:not(.cal-head) { flex: 1 1 auto; }
+/* Strip: co lịch tối đa → panel sự kiện chiếm toàn phần còn lại
+   (trước đây panel flex 0 + trần 42% để lại ~370px trống giữa strip và panel) */
+.month-view.mode-strip { flex: 0 0 auto; }
+.cal-body:has(.mode-strip) .cal-swipe-zone { flex: 0 0 auto; }
+.cal-body:has(.mode-strip) .selected-day-panel { flex: 1 1 auto; max-height: none; }
 
 /* Layout trang Lịch CAO CỐ ĐỊNH (fix máy thật 0.9.3 — vùng chết vuốt):
    trang Lịch không còn cuộn theo tài liệu. Header + nav cố định, thân trang
@@ -1314,27 +1334,8 @@ body {
 }
 .panel-head { display: flex; flex-direction: column; gap: 0.1rem; }
 .panel-date { font-weight: 700; color: var(--text, #0f172a); }
-.touch-diag-head { font-weight: 700; color: var(--text, #0f172a); }
 .panel-lunar { font-size: 0.82rem; color: var(--text-sub, #64748b); }
 .panel-empty { font-size: 0.85rem; color: var(--text-sub, #64748b); padding: 0.25rem 0; }
-
-/* Touch diagnostic (LOG #029): khung ND tự đo cử chỉ trên máy thật */
-.touch-diag { display: flex; flex-direction: column; gap: 0.5rem; }
-.touch-diag-area {
-  min-height: 7rem; border: 2px dashed var(--border); border-radius: 10px;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 0.35rem; color: var(--text-3); font-size: 0.85rem; text-align: center;
-  padding: 0.5rem;
-  touch-action: none; /* khung chẩn đoán nhận MỌI cử chỉ, không cuộn */
-  user-select: none;
-}
-.touch-diag-gesture { font-weight: 700; color: var(--primary); font-size: 1.4rem; line-height: 1; min-height: 1.5rem; }
-.touch-diag-log { font-size: 0.72rem; color: var(--text-2); font-family: monospace; line-height: 1.5; overflow: hidden; max-height: 3.6rem; }
-.touch-diag-global { display: flex; flex-direction: column; gap: 0.25rem; }
-.touch-diag-global-title { font-size: 0.75rem; color: var(--text-3); line-height: 1.4; }
-.touch-diag-global .touch-diag-log { max-height: 8rem; overflow-y: auto; word-break: break-all; }
-.touch-diag-row { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
-.touch-diag-row .btn { flex: none; }
 
 /* Tools */
 .tools-card { display: flex; flex-direction: column; gap: 0.6rem; }

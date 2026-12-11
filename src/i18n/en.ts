@@ -369,16 +369,6 @@ export const en: Record<keyof typeof vi, string> = {
   'update.reload': 'Reload',
   'update.dismiss': 'Later',
 
-  'settings.touchDiag.title': 'Touch check',
-  'settings.touchDiag.hint': 'Swipe inside this box — the app shows the events it receives and the detected gesture.',
-  'settings.touchDiag.empty': 'No events yet — touch/swipe inside the box.',
-  'settings.touchDiag.check': 'Check for updates',
-  'settings.touchDiag.checking': 'Checking…',
-  'settings.touchDiag.checked': 'Checked. If a new version exists, the app reloads itself in ~2s.',
-  'settings.touchDiag.noSw': 'Service Worker is not supported by this browser.',
-  'settings.touchDiag.global': 'App-wide gesture log (▶ start @ element + pager position · • drag · ■ release + pager before→after snap · ⚠CANCEL = browser claimed the gesture)',
-  'settings.touchDiag.globalEmpty': 'No gesture yet — swipe anywhere in the app (including outside this box).',
-
   'about.version': 'Version',
   'about.phase': 'Development phase',
   'about.phaseValue': 'Phase 4 — Google Sync',

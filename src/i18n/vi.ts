@@ -368,16 +368,6 @@ export const vi = {
   'update.reload': 'Tải lại',
   'update.dismiss': 'Để sau',
 
-  'settings.touchDiag.title': 'Kiểm tra cảm ứng',
-  'settings.touchDiag.hint': 'Vuốt trong khung này — app hiển thị sự kiện nhận được và cử chỉ nhận diện.',
-  'settings.touchDiag.empty': 'Chưa có sự kiện — chạm/vuốt trong khung.',
-  'settings.touchDiag.check': 'Kiểm tra bản cập nhật',
-  'settings.touchDiag.checking': 'Đang kiểm tra…',
-  'settings.touchDiag.checked': 'Đã kiểm tra. Nếu có bản mới, app sẽ tự tải lại trong ~2 giây.',
-  'settings.touchDiag.noSw': 'Trình duyệt không hỗ trợ Service Worker.',
-  'settings.touchDiag.global': 'Nhật ký cử chỉ toàn app (▶ bắt đầu @ phần tử + vị trí pager · • kéo · ■ nhả + pager trước→sau snap · ⚠HỦY = trình duyệt chiếm cử chỉ)',
-  'settings.touchDiag.globalEmpty': 'Chưa có cử chỉ nào — hãy vuốt bất kỳ đâu trong app (kể cả ngoài khung này).',
-
   'about.version': 'Phiên bản',
   'about.phase': 'Giai đoạn phát triển',
   'about.phaseValue': 'Phase 4 — Google Sync',

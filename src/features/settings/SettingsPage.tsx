@@ -14,7 +14,6 @@ import {
   type BackupFile,
 } from '../../db/backup';
 import { GoogleSyncSection } from './GoogleSyncSection';
-import { TouchDiagnostic } from './TouchDiagnostic';
 
 type Toast = { kind: 'ok' | 'err'; text: string } | null;
 
@@ -346,8 +345,6 @@ export function SettingsPage(): React.JSX.Element {
           <span className="settings-value">{t('about.googleValue')}</span>
         </div>
       </div>
-
-      <TouchDiagnostic />
 
       {pendingRestore && (
         <div className="confirm-overlay">

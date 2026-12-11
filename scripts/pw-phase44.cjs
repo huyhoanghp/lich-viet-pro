@@ -92,14 +92,6 @@ async function waitSl(page, target, timeout = 4000) {
     await sleep(100);
   }
 }
-async function waitLog(page, test, timeout = 4000) {
-  const t0 = Date.now();
-  for (;;) {
-    const g = await page.evaluate(() => document.querySelector('.touch-diag-global .touch-diag-log')?.textContent ?? '');
-    if (test(g) || Date.now() - t0 > timeout) return g;
-    await sleep(120);
-  }
-}
 
 async function main() {
   const browser = await chromium.launch();
@@ -219,44 +211,8 @@ async function main() {
     await sleep(500);
     check('TS-08', 'Bấm tab Lịch trên nav → đổi tab + pager đúng vị trí', hash(page).startsWith('/calendar') && Math.abs((await scrollLeft(page)) - 390) < 6, `hash=${hash(page)} sl=${await scrollLeft(page)}`);
 
-    // ==== TS-09: khung chẩn đoán cảm ứng — nhận sự kiện + nhận diện cử chỉ ====
-    await page.locator('.bottom-nav a[href$="/settings"]').click();
-    await waitHash(page, /settings/);
-    await sleep(500);
-    const diagArea = page.locator('.touch-diag-area');
-    check('TS-09a', 'Khung chẩn đoán cảm ứng hiển thị trong Cài đặt', (await diagArea.count()) === 1);
-    const dBox = await diagArea.boundingBox();
-    await swipe(page, '.touch-diag-area', dBox.x + dBox.width / 2, dBox.y + dBox.height / 2, dBox.x + dBox.width / 2 - 120, dBox.y + dBox.height / 2);
-    await sleep(300);
-    const diag = await page.evaluate(() => ({
-      log: document.querySelector('.touch-diag-log')?.textContent ?? '',
-      gesture: document.querySelector('.touch-diag-gesture')?.textContent ?? '',
-    }));
-    check('TS-09b', 'Khung chẩn đoán nhận sự kiện + nhận diện vuốt trái', diag.log.includes('start(') && diag.log.includes('end(') && diag.gesture.trim() === '←', `gesture="${diag.gesture.trim()}" log="${diag.log.slice(0, 60)}"`);
-
-    // ==== TS-10: nút kiểm tra cập nhật hoạt động ====
-    await page.locator('.touch-diag-row .btn').click();
-    await sleep(1200);
-    const msg = await page.locator('.touch-diag-msg').textContent();
-    check('TS-10', 'Nút "Kiểm tra bản cập nhật" phản hồi', (msg?.length ?? 0) > 0, `msg="${msg?.trim()}"`);
-
-    // ==== TS-11 (0.9.9): LOGGER TOÀN CỤC — ghi cả touch bắt đầu NGOÀI khung chẩn đoán ====
-    await gotoApp(page, '#/settings');
-    // p50: trang Cài đặt giờ cao thật (fix flex-shrink) → cuộn khung chẩn đoán
-    // vào viewport TRƯỚC rồi mới tính y ngoài khung; nếu không y rơi ngoài
-    // viewport → touch trúng html → logger không thấy cử chỉ.
-    await page.locator('.touch-diag-area').evaluate((el) => el.scrollIntoView({ block: 'center' }));
-    await sleep(300);
-    const gBox = await page.locator('.touch-diag-area').boundingBox();
-    const gY = gBox.y - 150; // NGOÀI khung (trên nó — vùng nội dung thường)
-    await realFlick(cd, 60, gY, 330, gY);
-    const gText = await waitLog(page, (g) => g.includes('▶') && g.includes('■'));
-    const hasStart = gText.includes('▶') && /@div\./.test(gText) && !gText.includes('@div.touch-diag-area');
-    const hasEnd = gText.includes('■') && /pager=\d+→\d+/.test(gText);
-    check('TS-11', 'Logger toàn cục ghi cử chỉ bắt đầu NGOÀI khung (hit element + pager)', hasStart && hasEnd, `start=${hasStart} end=${hasEnd} | ${gText.slice(0, 110)}`);
-
-    // ==== TS-12 (0.9.9): log phản ánh pager đổi vị trí sau snap (A→B) ====
-    check('TS-12', 'Log toàn cục: pager trước→sau snap khác nhau khi vuốt đổi tab', /pager=\d+→\d+/.test(gText) && !/pager=(\d+)→\1/.test(gText), gText.match(/pager=\d+→\d+/)?.[0] ?? '(none)');
+    // p51 (ND): TouchDiagnostic đã LOẠI BỎ khỏi Cài đặt — TS-09/10/11/12
+    // (khung chẩn đoán + logger toàn cục) gỡ cùng component.
   } finally {
     await browser.close();
   }
