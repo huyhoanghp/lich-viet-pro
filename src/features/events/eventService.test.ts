@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../../db/db';
 import {
   createEvent,
+  createEventsBulk,
   deleteEvent,
   duplicateEvent,
   findConflicts,
@@ -349,5 +350,23 @@ describe('Event Service', () => {
     // Split sự kiện đơn (không thuộc chuỗi) → null
     const standalone = await splitOccurrenceFromSeries(newId as string, '2026-03-09');
     expect(standalone).toBeNull();
+  });
+
+  it('EVT-SVC-17 (8.3): createEventsBulk — hàng loạt sự kiện đơn + hàng đợi sync đầy đủ', async () => {
+    const n = await createEventsBulk([
+      input({ title: 'ICS A', startDate: '2026-06-01', startTime: '08:00', endDate: '2026-06-01', endTime: '09:00' }),
+      input({ title: 'ICS B', startDate: '2026-06-02', startTime: '10:00', endDate: '2026-06-02', endTime: '11:00', allDay: false }),
+      input({ title: 'ICS C', startDate: '2026-06-03', startTime: '09:00', endDate: '2026-06-03', endTime: '09:00', allDay: true }),
+    ]);
+    expect(n).toBe(3);
+    const all = await db.events.toArray();
+    const icsRows = all.filter((e) => e.title.startsWith('ICS '));
+    expect(icsRows).toHaveLength(3);
+    expect(icsRows.every((e) => e.seriesId === null && e.dirty && e.syncStatus === 'pending')).toBe(true);
+    const queue = await db.syncQueue.toArray();
+    expect(queue.filter((q) => q.op === 'create' && icsRows.some((e) => e.id === q.entityId))).toHaveLength(3);
+    const june1 = await getEventsBetween(new Date(2026, 5, 1), new Date(2026, 5, 1));
+    expect(june1).toHaveLength(1);
+    expect(june1[0]?.start).toBe('2026-06-01T08:00');
   });
 });

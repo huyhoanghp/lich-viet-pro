@@ -16,6 +16,7 @@ import type {
   EventSeries,
   ReminderJob,
   ReminderRule,
+  SyncQueueItem,
 } from '../../db/types';
 import {
   expandSolarRule,
@@ -194,6 +195,60 @@ export async function createEvent(input: EventInput): Promise<string> {
   await enqueueEvent('create', eventId, null);
   notifyEventsChanged();
   return eventId;
+}
+
+/**
+ * 8.3 Import ICS hàng loạt: bulkPut 1 giao dịch thay vì n × createEvent
+ * (nông: mỗi createEvent notify + queue-query riêng → chậm dần khi n lớn).
+ * Chỉ tạo sự kiện ĐƠN (ICS bung sẵn); trả về số bản ghi đã ghi.
+ */
+export async function createEventsBulk(inputs: EventInput[]): Promise<number> {
+  if (inputs.length === 0) return 0;
+  const now = new Date().toISOString();
+  const rows: CalendarEvent[] = [];
+  for (const input of inputs) {
+    const { start, end } = resolveInputRange(input);
+    const eventId = crypto.randomUUID();
+    rows.push({
+      id: eventId,
+      calendarId: 'local',
+      seriesId: null,
+      title: input.title,
+      start,
+      end,
+      allDay: input.allDay,
+      timezone: 'Asia/Ho_Chi_Minh',
+      recurrenceRule: null,
+      lunarRuleId: null,
+      categoryId: input.categoryId,
+      color: input.color,
+      location: input.location,
+      notes: input.notes,
+      reminders: [...input.reminders],
+      source: 'local',
+      syncStatus: 'pending',
+      dirty: true,
+      deleted: false,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+  await db.events.bulkPut(rows);
+  const queueRows: SyncQueueItem[] = rows.map((ev) => ({
+    op: 'create' as const,
+    entityType: 'event' as const,
+    entityId: ev.id,
+    payload: null,
+    attempts: 0,
+    lastError: null,
+    createdAt: now,
+  }));
+  await db.syncQueue.bulkPut(queueRows);
+  for (const ev of rows) {
+    if (ev.reminders.length > 0) await materializeReminderJobs(ev);
+  }
+  notifyEventsChanged();
+  return rows.length;
 }
 
 /** Sinh ReminderRule + ReminderJob cho cửa sổ truy vấn (chống trùng bằng id deterministic). */

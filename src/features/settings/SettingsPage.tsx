@@ -15,6 +15,8 @@ import {
 } from '../../db/backup';
 import { GoogleSyncSection } from './GoogleSyncSection';
 import { CloudBackupSection } from './CloudBackupSection';
+import { getEventsBetween, createEventsBulk } from '../events/eventService';
+import { buildIcs, parseIcsEvents, veventToEventInput } from '../ics/ics';
 
 type Toast = { kind: 'ok' | 'err'; text: string } | null;
 
@@ -82,6 +84,7 @@ export function SettingsPage(): React.JSX.Element {
     typeof Notification === 'undefined' ? 'unsupported' : Notification.permission,
   );
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const icsInputRef = useRef<HTMLInputElement>(null);
 
   const handleEnableNotifications = async (): Promise<void> => {
     if (typeof Notification === 'undefined') {
@@ -123,6 +126,58 @@ export function SettingsPage(): React.JSX.Element {
       const reason =
         err instanceof BackupValidationError ? err.message : t('common.error');
       setToast({ kind: 'err', text: t('backup.restoreFailed', { reason }) });
+    }
+  };
+
+  /** 8.3 Xuất .ics: mọi sự kiện (kể cả lần lặp đã bung) ±cửa sổ rộng. */
+  const handleIcsExport = async (): Promise<void> => {
+    try {
+      const now = new Date();
+      const from = new Date(now.getFullYear(), now.getMonth() - 6, 1);
+      const to = new Date(now.getFullYear(), now.getMonth() + 18, 0);
+      const disp = await getEventsBetween(from, to);
+      const ics = buildIcs(
+        disp.map((d) => ({
+          title: d.title,
+          startDate: d.start.slice(0, 10),
+          startTime: d.allDay ? '09:00' : d.start.slice(11, 16),
+          endDate: d.end.slice(0, 10),
+          endTime: d.allDay ? '09:00' : d.end.slice(11, 16),
+          allDay: d.allDay,
+          location: d.location,
+          notes: d.notes,
+        })),
+      );
+      const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const stamp = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `lich-viet-${stamp}.ics`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setToast({ kind: 'ok', text: t('ics.exported', { count: disp.length }) });
+    } catch {
+      setToast({ kind: 'err', text: t('ics.exportFailed') });
+    }
+  };
+
+  /** 8.3 Nhập .ics: parse VEVENT → tạo hàng loạt 1 lần (bulkPut — nhanh với file lớn). */
+  const handleIcsChosen = async (ev: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
+    const file = ev.target.files?.[0];
+    ev.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const vevents = parseIcsEvents(text);
+      if (vevents.length === 0) {
+        setToast({ kind: 'err', text: t('ics.noEvents') });
+        return;
+      }
+      const count = await createEventsBulk(vevents.map(veventToEventInput));
+      setToast({ kind: 'ok', text: t('ics.imported', { count }) });
+    } catch {
+      setToast({ kind: 'err', text: t('ics.importFailed') });
     }
   };
 
@@ -323,6 +378,30 @@ export function SettingsPage(): React.JSX.Element {
             hidden
             onChange={(ev) => void handleFileChosen(ev)}
             aria-label={t('backup.selectFile')}
+          />
+        </div>
+        <div className="settings-row">
+          <span>{t('ics.exportTitle')}</span>
+          <button type="button" className="btn secondary" onClick={() => void handleIcsExport()}>
+            ↓ .ics
+          </button>
+        </div>
+        <div className="settings-row">
+          <span>{t('ics.importTitle')}</span>
+          <button
+            type="button"
+            className="btn secondary"
+            onClick={() => icsInputRef.current?.click()}
+          >
+            ⬆ .ics
+          </button>
+          <input
+            ref={icsInputRef}
+            type="file"
+            accept="text/calendar,.ics"
+            hidden
+            onChange={(ev) => void handleIcsChosen(ev)}
+            aria-label={t('ics.importTitle')}
           />
         </div>
         <div className="settings-row">

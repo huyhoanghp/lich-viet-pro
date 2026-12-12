@@ -403,6 +403,13 @@ export const en: Record<keyof typeof vi, string> = {
 
   'settings.backupNow': 'Back up to file',
   'settings.restore': 'Restore from backup',
+  'ics.exportTitle': 'Export calendar for Google/Zalo (.ics)',
+  'ics.importTitle': 'Import from .ics file',
+  'ics.exported': 'Exported {count} events to .ics',
+  'ics.exportFailed': 'ICS export failed',
+  'ics.imported': 'Imported {count} events from .ics',
+  'ics.noEvents': 'No readable events in the .ics file',
+  'ics.importFailed': 'ICS import failed',
 
   'backup.downloaded': 'Backup downloaded',
   'backup.downloadFailed': 'Backup failed',

@@ -401,6 +401,13 @@ export const vi = {
 
   'settings.backupNow': 'Sao lưu ra file',
   'settings.restore': 'Khôi phục từ bản sao',
+  'ics.exportTitle': 'Xuất lịch ra Google/Zalo (.ics)',
+  'ics.importTitle': 'Nhập lịch từ file .ics',
+  'ics.exported': 'Đã xuất {count} sự kiện ra file .ics',
+  'ics.exportFailed': 'Xuất .ics thất bại',
+  'ics.imported': 'Đã nhập {count} sự kiện từ .ics',
+  'ics.noEvents': 'File .ics không có sự kiện nào đọc được',
+  'ics.importFailed': 'Nhập .ics thất bại',
 
   'backup.downloaded': 'Đã tải bản sao lưu',
   'backup.downloadFailed': 'Tạo bản sao lưu thất bại',

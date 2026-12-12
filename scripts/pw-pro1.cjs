@@ -212,6 +212,36 @@ async function createEventUI(p, title) {
   await p.locator('.chips .chip').first().click();
   await sleep(300);
 
+  // ==== PRO-E2E-08 (8.3): Xuất/nhập .ics ====
+  await p.goto(BASE + '#/settings', { waitUntil: 'load' });
+  await sleep(1200);
+  const icsRows = await p.locator('button', { hasText: '.ics' }).count();
+  check('PRO-E2E-08a', 'Settings có 2 hàng xuất/nhập .ics', icsRows >= 2, `rows=${icsRows}`);
+  // xuất → download bắt được
+  const [download] = await Promise.all([
+    p.waitForEvent('download', { timeout: 8000 }),
+    p.locator('button', { hasText: '↓ .ics' }).first().click(),
+  ]);
+  const dlPath = await download.path();
+  const dlName = download.suggestedFilename();
+  check('PRO-E2E-08b', 'Xuất .ics → file tải về đúng tên', dlPath !== '' && dlName.endsWith('.ics'), `file=${dlName}`);
+  // đọc file + đếm VEVENT
+  const icsText = require('fs').readFileSync(dlPath, 'utf8');
+  const vcount = (icsText.match(/BEGIN:VEVENT/g) || []).length;
+  const startCount = (icsText.match(/DTSTART:/g) || []).length;
+  console.log(`[probe] VEVENT=${vcount} DTSTART=${startCount} length=${icsText.length}`);
+  check('PRO-E2E-08c', 'File .ics chứa VEVENT', vcount >= 3, `vevents=${vcount}`);
+  // nhập chính file vừa xuất → toast "Đã nhập N sự kiện"
+  const before = (await idb(p, 'events')).filter((e) => !e.deleted).length;
+  const [chooser] = await Promise.all([
+    p.waitForEvent('filechooser', { timeout: 5000 }),
+    p.locator('button', { hasText: '⬆ .ics' }).first().click(),
+  ]);
+  await chooser.setFiles(dlPath);
+  await sleep(3000); // bulkPut 1 giao dịch — tức thời
+  const after = (await idb(p, 'events')).filter((e) => !e.deleted).length;
+  check('PRO-E2E-08d', 'Nhập lại .ics → số sự kiện tăng theo file', after === before + vcount, `before=${before} after=${after} vevents=${vcount}`);
+
   await b.close();
   const pass = results.filter((r) => r.pass).length;
   console.log(`\n== P8 PRO-1 E2E: ${pass} pass, ${results.length - pass} fail ==`);
