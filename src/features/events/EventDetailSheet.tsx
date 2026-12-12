@@ -8,6 +8,7 @@ import {
   splitOccurrenceFromSeries,
   type EventDisplay,
 } from './eventService';
+import { saveTemplateFromEvent } from './eventTemplates';
 import type { EditingTarget } from './EventEditor';
 
 interface EventDetailSheetProps {
@@ -28,6 +29,7 @@ export function EventDetailSheet({ event, onClose, onEdit }: EventDetailSheetPro
   const [lunarText, setLunarText] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<'single' | 'series' | null>(null);
   const [syncInfo, setSyncInfo] = useState<{ source: EventSource; syncStatus: SyncStatus } | null>(null);
+  const [tplSaved, setTplSaved] = useState(false);
 
   useEffect(() => {
     if (!event) {
@@ -38,6 +40,7 @@ export function EventDetailSheet({ event, onClose, onEdit }: EventDetailSheetPro
       return;
     }
     void (async () => {
+      setTplSaved(false);
       if (event.eventId) {
         setAnchorId(event.eventId);
         const row = await db.events.get(event.eventId);
@@ -112,6 +115,15 @@ export function EventDetailSheet({ event, onClose, onEdit }: EventDetailSheetPro
     onClose();
   };
 
+  /** 8.9 Lưu sự kiện làm mẫu tạo nhanh (dùng dữ liệu anchor). */
+  const doSaveTemplate = async (): Promise<void> => {
+    if (!anchorId) return;
+    const row = await db.events.get(anchorId);
+    if (!row) return;
+    await saveTemplateFromEvent(row);
+    setTplSaved(true);
+  };
+
   return (
     <div className="sheet-backdrop" onClick={onClose} role="presentation">
       <div
@@ -155,9 +167,19 @@ export function EventDetailSheet({ event, onClose, onEdit }: EventDetailSheetPro
 
         {confirming === null ? (
           <div className="sheet-actions column">
-            <button type="button" className="btn secondary" disabled={!anchorId} onClick={() => void doDuplicate()}>
-              ⧉ {t('event.duplicate')}
-            </button>
+            <div className="sheet-actions">
+              <button type="button" className="btn secondary" disabled={!anchorId} onClick={() => void doDuplicate()}>
+                ⧉ {t('event.duplicate')}
+              </button>
+              <button
+                type="button"
+                className="btn secondary"
+                disabled={!anchorId || tplSaved}
+                onClick={() => void doSaveTemplate()}
+              >
+                {tplSaved ? `✓ ${t('event.templateSaved')}` : `💾 ${t('event.templateSave')}`}
+              </button>
+            </div>
             {isSeries ? (
               <>
                 <div className="sheet-actions">

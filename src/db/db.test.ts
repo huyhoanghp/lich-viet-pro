@@ -13,10 +13,10 @@ describe('Dexie schema v1', () => {
     await db.open();
   });
 
-  it('DB-TEST-01: mở DB v1 với đủ 20 bảng', () => {
+  it('DB-TEST-01: mở DB v2 với đủ 21 bảng (v2 thêm eventTemplates — 8.9)', () => {
     const tableNames = db.tables.map((t) => t.name).sort();
-    expect(db.verno).toBe(1);
-    expect(tableNames).toHaveLength(20);
+    expect(db.verno).toBe(2);
+    expect(tableNames).toHaveLength(21);
     for (const expected of [
       'appMetadata',
       'backupHistory',
@@ -26,6 +26,7 @@ describe('Dexie schema v1', () => {
       'eventExternalMappings',
       'eventOccurrences',
       'eventSeries',
+      'eventTemplates',
       'events',
       'googleAccounts',
       'googleSyncStates',

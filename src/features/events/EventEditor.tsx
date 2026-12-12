@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { db } from '../../db/db';
-import type { EventCategory } from '../../db/types';
+import type { EventCategory, EventTemplate } from '../../db/types';
 import { useI18n, type TranslationKey } from '../../i18n';
 import {
   createEvent,
@@ -10,6 +10,7 @@ import {
   type EventConflict,
   type EventInput,
 } from './eventService';
+import { deleteTemplate, listTemplates } from './eventTemplates';
 import { parseLunarRule, expandLunarRule } from '../../engines/recurrence/lunar';
 import { parseSolarRule, type SolarRule } from '../../engines/recurrence/solar';
 import { solar2Lunar } from '../../engines/lunar';
@@ -212,6 +213,12 @@ export function EventEditor({ open, initialDate, editing, onClose }: EventEditor
   const [saving, setSaving] = useState(false);
   const [picker, setPicker] = useState<null | 'category' | 'repeat' | 'customFreq' | 'monthlyNth' | 'endMode' | 'lunarRepeat' | 'leapPolicy' | 'day30'>(null);
   const [conflicts, setConflicts] = useState<EventConflict[]>([]);
+  // 8.9 mẫu ND tự tạo — nạp khi mở editor tạo mới
+  const [userTemplates, setUserTemplates] = useState<EventTemplate[]>([]);
+  useEffect(() => {
+    if (!open || editing) return;
+    void listTemplates().then(setUserTemplates);
+  }, [open, editing]);
 
   // 8.7 phát hiện lịch trùng — chỉ cảnh báo, không chặn lưu (§13.3)
   useEffect(() => {
@@ -436,6 +443,26 @@ export function EventEditor({ open, initialDate, editing, onClose }: EventEditor
     patch({ ...initialForm(initialDate), ...tpl.apply() } as Partial<FormState>);
   };
 
+  /** 8.9: áp mẫu ND tự tạo — giữ ngày đang chọn, nạp nội dung từ mẫu. */
+  const applyUserTemplate = (tpl: EventTemplate): void => {
+    patch({
+      title: tpl.title,
+      allDay: tpl.allDay,
+      startTime: tpl.startTime,
+      endTime: tpl.endTime,
+      reminders: [...tpl.reminders],
+      color: tpl.color,
+      categoryId: tpl.categoryId,
+      location: tpl.location ?? '',
+      notes: tpl.notes ?? '',
+    });
+  };
+
+  const removeUserTemplate = async (id: string): Promise<void> => {
+    await deleteTemplate(id);
+    setUserTemplates((list) => list.filter((t) => t.id !== id));
+  };
+
   /** Key tần suất tùy chỉnh (customFreqDay/Week/Month/Year — tránh dựng key sai). */
   const freqKey = (freq: FormState['customFreq']): TranslationKey =>
     freq === 'daily' ? 'event.customFreqDay' : freq === 'weekly' ? 'event.customFreqWeek' : freq === 'monthly' ? 'event.customFreqMonth' : 'event.customFreqYear';
@@ -634,6 +661,21 @@ export function EventEditor({ open, initialDate, editing, onClose }: EventEditor
             <div className="tpl-row">
               <span className="section-label">{t('event.templates')}</span>
               <div className="chips">
+                {userTemplates.map((tpl) => (
+                  <span key={tpl.id} className="chip tpl-user">
+                    <button type="button" className="tpl-apply" onClick={() => applyUserTemplate(tpl)} title={tpl.title}>
+                      {tpl.title}
+                    </button>
+                    <button
+                      type="button"
+                      className="tpl-del"
+                      aria-label={t('event.templateDelete')}
+                      onClick={() => void removeUserTemplate(tpl.id)}
+                    >
+                      ✕
+                    </button>
+                  </span>
+                ))}
                 {TEMPLATES.map((tpl) => (
                   <button key={tpl.id} type="button" className="chip" onClick={() => applyTemplate(tpl)}>
                     {t(tpl.labelKey)}

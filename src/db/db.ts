@@ -21,6 +21,7 @@ import {
   type SyncQueueItem,
   type Task,
   type UserProfile,
+  type EventTemplate,
 } from './types';
 
 export const CURRENT_SCHEMA_VERSION = 1;
@@ -78,6 +79,7 @@ export class LichVietDB extends Dexie {
   eventExternalMappings!: Table<EventExternalMapping, string>;
   backupHistory!: Table<BackupHistory, string>;
   tasks!: Table<Task, string>;
+  eventTemplates!: Table<EventTemplate, string>;
   appMetadata!: Table<AppMetadata, string>;
 
   constructor() {
@@ -105,6 +107,10 @@ export class LichVietDB extends Dexie {
       backupHistory: 'id, createdAt, reason, schemaVersion',
       tasks: 'id, title, dueAt, priority, categoryId, done, createdAt',
       appMetadata: 'key',
+    });
+    // v2 (8.9): thêm bảng mẫu sự kiện — chỉ thêm store mới, không đụng bảng cũ
+    this.version(2).stores({
+      eventTemplates: 'id, title, sortOrder',
     });
   }
 }

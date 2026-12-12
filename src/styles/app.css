@@ -1085,6 +1085,35 @@ body {
   margin-right: 0.3rem;
   vertical-align: middle;
 }
+
+/* 8.9 mẫu tự tạo trong editor */
+.chip.tpl-user {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.3rem 0.5rem 0.3rem 0.75rem;
+}
+.tpl-user .tpl-apply {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  padding: 0;
+  max-width: 9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tpl-user .tpl-del {
+  border: 0;
+  background: none;
+  color: var(--text-sub, #64748b);
+  font-size: 0.75rem;
+  cursor: pointer;
+  padding: 0 0.15rem;
+}
+html[data-theme='dark'] .tpl-user .tpl-del { color: #9aa5b4; }
 .tpl-row { display: flex; flex-direction: column; gap: 0.4rem; }
 .color-dot {
   width: 1.6rem; height: 1.6rem; border-radius: 50%;

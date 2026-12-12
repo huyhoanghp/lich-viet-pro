@@ -204,6 +204,23 @@ export interface EventCategory {
   system: boolean;
 }
 
+/** 8.9 Mẫu sự kiện tự tạo (Phase 8, LOG #041 duyệt) — khởi tạo nhanh từ mẫu. */
+export interface EventTemplate {
+  id: string;
+  title: string;
+  allDay: boolean;
+  /** HH:mm — dùng khi !allDay */
+  startTime: string;
+  endTime: string;
+  reminders: number[];
+  color: string | null;
+  categoryId: string | null;
+  location: string | null;
+  notes: string | null;
+  sortOrder: number;
+  createdAt: string;
+}
+
 export interface GoogleSyncState {
   /** googleCalendarId */
   calendarId: string;

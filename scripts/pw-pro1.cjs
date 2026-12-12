@@ -242,6 +242,35 @@ async function createEventUI(p, title) {
   const after = (await idb(p, 'events')).filter((e) => !e.deleted).length;
   check('PRO-E2E-08d', 'Nhập lại .ics → số sự kiện tăng theo file', after === before + vcount, `before=${before} after=${after} vevents=${vcount}`);
 
+  // ==== PRO-E2E-09 (8.9): Lưu mẫu + dùng mẫu tạo nhanh ====
+  // mở detail sự kiện "Trùng A" → Lưu làm mẫu
+  await p.goto(BASE + '#/calendar', { waitUntil: 'load' });
+  await p.reload({ waitUntil: 'load' }); // dọn toast .ics còn treo
+  await sleep(1500);
+  await p.locator('.cal-day.today').first().click();
+  await sleep(700);
+  await p.locator('.event-item', { hasText: 'Trùng A' }).first().click();
+  await sleep(600);
+  const tplBtn = p.locator('.sheet button', { hasText: 'Lưu làm mẫu' }).first();
+  check('PRO-E2E-09a', 'Detail có nút "Lưu làm mẫu"', await tplBtn.isVisible().catch(() => false));
+  await tplBtn.click();
+  await sleep(600);
+  const tplTemplates = await idb(p, 'eventTemplates');
+  check('PRO-E2E-09b', 'Mẫu ghi DB (title Trùng A)', tplTemplates.some((t) => t.title === 'Trùng A'), `templates=${tplTemplates.length}`);
+  await p.locator('.sheet .icon-btn[aria-label="Đóng"]').first().click().catch(() => {});
+  await sleep(400);
+  // tạo mới → chip mẫu ND hiện → apply → form nạp title + giờ
+  await p.locator('.vp-active .fab').click();
+  await sleep(500);
+  const userChip = p.locator('.chip.tpl-user', { hasText: 'Trùng A' }).first();
+  check('PRO-E2E-09c', 'Editor tạo mới hiện chip mẫu ND', await userChip.isVisible().catch(() => false));
+  await userChip.click();
+  await sleep(400);
+  const titleVal2 = await p.locator('.sheet input.input').first().inputValue();
+  check('PRO-E2E-09d', 'Áp mẫu → form nạp title từ mẫu', titleVal2 === 'Trùng A', `title="${titleVal2}"`);
+  await p.locator('.sheet .icon-btn[aria-label="Đóng"]').first().click().catch(() => {});
+  await sleep(300);
+
   await b.close();
   const pass = results.filter((r) => r.pass).length;
   console.log(`\n== P8 PRO-1 E2E: ${pass} pass, ${results.length - pass} fail ==`);
