@@ -15,11 +15,11 @@ import {
 } from '../../db/backup';
 import { GoogleSyncSection } from './GoogleSyncSection';
 import { CloudBackupSection } from './CloudBackupSection';
-import { getEventsBetween, createEventsBulk } from '../events/eventService';
+import { getEventsBetween, createEventsBulk, onEventsChanged } from '../events/eventService';
 import { buildIcs, parseIcsEvents, veventToEventInput } from '../ics/ics';
+import { parseCsvEvents } from '../ics/csvImport';
 import { listRecentActivity, performUndo } from '../activity/activityLog';
 import type { ActivityEntry } from '../../db/types';
-import { onEventsChanged } from '../events/eventService';
 
 type Toast = { kind: 'ok' | 'err'; text: string } | null;
 
@@ -88,6 +88,7 @@ export function SettingsPage(): React.JSX.Element {
   );
   const fileInputRef = useRef<HTMLInputElement>(null);
   const icsInputRef = useRef<HTMLInputElement>(null);
+  const csvInputRef = useRef<HTMLInputElement>(null);
 
   const handleEnableNotifications = async (): Promise<void> => {
     if (typeof Notification === 'undefined') {
@@ -181,6 +182,30 @@ export function SettingsPage(): React.JSX.Element {
       setToast({ kind: 'ok', text: t('ics.imported', { count }) });
     } catch {
       setToast({ kind: 'err', text: t('ics.importFailed') });
+    }
+  };
+
+  /** 8.11 Nhập .csv: Google Calendar export hoặc mẫu app → tạo hàng loạt. */
+  const handleCsvChosen = async (ev: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
+    const file = ev.target.files?.[0];
+    ev.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const res = parseCsvEvents(text);
+      if (!res.headerOk || res.events.length === 0) {
+        setToast({ kind: 'err', text: t('csv.failed', { msg: res.errors[0] ?? t('csv.empty') }) });
+        return;
+      }
+      const count = await createEventsBulk(res.events);
+      setToast({
+        kind: res.errors.length > 0 ? 'err' : 'ok',
+        text: res.errors.length > 0
+          ? t('csv.importedWithErrors', { count, errors: res.errors.length })
+          : t('ics.imported', { count }),
+      });
+    } catch {
+      setToast({ kind: 'err', text: t('csv.failed', { msg: t('common.error') }) });
     }
   };
 
@@ -405,6 +430,24 @@ export function SettingsPage(): React.JSX.Element {
             hidden
             onChange={(ev) => void handleIcsChosen(ev)}
             aria-label={t('ics.importTitle')}
+          />
+        </div>
+        <div className="settings-row">
+          <span>{t('csv.importTitle')}</span>
+          <button
+            type="button"
+            className="btn secondary"
+            onClick={() => csvInputRef.current?.click()}
+          >
+            ⬆ .csv
+          </button>
+          <input
+            ref={csvInputRef}
+            type="file"
+            accept="text/csv,.csv"
+            hidden
+            onChange={(ev) => void handleCsvChosen(ev)}
+            aria-label={t('csv.importTitle')}
           />
         </div>
         <div className="settings-row">

@@ -307,6 +307,28 @@ async function createEventUI(p, title) {
   const evAfterUndo = await idb(p, 'events');
   check('PRO-E2E-10d', 'Hoàn tác → sự kiện quay lại (deleted=false)', evAfterUndo.some((e) => !e.deleted && e.title === 'Sẽ xóa'));
 
+  // ==== PRO-E2E-11 (8.11): Nhập CSV ====
+  const fsMod = require('fs');
+  const csvPath = 'C:/Users/NGUYEN~1/AppData/Local/Temp/codev/pro-csv-test.csv';
+  fsMod.writeFileSync(csvPath, 'Subject,Start Date,Start Time,End Date,End Time,All Day Event,Description,Location\r\n"CSV một, hai",2026-11-05,9:00 AM,2026-11-05,10:00 AM,False,ghi chú,Phòng B\r\nCSV hai ngày,03/11/2026,14:00,04/11/2026,15:00,False,,\r\n', 'utf8');
+  await p.goto(BASE + '#/settings', { waitUntil: 'load' });
+  await sleep(1000);
+  const [chooser2] = await Promise.all([
+    p.waitForEvent('filechooser', { timeout: 5000 }),
+    p.locator('button', { hasText: '⬆ .csv' }).first().click(),
+  ]);
+  await chooser2.setFiles(csvPath);
+  await sleep(1500);
+  const evsCsv = await idb(p, 'events');
+  const csvEvents = evsCsv.filter((e) => !e.deleted && (e.title.startsWith('CSV ') || e.title.startsWith('CSV một') || e.title.includes('CSV hai')));
+  check(
+    'PRO-E2E-11',
+    'Nhập CSV → 2 sự kiện đúng dữ liệu (quote phẩy + DD/MM)',
+    csvEvents.some((e) => e.title === 'CSV một, hai' && e.start === '2026-11-05T09:00')
+      && csvEvents.some((e) => e.title === 'CSV hai ngày' && e.start === '2026-11-03T14:00'),
+    `found=${csvEvents.length}`,
+  );
+
   await b.close();
   const pass = results.filter((r) => r.pass).length;
   console.log(`\n== P8 PRO-1 E2E: ${pass} pass, ${results.length - pass} fail ==`);
