@@ -889,7 +889,7 @@ ND duyệt PA1 (Agent vận hành console qua CDP theo ủy quyền, Chrome prof
 
 **Nội dung ND:** Đề xuất thêm **tối thiểu 7 chức năng PRO** vào kế hoạch hiện tại (Phase 8); báo cáo chi tiết phương án + phân rã kế hoạch thực hiện; giải thích từng chức năng bằng ngôn ngữ dễ hiểu; **báo cáo lại để ND duyệt TRƯỚC khi thực hiện**.
 
-**Trạng thái:** ⏳ CHỜ ND DUYỆT — đã trình 8 chức năng mới (8.6–8.13, bám đặc tả §13.1–§13.4 App_Lich_Viet.md) + phân rã Phase 8 thành 4 nhóm theo thứ tự gợi ý (báo cáo gửi ND cùng LOG này; tổng 13 chức năng PRO gồm 5 mục 8.1–8.5 đã liệt kê từ LOG #040).
+**Trạng thái:** ✅ **ND DUYỆT TOÀN BỘ (LOG #042)** — Agent thực hiện tự động toàn trình: Phase 7 (realtime) → Phase 8 theo 4 nhóm (8.1/8.2/8.6/8.7/8.8 → 8.3/8.9/8.10/8.11 → 8.12/8.13, kèm 8.4/8.5) → Phase 9 (QA 1.0); mỗi mục kiểm chứng unit + E2E + live trước khi chuyển mục kế.
 
 ## 5. Báo cáo thực hiện theo từng Phase
 
