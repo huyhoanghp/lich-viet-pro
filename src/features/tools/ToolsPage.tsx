@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { db } from '../../db/db';
-import type { Task } from '../../db/types';
+import type { EventCategory, Task } from '../../db/types';
 import { useI18n } from '../../i18n';
 import { useEventRange } from '../events/useEvents';
 import { solar2Lunar, lunar2Solar, dayCanChi, jdFromDate } from '../../engines/lunar';
@@ -73,6 +73,7 @@ function SearchTab({
 }): React.JSX.Element {
   const { t } = useI18n();
   const [query, setQuery] = useState('');
+  // 8.5 Tìm kiếm nâng cao: khoảng thời gian tùy chọn + lọc theo danh mục
   const from = useMemo(() => {
     const d = new Date();
     d.setMonth(d.getMonth() - 12);
@@ -83,7 +84,27 @@ function SearchTab({
     d.setMonth(d.getMonth() + 12);
     return d;
   }, []);
-  const events = useEventRange(from, to);
+  const [rangeFrom, setRangeFrom] = useState<string>(() => isoOf(from));
+  const [rangeTo, setRangeTo] = useState<string>(() => isoOf(to));
+  const [categories, setCategories] = useState<EventCategory[]>([]);
+  const [catFilter, setCatFilter] = useState<string | null>(null);
+
+  useEffect(() => {
+    void db.eventCategories.toArray().then((list) => {
+      list.sort((a, b) => a.sortOrder - b.sortOrder);
+      setCategories(list);
+    });
+  }, []);
+
+  const activeFrom = useMemo(() => {
+    const d = parseIsoDate(rangeFrom);
+    return d ?? from;
+  }, [rangeFrom, from]);
+  const activeTo = useMemo(() => {
+    const d = parseIsoDate(rangeTo);
+    return d ?? to;
+  }, [rangeTo, to]);
+  const events = useEventRange(activeFrom, activeTo);
   const [tasks, setTasks] = useState<Task[]>([]);
 
   useEffect(() => {
@@ -100,12 +121,16 @@ function SearchTab({
           (ev.location ?? '').toLowerCase().includes(q) ||
           (ev.notes ?? '').toLowerCase().includes(q),
       )
+      .filter((ev) => catFilter === null || ev.categoryId === catFilter)
       .slice(0, 50);
-  }, [events, q]);
+  }, [events, q, catFilter]);
   const taskHits = useMemo(() => {
     if (q.length < 2) return [];
-    return tasks.filter((tk) => tk.title.toLowerCase().includes(q)).slice(0, 20);
-  }, [tasks, q]);
+    return tasks
+      .filter((tk) => tk.title.toLowerCase().includes(q))
+      .filter((tk) => catFilter === null || tk.categoryId === catFilter)
+      .slice(0, 20);
+  }, [tasks, q, catFilter]);
 
   return (
     <>
@@ -117,6 +142,34 @@ function SearchTab({
           onChange={(e) => setQuery(e.target.value)}
           aria-label={t('tools.tabSearch')}
         />
+        <div className="field-row two">
+          <div className="field">
+            <label className="field-caption" htmlFor="adv-from">{t('tools.advFrom')}</label>
+            <input id="adv-from" className="input" type="date" value={rangeFrom} onChange={(e) => setRangeFrom(e.target.value)} />
+          </div>
+          <div className="field">
+            <label className="field-caption" htmlFor="adv-to">{t('tools.advTo')}</label>
+            <input id="adv-to" className="input" type="date" value={rangeTo} onChange={(e) => setRangeTo(e.target.value)} />
+          </div>
+        </div>
+        {categories.length > 0 && (
+          <div className="chips" role="group" aria-label={t('tools.advCategory')}>
+            <button type="button" className={`chip${catFilter === null ? ' active' : ''}`} onClick={() => setCatFilter(null)}>
+              {t('tools.advAllCats')}
+            </button>
+            {categories.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                className={`chip${catFilter === c.id ? ' active' : ''}`}
+                onClick={() => setCatFilter(catFilter === c.id ? null : c.id)}
+              >
+                <span className="chip-dot" style={{ background: c.color }} />
+                {c.name}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="field-hint">{t('tools.searchHint')}</div>
       </div>
       {q.length >= 2 && eventHits.length === 0 && taskHits.length === 0 && (

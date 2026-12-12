@@ -190,6 +190,28 @@ async function createEventUI(p, title) {
   await p.locator('.sheet .icon-btn[aria-label="Đóng"]').first().click().catch(() => {});
   await sleep(400);
 
+  // ==== PRO-E2E-07 (8.5): Tìm kiếm nâng cao — lọc danh mục + khoảng thời gian ====
+  await p.goto(BASE + '#/tools', { waitUntil: 'load' });
+  await sleep(1200);
+  const advFrom = await p.locator('#adv-from').count();
+  const catChips = await p.locator('.chips .chip').count();
+  check(
+    'PRO-E2E-07a',
+    'Tab Tìm kiếm có bộ lọc từ/đến + chips danh mục',
+    advFrom === 1 && catChips >= 2, // "Tất cả" + ≥1 danh mục seed
+    `from=${advFrom} chips=${catChips}`,
+  );
+  await p.locator('.tools-card input.input').first().fill('Riêng');
+  await sleep(900);
+  // chip danh mục đầu (không phải "Tất cả") — lọc làm kết quả mất chip active state
+  await p.locator('.chips .chip').nth(1).click();
+  await sleep(400);
+  const chipActive = await p.locator('.chips .chip.active').count();
+  const activeLabel = await p.locator('.chips .chip.active').first().textContent().catch(() => '');
+  check('PRO-E2E-07b', 'Chọn danh mục → chip active, kết quả lọc theo danh mục', chipActive === 1 && !activeLabel?.includes('Tất cả'), `active=${chipActive} label="${activeLabel?.trim()}"`);
+  await p.locator('.chips .chip').first().click();
+  await sleep(300);
+
   await b.close();
   const pass = results.filter((r) => r.pass).length;
   console.log(`\n== P8 PRO-1 E2E: ${pass} pass, ${results.length - pass} fail ==`);
