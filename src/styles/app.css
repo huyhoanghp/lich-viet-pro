@@ -1118,6 +1118,19 @@ html[data-theme='dark'] .tpl-user .tpl-del { color: #9aa5b4; }
 /* 8.10 hoạt động & hoàn tác */
 .activity-row { flex-wrap: wrap; }
 .activity-undone { opacity: 0.55; text-decoration: line-through; }
+
+/* 8.12 báo cáo thời gian */
+.report-row { display: flex; flex-direction: column; gap: 0.25rem; }
+.report-head { display: flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; }
+.report-name { flex: 1; }
+.report-time { color: var(--text-2, #5d6572); font-variant-numeric: tabular-nums; }
+.report-bar-track {
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--surface-2, #eff1f5);
+  overflow: hidden;
+}
+.report-bar { height: 100%; border-radius: 999px; min-width: 2px; }
 .tpl-row { display: flex; flex-direction: column; gap: 0.4rem; }
 .color-dot {
   width: 1.6rem; height: 1.6rem; border-radius: 50%;

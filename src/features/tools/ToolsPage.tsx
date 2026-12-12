@@ -8,6 +8,7 @@ import { solar2Lunar, lunar2Solar, dayCanChi, jdFromDate } from '../../engines/l
 import { clampInt, parseIsoDate, safeFormatDate } from './convertUtils';
 import type { EventDisplay } from '../events/eventService';
 import type { TranslationKey } from '../../i18n';
+import { computeTimeReport, type TimeReport } from '../reports/timeReport';
 
 function pad2(n: number): string {
   return `${n}`.padStart(2, '0');
@@ -17,7 +18,7 @@ function isoOf(d: Date): string {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 }
 
-type ToolTab = 'search' | 'jump' | 'calc' | 'convert';
+type ToolTab = 'search' | 'jump' | 'calc' | 'convert' | 'report';
 
 /** Tìm kiếm & Tiện ích — yêu cầu ND: tìm sự kiện, đến ngày, tính ngày, đổi âm–dương. */
 export function ToolsPage(): React.JSX.Element {
@@ -30,6 +31,7 @@ export function ToolsPage(): React.JSX.Element {
     { key: 'jump', label: 'tools.tabJump' },
     { key: 'calc', label: 'tools.tabCalc' },
     { key: 'convert', label: 'tools.tabConvert' },
+    { key: 'report', label: 'tools.tabReport' },
   ];
 
   return (
@@ -60,6 +62,7 @@ export function ToolsPage(): React.JSX.Element {
       {tab === 'jump' && <JumpTab />}
       {tab === 'calc' && <CalcTab />}
       {tab === 'convert' && <ConvertTab />}
+      {tab === 'report' && <ReportTab />}
     </>
   );
 }
@@ -324,7 +327,108 @@ function CalcTab(): React.JSX.Element {
   );
 }
 
-/* ======================= CONVERT ======================= */
+/* ======================= REPORT (8.12) ======================= */
+
+type ReportRange = 'thisWeek' | 'lastWeek' | 'thisMonth' | 'lastMonth';
+
+function reportRangeDates(range: ReportRange): { from: Date; to: Date } {
+  const now = new Date();
+  const day = (now.getDay() + 6) % 7; // thứ Hai = 0
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - day);
+  switch (range) {
+    case 'thisWeek':
+      return { from: monday, to: new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6, 23, 59, 59) };
+    case 'lastWeek': {
+      const last = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() - 7);
+      return { from: last, to: new Date(last.getFullYear(), last.getMonth(), last.getDate() + 6, 23, 59, 59) };
+    }
+    case 'thisMonth':
+      return { from: new Date(now.getFullYear(), now.getMonth(), 1), to: new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59) };
+    case 'lastMonth':
+      return { from: new Date(now.getFullYear(), now.getMonth() - 1, 1), to: new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59) };
+  }
+}
+
+function ReportTab(): React.JSX.Element {
+  const { t, language } = useI18n();
+  const [range, setRange] = useState<ReportRange>('thisWeek');
+  const [categories, setCategories] = useState<EventCategory[]>([]);
+
+  useEffect(() => {
+    void db.eventCategories.toArray().then((list) => {
+      list.sort((a, b) => a.sortOrder - b.sortOrder);
+      setCategories(list);
+    });
+  }, []);
+
+  const { from, to } = useMemo(() => reportRangeDates(range), [range]);
+  const events = useEventRange(from, to);
+
+  const report: TimeReport | null = useMemo(() => {
+    if (!events) return null;
+    return computeTimeReport(events, categories, from, to);
+  }, [events, categories, from, to]);
+
+  const fmtHM = (mins: number): string => {
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return h > 0 ? (m > 0 ? `${h}h${m}` : `${h}h`) : `${m}p`;
+  };
+  const locale = language === 'vi' ? 'vi-VN' : 'en-US';
+  const fmtOpts: Intl.DateTimeFormatOptions = { day: '2-digit', month: '2-digit' };
+
+  return (
+    <div className="card tools-card">
+      <div className="section-label">{t('tools.reportTitle')}</div>
+      <div className="seg">
+        {(
+          [
+            ['thisWeek', 'tools.reportThisWeek'],
+            ['lastWeek', 'tools.reportLastWeek'],
+            ['thisMonth', 'tools.reportThisMonth'],
+            ['lastMonth', 'tools.reportLastMonth'],
+          ] as Array<[ReportRange, TranslationKey]>
+        ).map(([key, labelKey]) => (
+          <button
+            key={key}
+            type="button"
+            className={`seg-item${range === key ? ' active' : ''}`}
+            onClick={() => setRange(key)}
+          >
+            {t(labelKey)}
+          </button>
+        ))}
+      </div>
+      {report && (
+        <>
+          <div className="field-hint">
+            {safeFormatDate(from, locale, fmtOpts)} → {safeFormatDate(to, locale, fmtOpts)}
+            {report.totalMinutes > 0 ? ` · ${t('tools.reportTotal', { time: fmtHM(report.totalMinutes) })}` : ''}
+          </div>
+          {report.buckets.length === 0 && report.unclassified === null && (
+            <div className="field-hint">{t('tools.reportEmpty')}</div>
+          )}
+          {[...report.buckets, ...(report.unclassified ? [report.unclassified] : [])].map((b) => (
+            <div key={b.categoryId ?? 'none'} className="report-row">
+              <div className="report-head">
+                <span className="chip-dot" style={{ background: b.color }} />
+                <span className="report-name">{b.name}</span>
+                <span className="report-time">{fmtHM(b.minutes)} · {b.percent}%</span>
+              </div>
+              <div className="report-bar-track">
+                <div className="report-bar" style={{ width: `${b.percent}%`, background: b.color }} />
+              </div>
+            </div>
+          ))}
+          {report.allDayCount > 0 && (
+            <div className="field-hint">{t('tools.reportAllDay', { count: report.allDayCount })}</div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 
 function ConvertTab(): React.JSX.Element {
   const { t, language } = useI18n();

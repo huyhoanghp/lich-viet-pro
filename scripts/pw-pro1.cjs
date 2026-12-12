@@ -329,6 +329,26 @@ async function createEventUI(p, title) {
     `found=${csvEvents.length}`,
   );
 
+  // ==== PRO-E2E-12 (8.12): Báo cáo thời gian theo nhóm ====
+  await p.goto(BASE + '#/tools', { waitUntil: 'load' });
+  await p.reload({ waitUntil: 'load' });
+  await sleep(1500);
+  await p.locator('.seg-item', { hasText: 'Báo cáo' }).first().click();
+  await sleep(900);
+  const reportRows = await p.locator('.report-row').count();
+  const hasBar = await p.locator('.report-bar').count();
+  check(
+    'PRO-E2E-12a',
+    'Tab Báo cáo hiện các nhóm có sự kiện (thanh %)',
+    reportRows >= 1 && hasBar >= 1,
+    `rows=${reportRows} bars=${hasBar}`,
+  );
+  // đổi sang tháng trước → không văng
+  await p.locator('.seg-item', { hasText: 'Tháng trước' }).first().click();
+  await sleep(700);
+  const stillOk = await p.locator('.tools-card').count();
+  check('PRO-E2E-12b', 'Đổi khoảng tháng trước → render ổn định', stillOk >= 1);
+
   await b.close();
   const pass = results.filter((r) => r.pass).length;
   console.log(`\n== P8 PRO-1 E2E: ${pass} pass, ${results.length - pass} fail ==`);
