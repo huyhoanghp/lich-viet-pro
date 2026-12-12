@@ -1708,9 +1708,10 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 
 | Hạng mục | Giá trị |
 |---|---|
-| Commit | (xem git log — v0.11.1) fix: dashboard cleanup + cloud backup auto-overwrite + manual prune 5 + session-restore after reload |
+| Commit | `969e2e3` — fix: clean dashboard stale notes + cloud backup auto-overwrite single doc + manual keep-5 + session restore after reload (v0.11.1) |
+| Run | https://github.com/huyhoanghp/lich-viet-pro/actions/runs/48981892757 — ✓ success |
 | URL | https://huyhoanghp.github.io/lich-viet-pro/ |
-| Bundle | (xem build log) — unit 124/124 + E2E 125/125 PASS |
+| Xác minh live | 6/6: version 0.11.1 ✓, Cài đặt có note mới ✓, trang chủ hết badge + note cũ ✓, dashboard render bình thường ✓ (p74-live-24) |
 
 ### Bảng tổng hợp phiên bản ↔ commit ↔ deploy (yêu cầu ND LOG #035: .md thiếu thông tin phiên bản/deploy/git)
 
@@ -1733,7 +1734,7 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | 0.10.0 | Phase 5.1–5.3 | #20 | `fb8de1e` | 2026-12-11 | bundle UvvP5ROU |
 | 0.10.1 | Phase 5 console | #21 | `3339af7` | 2026-12-11 | bundle DFKXT87l |
 | 0.11.0 | Phase 6 (5 lỗi + audit) | #22 | `928dcfc` | 2026-12-12 | bundle Cqq1KWyh — live 6/6 |
-| 0.11.1 | Phase 6.1 (trang chủ + backup gọn) | #24 | (git log) | 2026-12-12 | unit 124 + E2E 125 |
+| 0.11.1 | Phase 6.1 (trang chủ + backup gọn) | #24 | `969e2e3` | 2026-12-12 | live 6/6 — p74-live-24 |
 
 ## 9. Known Issues
 
