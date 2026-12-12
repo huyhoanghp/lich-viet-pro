@@ -28,6 +28,11 @@ async function idb(p, table) {
   }, table);
 }
 
+function todayIso() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 async function createEventUI(p, title) {
   await p.goto(BASE + '#/calendar', { waitUntil: 'load' });
   await sleep(1500);
@@ -139,6 +144,43 @@ async function createEventUI(p, title) {
     gStatus?.includes('Cài đặt') === true || gStatus?.includes('Settings') === true,
     `status="${gStatus?.trim().slice(0, 60)}"`,
   );
+
+  // ==== PRO-E2E-05 (8.2): Tách 1 lần lặp khỏi chuỗi ====
+  await p.goto(BASE + '#/calendar', { waitUntil: 'load' });
+  await sleep(1200);
+  // tạo chuỗi hằng ngày
+  await p.locator('.vp-active .fab').click();
+  await sleep(400);
+  await p.locator('.sheet input.input').first().fill('Chuỗi tách');
+  await p.locator('.picker-button', { hasText: /một lần|Lặp lại/ }).first().click();
+  await sleep(400);
+  await p.locator('.picker-row', { hasText: 'Hằng ngày' }).click();
+  await sleep(300);
+  await p.locator('.sheet-actions .btn.primary').click();
+  await p.locator('.sheet').first().waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+  await sleep(600);
+  const evsBefore = await idb(p, 'events');
+  const anchorBefore = evsBefore.find((e) => !e.deleted && e.title === 'Chuỗi tách' && e.seriesId);
+  // mở detail qua ô hôm nay
+  await p.locator('.cal-day.today').first().click();
+  await sleep(700);
+  await p.locator('.event-item', { hasText: 'Chuỗi tách' }).first().click();
+  await sleep(600);
+  const splitBtn = p.locator('.sheet button', { hasText: 'Tách lần này' }).first();
+  check('PRO-E2E-05a', 'Detail của occurrence có nút "Tách lần này"', await splitBtn.isVisible().catch(() => false));
+  await splitBtn.click();
+  await sleep(1000);
+  const evsAfter = await idb(p, 'events');
+  const exceptions = await idb(p, 'eventExceptions');
+  const standalone = evsAfter.find((e) => !e.deleted && e.title === 'Chuỗi tách' && !e.seriesId);
+  check(
+    'PRO-E2E-05b',
+    'Tách → standalone event cùng ngày + exception modified ghi nhận',
+    standalone !== undefined && standalone.start.startsWith(todayIso()) && exceptions.some((x) => x.type === 'modified' && x.modifiedEventId === standalone?.id),
+    `standalone=${standalone?.start} exc=${exceptions.length}`,
+  );
+  // chuỗi vẫn có anchor + các lần khác (xem tuần sau vẫn hiện — kiểm tra qua truy vấn IDB: anchor không bị xóa)
+  check('PRO-E2E-05c', 'Chuỗi giữ nguyên anchor (không bị xóa khi tách)', anchorBefore !== undefined && evsAfter.some((e) => e.id === anchorBefore.id && !e.deleted));
 
   await b.close();
   const pass = results.filter((r) => r.pass).length;

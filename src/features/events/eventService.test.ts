@@ -6,6 +6,7 @@ import {
   duplicateEvent,
   findConflicts,
   getEventsBetween,
+  splitOccurrenceFromSeries,
   updateEvent,
   type EventInput,
 } from './eventService';
@@ -305,5 +306,48 @@ describe('Event Service', () => {
     await deleteEvent(id, { mode: 'series' });
     const c4 = await findConflicts('2026-03-10', '2026-03-10', false);
     expect(c4).toHaveLength(0);
+  });
+
+  it('EVT-SVC-16 (8.2): tách 1 lần khỏi chuỗi — lần đó standalone, các lần khác giữ nguyên', async () => {
+    await createEvent(
+      input({
+        title: 'Họp tuần',
+        startDate: '2026-03-02', // Thứ Hai
+        startTime: '08:00',
+        endTime: '09:00',
+        reminders: [15],
+        solarRepeat: { freq: 'weekly', interval: 1, byDay: [1], until: null, count: 4 },
+      }),
+    );
+    const anchor = (await db.events.toArray()).find((e) => e.seriesId !== null);
+    expect(anchor).toBeTruthy();
+    const newId = await splitOccurrenceFromSeries(anchor!.id, '2026-03-09');
+    expect(newId).not.toBeNull();
+    // Sự kiện mới: standalone, đúng ngày + giờ + reminders, không lặp
+    const split = await db.events.get(newId as string);
+    expect(split?.seriesId).toBeNull();
+    expect(split?.start).toBe('2026-03-09T08:00');
+    expect(split?.end).toBe('2026-03-09T09:00');
+    expect(split?.recurrenceRule).toBeNull();
+    expect(split?.reminders).toEqual([15]);
+    expect(split?.deleted).toBe(false);
+    // Exception modified ghi đúng series + ngày
+    const exs = await db.eventExceptions.where('seriesId').equals(anchor!.seriesId as string).toArray();
+    expect(exs).toHaveLength(1);
+    expect(exs[0]?.type).toBe('modified');
+    expect(exs[0]?.occurrenceDate).toBe('2026-03-09');
+    expect(exs[0]?.modifiedEventId).toBe(newId);
+    // Truy vấn tuần chứa cả 2 tuần: tuần 2 có sự kiện standalone (không còn occurrence ảo)
+    const week2 = await getEventsBetween(new Date(2026, 2, 9), new Date(2026, 2, 9));
+    expect(week2).toHaveLength(1);
+    expect(week2[0]?.kind).toBe('oneoff');
+    expect(week2[0]?.eventId).toBe(newId);
+    // Tuần 3 vẫn occurrence ảo bình thường
+    const week3 = await getEventsBetween(new Date(2026, 2, 16), new Date(2026, 2, 16));
+    expect(week3).toHaveLength(1);
+    expect(week3[0]?.kind).toBe('occurrence');
+    // Split sự kiện đơn (không thuộc chuỗi) → null
+    const standalone = await splitOccurrenceFromSeries(newId as string, '2026-03-09');
+    expect(standalone).toBeNull();
   });
 });

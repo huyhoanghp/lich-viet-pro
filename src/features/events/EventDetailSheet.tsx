@@ -5,6 +5,7 @@ import type { EventSource, SyncStatus } from '../../db/types';
 import {
   deleteEvent,
   duplicateEvent,
+  splitOccurrenceFromSeries,
   type EventDisplay,
 } from './eventService';
 import type { EditingTarget } from './EventEditor';
@@ -104,6 +105,13 @@ export function EventDetailSheet({ event, onClose, onEdit }: EventDetailSheetPro
     if (newId) onEdit({ eventId: newId, occurrenceDate: null, scope: 'series' });
   };
 
+  /** 8.2 Tách 1 lần khỏi chuỗi: lần đó thành sự kiện độc lập; chuỗi ẩn lần đó. */
+  const doSplit = async (): Promise<void> => {
+    if (!anchorId || !event.seriesId) return;
+    await splitOccurrenceFromSeries(anchorId, event.date);
+    onClose();
+  };
+
   return (
     <div className="sheet-backdrop" onClick={onClose} role="presentation">
       <div
@@ -168,6 +176,11 @@ export function EventDetailSheet({ event, onClose, onEdit }: EventDetailSheetPro
                     onClick={() => anchorId && onEdit({ eventId: anchorId, occurrenceDate: null, scope: 'series' })}
                   >
                     {t('event.editSeries')}
+                  </button>
+                </div>
+                <div className="sheet-actions">
+                  <button type="button" className="btn secondary" disabled={!anchorId} onClick={() => void doSplit()}>
+                    ✂ {t('event.splitSingle')}
                   </button>
                 </div>
                 <div className="sheet-actions">

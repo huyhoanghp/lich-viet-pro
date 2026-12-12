@@ -606,6 +606,63 @@ export async function deleteEvent(
   notifyEventsChanged();
 }
 
+/**
+ * 8.2 Tách 1 lần lặp khỏi chuỗi (KI-006, §10.3 — LOG #041 duyệt):
+ * lần đó thành sự kiện độc lập giữ nguyên nội dung; chuỗi ẩn lần đó qua
+ * exception(modified) — cùng cơ chế "sửa một lần" nhưng không đổi gì nội dung.
+ * Trả về id sự kiện mới (null nếu eventId không thuộc chuỗi).
+ */
+export async function splitOccurrenceFromSeries(
+  eventId: string,
+  occurrenceDate: string,
+): Promise<string | null> {
+  const ev = await db.events.get(eventId);
+  if (!ev || !ev.seriesId) return null;
+  const seriesId = ev.seriesId;
+  const now = new Date().toISOString();
+
+  const replacementId = crypto.randomUUID();
+  const exception: EventException = {
+    id: crypto.randomUUID(),
+    seriesId,
+    occurrenceDate,
+    type: 'modified',
+    modifiedEventId: replacementId,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const startTime = ev.start.slice(11, 16);
+  const endTime = ev.end.slice(11, 16);
+  const replacement: CalendarEvent = {
+    ...ev,
+    id: replacementId,
+    seriesId: null,
+    start: combineDateTime(occurrenceDate, ev.allDay ? '' : startTime),
+    end: combineDateTime(occurrenceDate, ev.allDay ? '' : endTime || startTime),
+    recurrenceRule: null,
+    lunarRuleId: null,
+    source: 'local',
+    syncStatus: 'pending',
+    dirty: true,
+    deleted: false,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  await db.eventExceptions.put(exception);
+  await db.events.put(replacement);
+  await saveReminderConfigs(replacement);
+  await db.reminderJobs
+    .where('eventId')
+    .equals(eventId)
+    .filter((j) => j.state === 'pending' && j.fireAt.startsWith(occurrenceDate))
+    .delete();
+  await enqueueEvent('create', replacementId, null);
+  notifyEventsChanged();
+  return replacementId;
+}
+
 async function cancelPendingJobsOfEvent(eventId: string): Promise<void> {
   const jobs = await db.reminderJobs.where('eventId').equals(eventId).toArray();
   const pending = jobs.filter((j) => j.state === 'pending').map((j) => j.id);
