@@ -881,6 +881,16 @@ ND duyệt PA1 (Agent vận hành console qua CDP theo ủy quyền, Chrome prof
 
 **Trạng thái:** ✅ COMPLETED — (xem §5 "PHASE 6.1 — LOG #040").
 
+### LOG #041 - 2026-12-12
+
+**Người gửi:** ND → Agent
+
+**Loại tương tác:** Yêu cầu bổ sung kế hoạch
+
+**Nội dung ND:** Đề xuất thêm **tối thiểu 7 chức năng PRO** vào kế hoạch hiện tại (Phase 8); báo cáo chi tiết phương án + phân rã kế hoạch thực hiện; giải thích từng chức năng bằng ngôn ngữ dễ hiểu; **báo cáo lại để ND duyệt TRƯỚC khi thực hiện**.
+
+**Trạng thái:** ⏳ CHỜ ND DUYỆT — đã trình 8 chức năng mới (8.6–8.13, bám đặc tả §13.1–§13.4 App_Lich_Viet.md) + phân rã Phase 8 thành 4 nhóm theo thứ tự gợi ý (báo cáo gửi ND cùng LOG này; tổng 13 chức năng PRO gồm 5 mục 8.1–8.5 đã liệt kê từ LOG #040).
+
 ## 5. Báo cáo thực hiện theo từng Phase
 
 ### PHASE 0 — DISCOVERY & PROJECT SETUP
@@ -1758,7 +1768,7 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 
 - **Phase hiện tại:** **PHASE 6.1 (LOG #040 — dọn trang chủ + backup đám mây gọn) — COMPLETED, chờ ND nghiệm thu (0.11.1)**: (1) trang chủ hết chữ thừa lỗi thời — note ngắn gọn chuyển về Cài đặt → "Dữ liệu"; (2) backup đám mây thiết kế lại "1 bản tự động + 5 bản lưu tay": auto GHI ĐÈ `backups/auto` (số bản không tăng khi ND thêm/sửa sự kiện — nội dung không đổi thì bỏ qua), manual = snapshot riêng prune ≤5, nhãn "Tự động"/"Lưu tay" trong danh sách; (3) fix bug ẩn: reload xong Cài đặt hiện "Chưa đăng nhập" + danh sách trống (getCloudAccount đọc currentUser khi Auth chưa khôi phục session — giờ đợi onAuthStateChanged); E2E cloud 9→12 kịch bản — xác minh bằng REST đọc Firestore emulator: doc auto duy nhất, đúng 5 manual.
 - **Việc đã hoàn thành:** Phase 1–3.6 ACCEPTED; Phase 4 COMPLETED + LIVE TEST 9/9 (LOG #014); Phase 4.1 (LOG #016); Phase 4.2 (LOG #020 — silent re-auth, autoUpdate, scroll-gate, snooze fireAt); Phase 4.3 (LOG #022 — minmax(0,1fr) + Lịch cao cố định); Phase 4.4 (LOG #026 — tab-swipe JS, panel 42%, header 2 hàng); Phase 4.5 (LOG #028 — bỏ LOCK_PX, detectSwipe); Phase 4.6 (LOG #030 — force-check SW, TouchDiagnostic); Phase 4.8 (LOG #032 — ViewPager native); Phase 4.9 (LOG #034 — positionPager + WATCHDOG + logger toàn cục); Phase 4.10 (LOG #035 — flex-shrink:0 + cal-swipe-zone + bảng version/deploy); Phase 4.11 (LOG #036 — bỏ TouchDiagnostic + dãn hàng lưới + strip full); **Phase 5.1–5.3 (LOG #037 — Firebase cloud backup + E2E emulator 9/9)**; **Phase 5 console + verify thật (LOG #038 — lich-viet-pro-517123, verify máy hỏng OK)**; **Phase 6 (LOG #039 — 5 lỗi + audit, 121 unit + 115 E2E PASS)**; **Phase 6.1 (LOG #040 — trang chủ + backup gọn + session reload, 124 unit + 125 E2E PASS)**.
-- **Việc đang thực hiện:** Chờ ND nghiệm thu 0.11.1 + DUYỆT KẾ HOẠCH Phase 7–9 (bên dưới).
+- **Việc đang thực hiện:** Chờ ND nghiệm thu 0.11.1 + DUYỆT KẾ HOẠCH Phase 7–9 (LOG #041 đã trình 8 chức năng PRO mới 8.6–8.13 — chờ duyệt).
 - **Việc chưa thực hiện:** KI-011 (GIS timeout — một phần cải thiện qua hint), KI-012 (Google Tasks), KI-006 (split series), Phương án A (Firestore từng bản ghi realtime), Phase 7 (QA release) — tất cả đã xếp vào kế hoạch Phase 7–9.
 - **KẾ HOẠCH DÀI HẠN ĐỀ XUẤT (LOG #040-3 — chờ ND duyệt):**
   - **PHASE 7 — ĐA THIẾT BỊ REALTIME (Phương án A — giá trị lớn nhất, cam kết từ LOG #037 phương án C "B trước → A sau"):** dữ liệu sync NGAY giữa các thiết bị qua Firestore `onSnapshot` từng bản ghi (`users/{uid}/events/{id}`, settings, tasks) thay vì chỉ backup/restore. Công việc: (7.1) ADR + schema mapper DB↔Firestore + tombstone `deleted` + `updatedAt` last-write-wins; (7.2) sync engine realtime (listen khi online+đã đăng nhập + push queue song song Google sync, chống vòng lặp); (7.3) UI trạng thái "Đã đồng bộ đa thiết bị" + nút sync thủ công; (7.4) E2E emulator 2 browser context (thay đổi A → B thấy trong <2s); (7.5) verify thật 2 thiết bị của ND. Chi phí: Spark đủ dùng cá nhân (50k reads/20k writes/ngày). Ước tính ~2–3 phiên.
