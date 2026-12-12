@@ -117,7 +117,11 @@ async function main() {
   // Vào Cài đặt
   await navTo('/settings');
 
-  // E2E-01: Client ID input + trạng thái
+  // E2E-01: Client ID nằm trong "Nâng cao" (LOG #039-1) — mở ra trước
+  const advToggle = page.locator('.google-advanced-toggle');
+  check('P4-E2E-01-pre: hàng Nâng cao có mặt', (await advToggle.count()) === 1);
+  await advToggle.click();
+  await page.waitForTimeout(300);
   const clientIdInput = page.locator('.google-clientid-row input');
   check('P4-E2E-01: input Client ID hiển thị', (await clientIdInput.count()) === 1);
   const statusPill = page.locator('.google-sync .pill.off');

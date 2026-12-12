@@ -48,6 +48,8 @@ export interface AppSettings {
   defaultCalendarView: 'day' | 'week' | 'month' | 'year' | 'agenda';
   /** OAuth Client ID do ND tự tạo (§XV — không hardcode, không client secret) */
   googleClientId: string | null;
+  /** Email tài khoản Google đã kết nối (LOG #039-2: GIS hint — không hỏi lại mỗi lần mở app) */
+  googleAccountEmail: string | null;
   /** Firebase web config (JSON ND dán từ console) — Phase 5.1 LOG #037 */
   firebaseConfig: string | null;
   /** Tự động sao lưu đám mây sau thay đổi (mặc định bật) */
@@ -147,7 +149,13 @@ export interface LunarRule {
   leapMonthPolicy: 'regular_only' | 'leap_only' | 'both';
   /** Ngày 30 không tồn tại: 'last_day' | 'skip' (§9.5) */
   day30Policy: 'last_day' | 'skip';
-  repeat: 'none' | 'yearly' | 'monthly';
+  repeat: 'none' | 'yearly' | 'monthly' | 'everyNMonths';
+  /** Chu kỳ N tháng âm (repeat='everyNMonths', LOG #039-4) */
+  intervalMonths?: number;
+  /** Mốc pha chu kỳ (tháng âm bắt đầu) */
+  anchorLunarMonth?: number;
+  /** Mốc pha chu kỳ (năm âm bắt đầu) */
+  anchorLunarYear?: number | null;
   createdAt: string;
 }
 

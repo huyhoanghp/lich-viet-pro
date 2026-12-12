@@ -113,6 +113,13 @@ export const en: Record<keyof typeof vi, string> = {
   'event.repeatLunarNone': 'One lunar date',
   'event.repeatLunarYearly': 'Yearly (lunar)',
   'event.repeatLunarMonthly': 'Monthly (lunar)',
+  'event.repeatLunarEveryN': 'Every {n} lunar months',
+  'event.repeatLunarEveryNLabel': 'Every few lunar months',
+  'event.lunarIntervalN': 'Interval (lunar months)',
+  'event.lunarQuick1': 'Day 1',
+  'event.lunarQuick15': 'Full moon (15)',
+  'event.lunarQuick30': 'Day 30',
+  'event.nextOccurrence': 'Next: {date}',
   'event.repeatPreset.once': 'Single event',
   'event.repeatPreset.daily': 'Daily',
   'event.repeatPreset.weekdays': 'Monday to Friday',
@@ -252,6 +259,7 @@ export const en: Record<keyof typeof vi, string> = {
   'tools.convertSolarResult': 'Lunar: day {day}, month {month}, year {year}{leap}',
   'tools.convertLunarResult': 'Solar: {date}',
   'tools.convertCanChi': 'Day Can Chi: {chi}',
+  'tools.convertYear': 'Lunar year',
   'tools.openTools': 'Search & tools',
 
   'settings.group.notifications': 'Notifications',
@@ -326,15 +334,10 @@ export const en: Record<keyof typeof vi, string> = {
   'settings.googleAuthFailed': 'Google authentication failed or was denied',
   'settings.googleDisconnected': 'Disconnected (token revoked)',
   'settings.syncDone': 'Sync complete',
+  'settings.googleAdvanced': 'Advanced · Client ID',
+  'settings.googleAdvancedHint': 'For custom configurations — usually not needed.',
   'settings.googleNote':
     'Events from Google use Google Calendar app reminders (not this app) — honest design, no silent alerts.',
-  'settings.cloudConfig': 'Firebase configuration',
-  'settings.cloudConfigHint':
-    'Paste the web config from Firebase Console (Project settings → Your apps). Stored on this device only, no secrets.',
-  'settings.cloudConfigPlaceholder': '{\n  "apiKey": "…",\n  "authDomain": "….firebaseapp.com",\n  "projectId": "…",\n  "appId": "…"\n}',
-  'settings.cloudConfigSave': 'Save',
-  'settings.cloudConfigSaved': 'Saved',
-  'settings.cloudConfigInvalid': 'Invalid configuration — apiKey, projectId and appId are required.',
   'settings.cloudStatus': 'Cloud status',
   'settings.cloudSignedIn': 'Signed in',
   'settings.cloudNotSignedIn': 'Not signed in',
@@ -379,7 +382,7 @@ export const en: Record<keyof typeof vi, string> = {
   'badge.local_only': 'Local only',
   'badge.reconnect_required': 'Reconnect needed',
 
-  'settings.backupNow': 'Back up now',
+  'settings.backupNow': 'Back up to file',
   'settings.restore': 'Restore from backup',
   'settings.backupNote':
     'Backups create a JSON file on your device. No data is sent to the internet.',

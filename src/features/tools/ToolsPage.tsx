@@ -5,6 +5,7 @@ import type { Task } from '../../db/types';
 import { useI18n } from '../../i18n';
 import { useEventRange } from '../events/useEvents';
 import { solar2Lunar, lunar2Solar, dayCanChi, jdFromDate } from '../../engines/lunar';
+import { clampInt, parseIsoDate, safeFormatDate } from './convertUtils';
 import type { EventDisplay } from '../events/eventService';
 import type { TranslationKey } from '../../i18n';
 
@@ -95,7 +96,7 @@ function SearchTab({
     return events
       .filter(
         (ev) =>
-          ev.title.toLowerCase().includes(q) ||
+          (ev.title ?? '').toLowerCase().includes(q) ||
           (ev.location ?? '').toLowerCase().includes(q) ||
           (ev.notes ?? '').toLowerCase().includes(q),
       )
@@ -218,16 +219,17 @@ function CalcTab(): React.JSX.Element {
   const [to, setTo] = useState(today);
   const [includeEnd, setIncludeEnd] = useState(false);
 
-  const result = useMemo((): { days: number; weeks: number; rest: number } | null => {
-    const a = new Date(`${from}T12:00:00`);
-    const b = new Date(`${to}T12:00:00`);
-    if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return null;
+  const result = useMemo((): { days: number; weeks: number; rest: number; from: Date; to: Date } | null => {
+    const a = parseIsoDate(from);
+    const b = parseIsoDate(to);
+    if (!a || !b) return null;
     const diff = Math.round((b.getTime() - a.getTime()) / 86400000) + (includeEnd ? 1 : 0);
     const abs = Math.abs(diff);
-    return { days: diff, weeks: Math.floor(abs / 7), rest: abs % 7 };
+    return { days: diff, weeks: Math.floor(abs / 7), rest: abs % 7, from: a, to: b };
   }, [from, to, includeEnd]);
 
-  const fmt = new Intl.DateTimeFormat(language === 'vi' ? 'vi-VN' : 'en-US', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const fmtOpts: Intl.DateTimeFormatOptions = { day: '2-digit', month: '2-digit', year: 'numeric' };
+  const locale2 = language === 'vi' ? 'vi-VN' : 'en-US';
 
   return (
     <div className="card tools-card">
@@ -258,8 +260,8 @@ function CalcTab(): React.JSX.Element {
               {t('tools.calcDetail', {
                 weeks: result.weeks,
                 restDays: result.rest,
-                from: fmt.format(new Date(`${from}T12:00:00`)),
-                to: fmt.format(new Date(`${to}T12:00:00`)),
+                from: safeFormatDate(result.from, locale2, fmtOpts),
+                to: safeFormatDate(result.to, locale2, fmtOpts),
               })}
             </div>
           )}
@@ -282,18 +284,24 @@ function ConvertTab(): React.JSX.Element {
   const [lunarYear, setLunarYear] = useState(() => solar2Lunar(today.getDate(), today.getMonth() + 1, today.getFullYear()).year);
 
   const s2l = useMemo(() => {
-    const d = new Date(`${solarDate}T12:00:00`);
-    if (Number.isNaN(d.getTime())) return null;
+    const d = parseIsoDate(solarDate);
+    if (!d) return null;
     const l = solar2Lunar(d.getDate(), d.getMonth() + 1, d.getFullYear());
     const chi = dayCanChi(jdFromDate(d.getDate(), d.getMonth() + 1, d.getFullYear()));
-    return { lunar: l, chi: chi.label };
+    return { lunar: l, chi: chi?.label ?? '' };
   }, [solarDate]);
 
+  /** Đầu vào âm lịch đã kẹp vùng — input ND có thể rỗng/ngoài vùng bất kỳ lúc nào. */
+  const safeLunarDay = clampInt(lunarDay, 1, 30, 1);
+  const safeLunarMonth = clampInt(lunarMonth, 1, 12, 1);
+  const safeLunarYear = clampInt(lunarYear, 1200, 2199, solar2Lunar(new Date().getDate(), new Date().getMonth() + 1, new Date().getFullYear()).year);
+
   const l2s = useMemo(() => {
-    const solar = lunar2Solar(lunarDay, lunarMonth, lunarYear, lunarLeap);
+    const solar = lunar2Solar(safeLunarDay, safeLunarMonth, safeLunarYear, lunarLeap);
     if (solar[0] === 0) return null;
-    return new Date(solar[2], solar[1] - 1, solar[0], 12);
-  }, [lunarDay, lunarMonth, lunarYear, lunarLeap]);
+    const d = new Date(solar[2], solar[1] - 1, solar[0], 12);
+    return Number.isNaN(d.getTime()) ? null : d; // chặn Invalid Date trước khi render
+  }, [safeLunarDay, safeLunarMonth, safeLunarYear, lunarLeap]);
 
   const locale = language === 'vi' ? 'vi-VN' : 'en-US';
   const leapLabel = t('calendar.lunarLeap');
@@ -338,7 +346,7 @@ function ConvertTab(): React.JSX.Element {
               <input id="cv-month" className="input" type="number" min={1} max={12} value={lunarMonth} onChange={(e) => setLunarMonth(Number(e.target.value))} />
             </div>
             <div className="field">
-              <label className="field-caption" htmlFor="cv-year">{t('calendar.weekNumber')}</label>
+              <label className="field-caption" htmlFor="cv-year">{t('tools.convertYear')}</label>
               <input id="cv-year" className="input" type="number" min={1200} max={2199} value={lunarYear} onChange={(e) => setLunarYear(Number(e.target.value))} />
             </div>
           </div>
@@ -353,7 +361,7 @@ function ConvertTab(): React.JSX.Element {
             {l2s ? (
               <div className="calc-days">
                 {t('tools.convertLunarResult', {
-                  date: new Intl.DateTimeFormat(locale, { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' }).format(l2s),
+                  date: safeFormatDate(l2s, locale, { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' }),
                 })}
               </div>
             ) : (

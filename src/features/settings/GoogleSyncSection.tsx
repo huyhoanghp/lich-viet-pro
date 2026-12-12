@@ -24,7 +24,9 @@ type GoogleMessage = { kind: 'ok' | 'err'; key: TranslationKey; detail?: string 
 
 function fmtTime(iso: string | null, locale: Language): string {
   if (!iso) return '';
-  return new Date(iso).toLocaleString(locale === 'vi' ? 'vi-VN' : 'en-US');
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString(locale === 'vi' ? 'vi-VN' : 'en-US');
 }
 
 export function GoogleSyncSection(): React.JSX.Element {
@@ -37,6 +39,7 @@ export function GoogleSyncSection(): React.JSX.Element {
   const [calendars, setCalendars] = useState<CalendarSource[]>([]);
   const [lastSync, setLastSync] = useState<string | null>(null);
   const [conflicts, setConflicts] = useState<SyncConflict[]>([]);
+  const [showAdvanced, setShowAdvanced] = useState(false);
 
   const refresh = useCallback(async (): Promise<void> => {
     const stored = await getStoredClientId();
@@ -120,30 +123,47 @@ export function GoogleSyncSection(): React.JSX.Element {
 
   return (
     <div className="card settings-card google-sync">
-      <div className="settings-row">
-        <span>
-          {t('settings.googleClientId')}
-          <small>{t('settings.googleClientIdHint')}</small>
+      <button
+        type="button"
+        className="settings-row as-button google-advanced-toggle"
+        aria-expanded={showAdvanced}
+        onClick={() => setShowAdvanced((s) => !s)}
+      >
+        <span className="row-label">
+          {t('settings.googleAdvanced')}
+          <small>{t('settings.googleAdvancedHint')}</small>
         </span>
-      </div>
-      <div className="settings-row google-clientid-row">
-        <input
-          type="password"
-          className="input"
-          value={clientId}
-          placeholder={t('settings.googleClientIdPlaceholder')}
-          onChange={(e) => setClientId(e.target.value)}
-          aria-label={t('settings.googleClientId')}
-          autoComplete="off"
-          spellCheck={false}
-        />
-        <button type="button" className="btn secondary" onClick={() => void handleSaveClientId()}>
-          {clientIdSaved ? t('settings.googleClientIdSaved') : t('settings.googleClientIdSave')}
-        </button>
-      </div>
+        <span className="google-advanced-chev" aria-hidden="true">{showAdvanced ? '▾' : '▸'}</span>
+      </button>
+
+      {showAdvanced && (
+        <>
+          <div className="settings-row">
+            <span className="row-label">
+              {t('settings.googleClientId')}
+              <small>{t('settings.googleClientIdHint')}</small>
+            </span>
+          </div>
+          <div className="settings-row google-clientid-row">
+            <input
+              type="password"
+              className="input"
+              value={clientId}
+              placeholder={t('settings.googleClientIdPlaceholder')}
+              onChange={(e) => setClientId(e.target.value)}
+              aria-label={t('settings.googleClientId')}
+              autoComplete="off"
+              spellCheck={false}
+            />
+            <button type="button" className="btn secondary" onClick={() => void handleSaveClientId()}>
+              {clientIdSaved ? t('settings.googleClientIdSaved') : t('settings.googleClientIdSave')}
+            </button>
+          </div>
+        </>
+      )}
 
       <div className="settings-row">
-        <span>
+        <span className="row-label">
           {t('settings.googleStatus')}
           <small>
             {lastSync

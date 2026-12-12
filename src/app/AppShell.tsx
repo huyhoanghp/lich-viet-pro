@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { BottomNav } from '../components/BottomNav';
+import { AppErrorBoundary } from '../components/ErrorBoundary';
 import { ReloadPrompt } from '../components/ReloadPrompt';
 import { ReminderToasts } from '../components/ReminderToasts';
 import { startReminderScheduler } from '../features/reminders/reminderEngine';
-import { installAutoSync, syncNowSilent } from '../features/sync/syncBridge';
+import { installAutoSync, syncOnAppStart } from '../features/sync/syncBridge';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { CalendarPage } from '../features/calendar/CalendarPage';
 import { TasksPage } from '../features/tasks/TasksPage';
@@ -148,7 +149,7 @@ export function AppShell(): React.JSX.Element {
   useEffect(() => {
     let cancelled = false;
     const run = (): void => {
-      void syncNowSilent().catch(() => {
+      void syncOnAppStart().catch(() => {
         // offline/token hết hạn: bỏ qua — ND bấm "Đồng bộ ngay" khi cần
       });
     };
@@ -321,13 +322,17 @@ export function AppShell(): React.JSX.Element {
                 key={p}
                 className={`vp-page ${PAGE_CLASS[p]}${p === pathname ? ' vp-active' : ''}`}
               >
-                <div className="vp-scroll">{PAGER_PAGES[p]}</div>
+                <div className="vp-scroll">
+                  <AppErrorBoundary area="page">{PAGER_PAGES[p]}</AppErrorBoundary>
+                </div>
               </div>
             ))}
           </div>
         ) : (
           <div className="page">
-            <Outlet />
+            <AppErrorBoundary area="page">
+              <Outlet />
+            </AppErrorBoundary>
           </div>
         )}
         <BottomNav />

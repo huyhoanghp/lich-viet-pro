@@ -17,8 +17,15 @@ export interface LunarRule {
   leapMonthPolicy: 'regular_only' | 'leap_only' | 'both';
   /** §9.5: ngày 30 không tồn tại */
   day30Policy: 'last_day' | 'skip';
-  /** none = một ngày âm cụ thể; yearly = hằng năm; monthly = hằng tháng */
-  repeat: 'none' | 'yearly' | 'monthly';
+  /** none = một ngày âm cụ thể; yearly = hằng năm; monthly = hằng tháng;
+   *  everyNMonths = lặp cách N tháng âm (LOG #039-4) */
+  repeat: 'none' | 'yearly' | 'monthly' | 'everyNMonths';
+  /** Chu kỳ N tháng (repeat='everyNMonths'), 1–12 */
+  intervalMonths?: number;
+  /** Mốc pha: tháng âm bắt đầu chu kỳ (repeat='everyNMonths') */
+  anchorLunarMonth?: number;
+  /** Mốc pha: năm âm bắt đầu chu kỳ (repeat='everyNMonths') */
+  anchorLunarYear?: number | null;
 }
 
 export const LUNAR_RULE_VERSION = 1;
@@ -32,13 +39,21 @@ export function parseLunarRule(json: string | null): LunarRule | null {
   try {
     const obj = JSON.parse(json) as Partial<LunarRule> & { v?: number };
     if (!obj || typeof obj !== 'object' || typeof obj.lunarDay !== 'number') return null;
+    const intervalMonths = Math.min(12, Math.max(1, Math.round(obj.intervalMonths ?? 1)));
+    const lunarMonth = Math.min(12, Math.max(1, obj.lunarMonth ?? 1));
     return {
       lunarDay: Math.min(30, Math.max(1, obj.lunarDay)),
-      lunarMonth: Math.min(12, Math.max(1, obj.lunarMonth ?? 1)),
+      lunarMonth,
       isLeapMonth: obj.isLeapMonth === true,
       leapMonthPolicy: obj.leapMonthPolicy ?? 'regular_only',
       day30Policy: obj.day30Policy ?? 'last_day',
       repeat: obj.repeat ?? 'yearly',
+      intervalMonths,
+      anchorLunarMonth: Math.min(12, Math.max(1, Math.round(obj.anchorLunarMonth ?? lunarMonth))),
+      anchorLunarYear:
+        typeof obj.anchorLunarYear === 'number' && Number.isFinite(obj.anchorLunarYear)
+          ? Math.round(obj.anchorLunarYear)
+          : null,
     };
   } catch {
     return null;
@@ -80,9 +95,20 @@ export function expandLunarRule(
     const l = solar2Lunar(probe.getDate(), probe.getMonth() + 1, probe.getFullYear());
     if (l.day === 0 || l.month === 0) continue; // ngày không hợp lệ
 
-    // Tháng: repeat monthly → mọi tháng; yearly/none → đúng tháng mục tiêu
+    // Tháng: repeat monthly/everyNMonths → nhiều tháng; yearly/none → đúng tháng mục tiêu
     if (rule.repeat === 'yearly' || rule.repeat === 'none') {
       if (l.month !== rule.lunarMonth) continue;
+    } else if (rule.repeat === 'everyNMonths') {
+      const n = Math.max(1, rule.intervalMonths ?? 1);
+      const anchorM = rule.anchorLunarMonth ?? rule.lunarMonth;
+      const anchorY = rule.anchorLunarYear;
+      if (anchorY === null || anchorY === undefined) {
+        // Không có mốc pha → rơi về hành vi hằng tháng (xác định, không nhảy loạn)
+        if (n !== 1) continue;
+      } else {
+        const phase = (l.year * 12 + l.month) - (anchorY * 12 + anchorM);
+        if (phase < 0 || phase % n !== 0) continue;
+      }
     }
 
     // Chính sách tháng nhuận (§9.4): không tự ý thay đổi quy tắc

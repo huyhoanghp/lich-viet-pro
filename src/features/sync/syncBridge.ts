@@ -35,6 +35,29 @@ export async function saveClientId(clientId: string): Promise<void> {
   clearCachedToken();
 }
 
+/** Email tài khoản Google đã từng kết nối (hint cho GIS — LOG #039-2). */
+export async function getStoredAccountEmail(): Promise<string | null> {
+  const s = await db.settings.get('app');
+  return s?.googleAccountEmail ?? null;
+}
+
+/** Lưu email tài khoản (từ lịch chính — id chính là email). */
+async function rememberAccountEmail(): Promise<void> {
+  try {
+    const sources = await db.calendarSources.where('type').equals('google').toArray();
+    const primary = sources.find((s) => s.sortOrder === 0) ?? sources[0];
+    if (!primary?.externalId) return;
+    const email = primary.externalId.includes('@') ? primary.externalId : null;
+    if (!email) return;
+    const s = await db.settings.get('app');
+    if (s && s.googleAccountEmail !== email) {
+      await db.settings.update('app', { googleAccountEmail: email, updatedAt: new Date().toISOString() });
+    }
+  } catch {
+    // không chặn kết nối vì lỗi lưu email
+  }
+}
+
 export interface GoogleUiState {
   configured: boolean;
   connected: boolean;
@@ -52,9 +75,11 @@ export async function connectFlow(): Promise<{ ok: boolean; error?: string }> {
   const clientId = await getStoredClientId();
   if (!isGoogleConfigured(clientId)) return { ok: false, error: 'missing_client_id' };
   try {
-    await initTokenClient(clientId!);
+    const hint = await getStoredAccountEmail();
+    await initTokenClient(clientId!, hint);
     const token = await requestAccessToken('consent');
     await connectGoogle(token);
+    await rememberAccountEmail();
     return { ok: true };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
@@ -62,14 +87,14 @@ export async function connectFlow(): Promise<{ ok: boolean; error?: string }> {
 }
 
 /**
- * Re-auth SILENT (GIS prompt:'' — không popup khi đã cấp quyền trước).
- * Cold start: sessionStorage rỗng nhưng Google session (cookie) còn →
- * lấy token mới im lặng để pull tự động hoạt động sau mỗi lần mở app.
+ * Re-auth SILENT (GIS prompt:'' + hint tài khoản đã chọn — LOG #039-2):
+ * có hint + session Google còn → không hiện chọn tài khoản nữa.
  * Timeout 15s chống treo (popup bị đóng ép — KI-011).
  */
 async function silentToken(clientId: string): Promise<string | null> {
   try {
-    await initTokenClient(clientId);
+    const hint = await getStoredAccountEmail();
+    await initTokenClient(clientId, hint);
     const token = await Promise.race([
       requestAccessToken(''),
       new Promise<never>((_, rej) => setTimeout(() => rej(new Error('silent timeout')), 15000)),
@@ -77,6 +102,28 @@ async function silentToken(clientId: string): Promise<string | null> {
     return token as string;
   } catch {
     return null;
+  }
+}
+
+/**
+ * Đồng bộ khi MỞ APP (LOG #039-2): CHỈ dùng token cache. Không gọi GIS
+ * khi chưa có hint → không bao giờ bật trang chọn tài khoản lúc mới mở app.
+ * Có hint → xin im lặng (session còn thì vô hình, chết thì bỏ qua).
+ */
+export async function syncOnAppStart(): Promise<void> {
+  const clientId = await getStoredClientId();
+  if (!isGoogleConfigured(clientId)) return;
+  let token = getCachedToken();
+  if (!token) {
+    const hint = await getStoredAccountEmail();
+    if (!hint) return; // chưa từng biết tài khoản → không mở popup tự nhiên
+    token = await silentToken(clientId!);
+    if (!token) return;
+  }
+  try {
+    await syncAll(token, { manual: false });
+  } catch {
+    // bỏ qua — ND bấm "Đồng bộ ngay" khi cần
   }
 }
 
@@ -115,9 +162,12 @@ export async function syncNowInteractive(): Promise<SyncAllResult | 'auth' | { e
   const clientId = await getStoredClientId();
   if (!isGoogleConfigured(clientId)) return { error: 'missing_client_id' };
   try {
-    await initTokenClient(clientId!);
+    const hint = await getStoredAccountEmail();
+    await initTokenClient(clientId!, hint);
     const token = await requestAccessToken('');
-    return await syncAll(token, { manual: true });
+    const res = await syncAll(token, { manual: true });
+    await rememberAccountEmail();
+    return res;
   } catch (err) {
     return { error: err instanceof Error ? err.message : String(err) };
   }

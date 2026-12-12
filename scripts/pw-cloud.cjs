@@ -48,10 +48,8 @@ async function configureAndSignIn(page) {
   await page.reload({ waitUntil: 'load' });
   await sleep(1500);
 
-  await page.locator('.cloud-config-row textarea').fill(DEMO_CONFIG);
-  await page.locator('.cloud-config-row button').click();
-  await sleep(400);
-  check('CLD-E2E-02', 'Dán config → Lưu → "Đã lưu"', (await page.locator('.cloud-config-row button').textContent())?.includes('Đã lưu') === true);
+  // LOG #039-1: config NỘI TẠI — UI không còn textarea dán JSON nữa
+  check('CLD-E2E-02', 'UI gọn — không còn hàng dán config', (await page.locator('.cloud-config-row textarea').count()) === 0);
 
   const popupPromise = page.waitForEvent('popup', { timeout: 15000 });
   await page.locator('.cloud-actions button.primary').click();

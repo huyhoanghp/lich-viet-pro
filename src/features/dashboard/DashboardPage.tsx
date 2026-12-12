@@ -92,9 +92,14 @@ export function DashboardPage(): React.JSX.Element {
                     <span className="event-sub">
                       {ev.allDay
                         ? t('dashboard.allDay')
-                        : `${formatTime(new Date(ev.start.length === 10 ? `${ev.start}T09:00:00` : ev.start))}${
-                            ev.end.length > 10 ? ` – ${formatTime(new Date(ev.end))}` : ''
-                          }`}
+                        : (() => {
+                            const s = new Date(ev.start.length === 10 ? `${ev.start}T09:00:00` : ev.start);
+                            const e = ev.end.length > 10 ? new Date(ev.end) : null;
+                            if (Number.isNaN(s.getTime())) return '';
+                            const sTxt = formatTime(s);
+                            const eTxt = e && !Number.isNaN(e.getTime()) ? ` – ${formatTime(e)}` : '';
+                            return `${sTxt}${eTxt}`;
+                          })()}
                       {ev.location ? ` · ${ev.location}` : ''}
                     </span>
                   </span>

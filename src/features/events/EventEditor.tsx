@@ -8,8 +8,10 @@ import {
   getEventById,
   type EventInput,
 } from './eventService';
-import { parseLunarRule } from '../../engines/recurrence/lunar';
+import { parseLunarRule, expandLunarRule } from '../../engines/recurrence/lunar';
 import { parseSolarRule, type SolarRule } from '../../engines/recurrence/solar';
+import { solar2Lunar } from '../../engines/lunar';
+import { safeFormatDate } from '../tools/convertUtils';
 import { PickerSheet, PickerButton, type PickerOption } from '../../components/PickerSheet';
 
 export interface EditingTarget {
@@ -96,6 +98,13 @@ function isoOf(d: Date): string {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 }
 
+/** "YYYY-MM-DD" → Date (null nếu sai) — dùng khi đồng bộ ngày âm từ ngày dương. */
+function parseIsoSafe(iso: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+  const d = new Date(`${iso}T12:00:00`);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
 interface FormState {
   title: string;
   allDay: boolean;
@@ -115,7 +124,8 @@ interface FormState {
   endMode: EndMode;
   until: string;
   count: number;
-  lunarRepeat: 'none' | 'yearly' | 'monthly';
+  lunarRepeat: 'none' | 'yearly' | 'monthly' | 'everyNMonths';
+  lunarInterval: number;
   lunarLeapPolicy: 'regular_only' | 'leap_only' | 'both';
   day30: 'last_day' | 'skip';
   reminders: number[];
@@ -128,6 +138,7 @@ interface FormState {
 
 function initialForm(date: Date | null): FormState {
   const d = date ?? new Date();
+  const l = solar2Lunar(d.getDate(), d.getMonth() + 1, d.getFullYear());
   return {
     title: '',
     allDay: false,
@@ -136,9 +147,10 @@ function initialForm(date: Date | null): FormState {
     startTime: '09:00',
     endDate: isoOf(d),
     endTime: '10:00',
-    lunarDay: 1,
-    lunarMonth: d.getMonth() + 1,
-    lunarLeap: false,
+    /** LOG #039-3: ngày âm khởi tạo TỪ ngày dương đã chọn (không cứng 1/tháng dương). */
+    lunarDay: l.day || 1,
+    lunarMonth: l.month || d.getMonth() + 1,
+    lunarLeap: l.isLeapMonth,
     preset: 'once',
     customFreq: 'daily',
     interval: 1,
@@ -148,6 +160,7 @@ function initialForm(date: Date | null): FormState {
     until: '',
     count: 10,
     lunarRepeat: 'none',
+    lunarInterval: 2,
     lunarLeapPolicy: 'regular_only',
     day30: 'last_day',
     reminders: [15],
@@ -204,7 +217,9 @@ export function EventEditor({ open, initialDate, editing, onClose }: EventEditor
       void (async () => {
         const ev = await getEventById(editing.eventId);
         if (!ev) return;
-        const anchorDate = new Date(`${ev.start.slice(0, 10)}T12:00:00`);
+        const raw = ev.start.slice(0, 10);
+        const parsedAnchor = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? new Date(`${raw}T12:00:00`) : null;
+        const anchorDate = parsedAnchor && !Number.isNaN(parsedAnchor.getTime()) ? parsedAnchor : new Date();
         const base = initialForm(anchorDate);
         const next: FormState = {
           ...base,
@@ -243,6 +258,7 @@ export function EventEditor({ open, initialDate, editing, onClose }: EventEditor
                 next.lunarMonth = rule.lunarMonth;
                 next.lunarLeap = rule.isLeapMonth;
                 next.lunarRepeat = rule.repeat;
+                next.lunarInterval = Math.max(1, rule.intervalMonths ?? 1);
                 next.lunarLeapPolicy = rule.leapMonthPolicy;
                 next.day30 = rule.day30Policy;
               }
@@ -266,6 +282,11 @@ export function EventEditor({ open, initialDate, editing, onClose }: EventEditor
 
   const buildRule = (): { solarRepeat: EventInput['solarRepeat']; lunarRepeat: EventInput['lunarRepeat'] } => {
     if (form.calendarKind === 'lunar') {
+      // Mốc pha cho "mỗi N tháng" — từ ngày dương đang nhập
+      const anchorD = parseIsoSafe(form.startDate);
+      const anchorL = anchorD
+        ? solar2Lunar(anchorD.getDate(), anchorD.getMonth() + 1, anchorD.getFullYear())
+        : null;
       return {
         solarRepeat: undefined,
         lunarRepeat:
@@ -277,6 +298,13 @@ export function EventEditor({ open, initialDate, editing, onClose }: EventEditor
                 leapMonthPolicy: form.lunarLeapPolicy,
                 day30Policy: form.day30,
                 repeat: form.lunarRepeat,
+                ...(form.lunarRepeat === 'everyNMonths'
+                  ? {
+                      intervalMonths: Math.max(1, form.lunarInterval),
+                      anchorLunarMonth: anchorL?.month ?? form.lunarMonth,
+                      anchorLunarYear: anchorL?.year ?? null,
+                    }
+                  : {}),
               }
             : undefined,
       };
@@ -415,6 +443,35 @@ export function EventEditor({ open, initialDate, editing, onClose }: EventEditor
     }
   }, [form, startDate, t, locale, weekdayName]);
 
+  // Preview lần lặp tới (chỉ lịch âm, repeat != none) — LOG #039-4
+  const lunarNext = useMemo((): string | null => {
+    if (!isLunar || form.lunarRepeat === 'none') return null;
+    const anchorD = parseIsoSafe(form.startDate);
+    const anchorL = anchorD
+      ? solar2Lunar(anchorD.getDate(), anchorD.getMonth() + 1, anchorD.getFullYear())
+      : null;
+    const rule = {
+      lunarDay: form.lunarDay,
+      lunarMonth: form.lunarMonth,
+      isLeapMonth: form.lunarLeap,
+      leapMonthPolicy: form.lunarLeapPolicy,
+      day30Policy: form.day30,
+      repeat: form.lunarRepeat,
+      intervalMonths: Math.max(1, form.lunarInterval),
+      anchorLunarMonth: anchorL?.month ?? form.lunarMonth,
+      anchorLunarYear: anchorL?.year ?? null,
+    };
+    const from = new Date();
+    from.setDate(from.getDate() + 1);
+    const to = new Date();
+    to.setDate(to.getDate() + 400);
+    const next = expandLunarRule(rule, from, to)[0];
+    if (!next) return null;
+    const d = parseIsoSafe(next.solarDate);
+    if (!d) return null;
+    return safeFormatDate(d, locale, { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
+  }, [form, isLunar, locale]);
+
   // Nhãn preset hiện tại
   const repeatLabel = useMemo((): string => {
     if (isLunar) {
@@ -422,7 +479,9 @@ export function EventEditor({ open, initialDate, editing, onClose }: EventEditor
         ? t('event.repeatLunarNone')
         : form.lunarRepeat === 'yearly'
           ? t('event.repeatLunarYearly')
-          : t('event.repeatLunarMonthly');
+          : form.lunarRepeat === 'monthly'
+            ? t('event.repeatLunarMonthly')
+            : t('event.repeatLunarEveryN', { n: Math.max(1, form.lunarInterval) });
     }
     switch (form.preset) {
       case 'once':
@@ -453,6 +512,7 @@ export function EventEditor({ open, initialDate, editing, onClose }: EventEditor
         { value: 'none', label: t('event.repeatLunarNone') },
         { value: 'yearly', label: t('event.repeatLunarYearly') },
         { value: 'monthly', label: t('event.repeatLunarMonthly') },
+        { value: 'everyNMonths', label: t('event.repeatLunarEveryNLabel') },
       ]
     : [
         { value: 'once', label: t('event.repeatPreset.once') },
@@ -583,7 +643,18 @@ export function EventEditor({ open, initialDate, editing, onClose }: EventEditor
               <button
                 type="button"
                 className={`seg-item${isLunar ? ' active' : ''}`}
-                onClick={() => patch({ calendarKind: 'lunar' })}
+                onClick={() => {
+                  // LOG #039-3: chuyển sang lịch âm → đồng bộ ngày âm từ ngày dương đang nhập
+                  const d = parseIsoSafe(form.startDate);
+                  const l = d
+                    ? solar2Lunar(d.getDate(), d.getMonth() + 1, d.getFullYear())
+                    : null;
+                  patch(
+                    l
+                      ? { calendarKind: 'lunar', lunarDay: l.day || form.lunarDay, lunarMonth: l.month || form.lunarMonth, lunarLeap: l.isLeapMonth }
+                      : { calendarKind: 'lunar' },
+                  );
+                }}
               >
                 {t('event.kindLunar')}
               </button>
@@ -619,6 +690,17 @@ export function EventEditor({ open, initialDate, editing, onClose }: EventEditor
                   onClick={() => patch({ lunarLeap: !form.lunarLeap })}
                 >
                   {t('event.lunarLeap')}
+                </button>
+              </div>
+              <div className="chips">
+                <button type="button" className={`chip${form.lunarDay === 1 ? ' active' : ''}`} onClick={() => patch({ lunarDay: 1 })}>
+                  {t('event.lunarQuick1')}
+                </button>
+                <button type="button" className={`chip${form.lunarDay === 15 ? ' active' : ''}`} onClick={() => patch({ lunarDay: 15 })}>
+                  {t('event.lunarQuick15')}
+                </button>
+                <button type="button" className={`chip${form.lunarDay === 30 ? ' active' : ''}`} onClick={() => patch({ lunarDay: 30 })}>
+                  {t('event.lunarQuick30')}
                 </button>
               </div>
             </div>
@@ -683,11 +765,23 @@ export function EventEditor({ open, initialDate, editing, onClose }: EventEditor
                       ? t('event.repeatLunarNone')
                       : form.lunarRepeat === 'yearly'
                         ? t('event.repeatLunarYearly')
-                        : t('event.repeatLunarMonthly')
+                        : form.lunarRepeat === 'monthly'
+                          ? t('event.repeatLunarMonthly')
+                          : t('event.repeatLunarEveryN', { n: Math.max(1, form.lunarInterval) })
                   }
                   onClick={() => setPicker('lunarRepeat')}
                 />
               </div>
+              {form.lunarRepeat === 'everyNMonths' && (
+                <div className="field">
+                  <span className="field-caption">{t('event.lunarIntervalN')}</span>
+                  <div className="stepper">
+                    <button type="button" className="stepper-btn" aria-label="−" onClick={() => patch({ lunarInterval: Math.max(1, form.lunarInterval - 1) })}>−</button>
+                    <span className="stepper-value">{Math.max(1, form.lunarInterval)}</span>
+                    <button type="button" className="stepper-btn" aria-label="+" onClick={() => patch({ lunarInterval: Math.min(12, form.lunarInterval + 1) })}>+</button>
+                  </div>
+                </div>
+              )}
               {form.lunarRepeat !== 'none' && (
                 <div className="field-row two">
                   <div className="field">
@@ -712,6 +806,11 @@ export function EventEditor({ open, initialDate, editing, onClose }: EventEditor
                       onClick={() => setPicker('day30')}
                     />
                   </div>
+                </div>
+              )}
+              {lunarNext && (
+                <div className="field-hint">
+                  {t('event.nextOccurrence', { date: lunarNext })}
                 </div>
               )}
             </>

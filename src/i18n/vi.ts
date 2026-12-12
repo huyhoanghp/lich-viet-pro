@@ -112,6 +112,13 @@ export const vi = {
   'event.repeatLunarNone': 'Một ngày âm',
   'event.repeatLunarYearly': 'Hằng năm (âm)',
   'event.repeatLunarMonthly': 'Hằng tháng (âm)',
+  'event.repeatLunarEveryN': 'Mỗi {n} tháng (âm)',
+  'event.repeatLunarEveryNLabel': 'Mỗi vài tháng (âm)',
+  'event.lunarIntervalN': 'Cách nhau (tháng âm)',
+  'event.lunarQuick1': 'Mùng 1',
+  'event.lunarQuick15': 'Rằm (15)',
+  'event.lunarQuick30': 'Ngày 30',
+  'event.nextOccurrence': 'Lần tới: {date}',
   'event.repeatPreset.once': 'Sự kiện một lần',
   'event.repeatPreset.daily': 'Hằng ngày',
   'event.repeatPreset.weekdays': 'Thứ Hai đến Thứ Sáu',
@@ -251,6 +258,7 @@ export const vi = {
   'tools.convertSolarResult': 'Âm lịch: ngày {day} tháng {month} năm {year}{leap}',
   'tools.convertLunarResult': 'Dương lịch: {date}',
   'tools.convertCanChi': 'Can Chi ngày: {chi}',
+  'tools.convertYear': 'Năm âm lịch',
   'tools.openTools': 'Tìm kiếm & tiện ích',
 
   'settings.group.notifications': 'Thông báo',
@@ -325,15 +333,10 @@ export const vi = {
   'settings.googleAuthFailed': 'Google xác thực thất bại hoặc bị từ chối',
   'settings.googleDisconnected': 'Đã ngắt kết nối (token đã thu hồi)',
   'settings.syncDone': 'Đồng bộ hoàn tất',
+  'settings.googleAdvanced': 'Nâng cao · Client ID',
+  'settings.googleAdvancedHint': 'Dành cho trường hợp tự cấu hình riêng — thường không cần dùng.',
   'settings.googleNote':
     'Sự kiện từ Google dùng lời nhắc của ứng dụng Google Lịch (không nhắc trong app này) — thiết kế trung thực, không báo nháy.',
-  'settings.cloudConfig': 'Cấu hình Firebase',
-  'settings.cloudConfigHint':
-    'Dán web config từ Firebase Console (Project settings → Your apps). Chỉ lưu trên thiết bị này, không có secret.',
-  'settings.cloudConfigPlaceholder': '{\n  "apiKey": "…",\n  "authDomain": "….firebaseapp.com",\n  "projectId": "…",\n  "appId": "…"\n}',
-  'settings.cloudConfigSave': 'Lưu',
-  'settings.cloudConfigSaved': 'Đã lưu',
-  'settings.cloudConfigInvalid': 'Config không hợp lệ — cần đủ apiKey, projectId, appId.',
   'settings.cloudStatus': 'Trạng thái đám mây',
   'settings.cloudSignedIn': 'Đã đăng nhập',
   'settings.cloudNotSignedIn': 'Chưa đăng nhập',
@@ -361,8 +364,7 @@ export const vi = {
     'Dữ liệu hiện tại trên thiết bị sẽ bị THAY THẾ bằng bản backup trên đám mây. App tự tạo một backup cục bộ trước khi ghi đè.',
   'settings.cloudNote':
     'Backup chứa toàn bộ dữ liệu app (sự kiện, việc, cài đặt, danh mục). Chỉ bạn đọc được dữ liệu của mình (rules theo tài khoản).',
-  'settings.conflicts': 'Xung đột đồng bộ',
-  'settings.conflictsHint': 'Cùng một sự kiện được sửa ở hai nơi. Chọn bản giữ lại.',
+  'settings.conflicts': 'Xung đột đồng bộ',  'settings.conflictsHint': 'Cùng một sự kiện được sửa ở hai nơi. Chọn bản giữ lại.',
   'settings.conflictItem': 'Sự kiện bị xung đột',
   'settings.conflictKeepLocal': 'Giữ bản máy',
   'settings.conflictKeepRemote': 'Giữ bản Google',
@@ -378,7 +380,7 @@ export const vi = {
   'badge.local_only': 'Chỉ trên máy',
   'badge.reconnect_required': 'Cần kết nối lại',
 
-  'settings.backupNow': 'Sao lưu ngay',
+  'settings.backupNow': 'Sao lưu ra file',
   'settings.restore': 'Khôi phục từ bản sao',
   'settings.backupNote':
     'Backup tạo file JSON trên thiết bị của bạn. Không có dữ liệu nào được gửi lên internet.',

@@ -861,6 +861,16 @@ ND duyệt PA1 (Agent vận hành console qua CDP theo ủy quyền, Chrome prof
 
 **Trạng thái:** COMPLETED — **chờ ND kiểm tra trên ĐIỆN THOẠI**: mở app → Cài đặt → Sao lưu đám mây → Đăng nhập Google → xong (tự động bật).
 
+### LOG #039 - 2026-12-12
+
+**Người gửi:** ND → Agent
+
+**Loại tương tác:** Phản hồi nghiệm thu Phase 5 + 5 lỗi/yêu cầu mới + chỉ thị audit toàn trình
+
+**Nội dung ND:** (1) ❌ **Cài đặt hiển thị nhiều thông tin không kỹ thuật, không gần gũi** (hình 1: card "Cấu hình Firebase" lộ JSON, hint dính vào label — "Trạng thái đám mâyChưa sao lưu lần nào") → điều chỉnh hiển thị; (2) ❌ **Mỗi lần mở app đều hiện trang kết nối Google, phải chọn acc 2 lần** → đã kết nối lần trước thì không đòi kết nối lại; (3) ❌ **Chọn ngày trên lịch + thêm sự kiện LỊCH ÂM → ngày âm không đúng ngày đã chọn**; (4) ❌ **Lặp sự kiện lịch âm chưa đa dạng — bổ sung**; (5) ❌ **Tools (tìm ngày, chuyển đổi lịch) → lỗi, VĂNG APP**; (6) 📋 **Audit toàn bộ dự án tìm lỗi ẩn + lên án xử lý + kế hoạch chia nhỏ giai đoạn; mỗi nhiệm vụ phải kiểm thử + báo cáo sau khi kiểm chứng; tự động toàn trình đến khi hoàn thành mới bàn giao.**
+
+**Trạng thái:** IN PROGRESS — Phase 6 (6.1 Cài đặt UI / 6.2 Google re-auth / 6.3 lịch âm chọn ngày / 6.4 lặp lịch âm / 6.5 Tools crash / 6.6 audit).
+
 ## 5. Báo cáo thực hiện theo từng Phase
 
 ### PHASE 0 — DISCOVERY & PROJECT SETUP

@@ -21,21 +21,24 @@ interface TokenResponse {
 interface TokenClientConfig {
   client_id: string;
   scope: string;
+  /** Tài khoản ưu tiên (LOG #039-2): GIS tự chọn, không hỏi lại mỗi lần mở app */
+  hint?: string;
   callback: (response: TokenResponse) => void;
   error_callback?: (error: { type?: string; message?: string }) => void;
 }
 
-interface GoogleGlobal {
+export interface GoogleGlobal {
   accounts: {
     oauth2: {
-      initTokenClient: (config: TokenClientConfig) => { requestAccessToken: (options?: { prompt?: string }) => void };
+      initTokenClient: (config: TokenClientConfig) => { requestAccessToken: (options?: { prompt?: string; hint?: string }) => void };
       revoke: (token: string, done?: () => void) => void;
     };
   };
 }
 
 let gisPromise: Promise<GoogleGlobal> | null = null;
-let tokenClient: { requestAccessToken: (options?: { prompt?: string }) => void } | null = null;
+let tokenClient: { requestAccessToken: (options?: { prompt?: string; hint?: string }) => void } | null = null;
+let accountHint: string | null = null;
 let pendingRequest: ((token: TokenResponse) => void) | null = null;
 let pendingError: ((err: Error) => void) | null = null;
 
@@ -97,12 +100,14 @@ export function clearCachedToken(): void {
   }
 }
 
-/** Khởi tạo token client với Client ID (gọi lại được khi đổi Client ID). */
-export async function initTokenClient(clientId: string): Promise<void> {
+/** Khởi tạo token client với Client ID + tài khoản đã chọn (gọi lại được khi đổi). */
+export async function initTokenClient(clientId: string, hint?: string | null): Promise<void> {
   const google = await loadGis();
+  accountHint = hint ?? null;
   tokenClient = google.accounts.oauth2.initTokenClient({
     client_id: clientId,
     scope: GOOGLE_SCOPES,
+    hint: accountHint ?? undefined,
     callback: (response) => {
       const expiresAt = Date.now() + Math.max(60, (response.expires_in ?? 3600) - 60) * 1000;
       storeSessionToken(response.access_token, expiresAt);
@@ -129,7 +134,7 @@ export async function requestAccessToken(prompt = ''): Promise<string> {
   return new Promise<string>((resolve, reject) => {
     pendingRequest = (response) => resolve(response.access_token);
     pendingError = (err) => reject(err);
-    tokenClient?.requestAccessToken({ prompt });
+    tokenClient?.requestAccessToken({ prompt, hint: accountHint ?? undefined });
   });
 }
 

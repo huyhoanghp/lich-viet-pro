@@ -1,6 +1,7 @@
 /**
  * Nhóm "Sao lưu đám mây" trong Cài đặt (Phase 5.1–5.3, LOG #037).
- * - Config Firebase do ND dán vào (cùng pattern Client ID Google — không secret).
+ * - Config Firebase NỘI TẠI trong app (DEFAULT_FIREBASE_CONFIG) — ẩn khỏi UI
+ *   (LOG #039-1: ND không cần dán JSON kỹ thuật nữa).
  * - Đăng nhập Google (popup) → backup ngay / tự động (toggle) / khôi phục máy mới.
  * - Khôi phục: confirm + tự tạo backup cục bộ 'pre-cloud-restore' trước khi ghi đè.
  */
@@ -8,7 +9,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useI18n, type TranslationKey, type Language } from '../../i18n';
 import { db } from '../../db/db';
-import { saveFirebaseConfig } from '../cloud/firebase';
 import { getCloudAccount, signInCloud, signOutCloud, type CloudAccount } from '../cloud/cloudAuth';
 import {
   listCloudBackups,
@@ -21,7 +21,9 @@ type CloudMessage = { kind: 'ok' | 'err'; key: TranslationKey; detail?: string }
 
 function fmtTime(iso: string | null, locale: Language): string {
   if (!iso) return '';
-  return new Date(iso).toLocaleString(locale === 'vi' ? 'vi-VN' : 'en-US');
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString(locale === 'vi' ? 'vi-VN' : 'en-US');
 }
 
 function fmtBytes(n: number): string {
@@ -32,8 +34,6 @@ function fmtBytes(n: number): string {
 
 export function CloudBackupSection(): React.JSX.Element {
   const { t, language } = useI18n();
-  const [configInput, setConfigInput] = useState('');
-  const [configSaved, setConfigSaved] = useState(false);
   const [account, setAccount] = useState<CloudAccount | null>(null);
   const [auto, setAuto] = useState(true);
   const [lastBackupAt, setLastBackupAt] = useState<string | null>(null);
@@ -45,7 +45,6 @@ export function CloudBackupSection(): React.JSX.Element {
 
   const refresh = useCallback(async (): Promise<void> => {
     const s = await db.settings.get('app');
-    setConfigInput(s?.firebaseConfig ?? '');
     setAuto(s?.cloudAutoBackup !== false);
     const acc = await getCloudAccount();
     setAccount(acc);
@@ -59,17 +58,6 @@ export function CloudBackupSection(): React.JSX.Element {
       await refresh();
     })();
   }, [refresh]);
-
-  const handleSaveConfig = async (): Promise<void> => {
-    const res = await saveFirebaseConfig(configInput);
-    if (res.ok) {
-      setConfigSaved(true);
-      setTimeout(() => setConfigSaved(false), 2000);
-      setMsg(null);
-    } else {
-      setMsg({ kind: 'err', key: 'settings.cloudConfigInvalid' });
-    }
-  };
 
   const handleSignIn = async (): Promise<void> => {
     setBusy(true);
@@ -133,29 +121,8 @@ export function CloudBackupSection(): React.JSX.Element {
 
   return (
     <div className="card settings-card cloud-backup">
-      <div className="settings-row">
-        <span>
-          {t('settings.cloudConfig')}
-          <small>{t('settings.cloudConfigHint')}</small>
-        </span>
-      </div>
-      <div className="settings-row cloud-config-row">
-        <textarea
-          className="input"
-          rows={4}
-          value={configInput}
-          placeholder={t('settings.cloudConfigPlaceholder')}
-          onChange={(e) => setConfigInput(e.target.value)}
-          aria-label={t('settings.cloudConfig')}
-          spellCheck={false}
-        />
-        <button type="button" className="btn secondary" onClick={() => void handleSaveConfig()}>
-          {configSaved ? t('settings.cloudConfigSaved') : t('settings.cloudConfigSave')}
-        </button>
-      </div>
-
-      <div className="settings-row">
-        <span>
+      <div className="settings-row cloud-status-row">
+        <span className="row-label">
           {t('settings.cloudStatus')}
           <small>
             {lastBackupAt
@@ -169,7 +136,7 @@ export function CloudBackupSection(): React.JSX.Element {
       </div>
 
       <div className="settings-row">
-        <span>
+        <span className="row-label">
           {t('settings.cloudAuto')}
           <small>{t('settings.cloudAutoHint')}</small>
         </span>
@@ -224,8 +191,6 @@ export function CloudBackupSection(): React.JSX.Element {
           {msg.detail ? ` — ${msg.detail}` : ''}
         </p>
       )}
-
-      <p className="page-sub cloud-note">{t('settings.cloudNote')}</p>
 
       {pendingRestore && (
         <div className="confirm-overlay">

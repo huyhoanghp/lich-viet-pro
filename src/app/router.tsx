@@ -1,5 +1,6 @@
 import { HashRouter, Route, Routes } from 'react-router-dom';
 import { AppShell } from './AppShell';
+import { AppErrorBoundary } from '../components/ErrorBoundary';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { CalendarPage } from '../features/calendar/CalendarPage';
 import { TasksPage } from '../features/tasks/TasksPage';
@@ -14,17 +15,19 @@ import { ToolsPage } from '../features/tools/ToolsPage';
 export function AppRouter(): React.JSX.Element {
   return (
     <HashRouter>
-      <Routes>
-        <Route element={<AppShell />}>
-          <Route path="/" element={<DashboardPage />} />
-          <Route path="/calendar" element={<CalendarPage />} />
-          <Route path="/tasks" element={<TasksPage />} />
-          <Route path="/agenda" element={<AgendaPage />} />
-          <Route path="/tools" element={<ToolsPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
-          <Route path="*" element={<DashboardPage />} />
-        </Route>
-      </Routes>
+      <AppErrorBoundary>
+        <Routes>
+          <Route element={<AppShell />}>
+            <Route path="/" element={<DashboardPage />} />
+            <Route path="/calendar" element={<CalendarPage />} />
+            <Route path="/tasks" element={<TasksPage />} />
+            <Route path="/agenda" element={<AgendaPage />} />
+            <Route path="/tools" element={<ToolsPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="*" element={<DashboardPage />} />
+          </Route>
+        </Routes>
+      </AppErrorBoundary>
     </HashRouter>
   );
 }

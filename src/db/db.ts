@@ -40,6 +40,7 @@ export const DEFAULT_SETTINGS: Omit<AppSettings, 'id' | 'updatedAt'> = {
   showWeekNumbers: false,
   defaultCalendarView: 'month',
   googleClientId: null,
+  googleAccountEmail: null,
   firebaseConfig: null,
   cloudAutoBackup: true,
 };

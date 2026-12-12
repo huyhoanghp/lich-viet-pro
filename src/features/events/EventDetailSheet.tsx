@@ -74,9 +74,13 @@ export function EventDetailSheet({ event, onClose, onEdit }: EventDetailSheetPro
 
   const timeText = event.allDay
     ? t('dashboard.allDay')
-    : `${formatTime(new Date(event.start.length === 10 ? `${event.start}T09:00:00` : event.start))}${
-        event.end && event.end.length > 10 ? ` – ${formatTime(new Date(event.end))}` : ''
-      }`;
+    : (() => {
+        const s = new Date(event.start.length === 10 ? `${event.start}T09:00:00` : event.start);
+        if (Number.isNaN(s.getTime())) return '';
+        const e = event.end && event.end.length > 10 ? new Date(event.end) : null;
+        const eTxt = e && !Number.isNaN(e.getTime()) ? ` – ${formatTime(e)}` : '';
+        return `${formatTime(s)}${eTxt}`;
+      })();
 
   const doDelete = async (): Promise<void> => {
     if (!confirming || !anchorId) {

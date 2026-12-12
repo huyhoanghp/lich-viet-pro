@@ -94,9 +94,62 @@ describe('Lunar Recurrence Engine', () => {
   });
 
   it('EVT-LUN-07: serialize/parse round-trip', () => {
-    const rule: LunarRule = { lunarDay: 30, lunarMonth: 11, isLeapMonth: false, leapMonthPolicy: 'both', day30Policy: 'skip', repeat: 'yearly' };
+    const rule: LunarRule = { lunarDay: 30, lunarMonth: 11, isLeapMonth: false, leapMonthPolicy: 'both', day30Policy: 'skip', repeat: 'yearly', intervalMonths: 1, anchorLunarMonth: 11, anchorLunarYear: null };
     expect(parseLunarRule(serializeLunarRule(rule))).toEqual(rule);
     expect(parseLunarRule('not json')).toBeNull();
     expect(parseLunarRule(null)).toBeNull();
+  });
+
+  it('EVT-LUN-08 (LOG #039-4): everyNMonths=3 — mốc tháng 1 âm → các tháng 1/4/7/10', () => {
+    const rule: LunarRule = {
+      ...base,
+      lunarDay: 1,
+      lunarMonth: 1,
+      repeat: 'everyNMonths',
+      intervalMonths: 3,
+      anchorLunarMonth: 1,
+      anchorLunarYear: 2026,
+    };
+    const occs = expandLunarRule(rule, noon('2026-01-01'), noon('2027-03-01'));
+    const months = occs.map((o) => `${o.lunarMonth}${o.isLeapMonth ? 'L' : ''}-${o.lunarYear}`);
+    expect(months).toEqual(['1-2026', '4-2026', '7-2026', '10-2026', '1-2027']);
+  });
+
+  it('EVT-LUN-09 (LOG #039-4): everyNMonths lệch pha — mốc tháng 2 chu kỳ 6 → tháng 2/8', () => {
+    const rule: LunarRule = {
+      ...base,
+      lunarDay: 5,
+      lunarMonth: 2,
+      repeat: 'everyNMonths',
+      intervalMonths: 6,
+      anchorLunarMonth: 2,
+      anchorLunarYear: 2026,
+    };
+    const occs = expandLunarRule(rule, noon('2026-01-01'), noon('2026-12-31'));
+    const months = occs.map((o) => o.lunarMonth);
+    expect(months).toEqual([2, 8]);
+  });
+
+  it('EVT-LUN-10 (LOG #039-4): everyNMonths thiếu mốc pha → hành vi xác định như hằng tháng khi N=1', () => {
+    const rule: LunarRule = {
+      ...base,
+      lunarDay: 1,
+      lunarMonth: 1,
+      repeat: 'everyNMonths',
+      intervalMonths: 1,
+    };
+    const occs = expandLunarRule(rule, noon('2026-01-01'), noon('2026-03-31'));
+    expect(occs.length).toBeGreaterThanOrEqual(3); // mùng 1 mỗi tháng âm
+  });
+
+  it('EVT-LUN-11 (LOG #039-4): parse chuẩn hóa interval ngoài vùng [1,12]', () => {
+    const r1 = parseLunarRule(serializeLunarRule({ ...base, repeat: 'everyNMonths', intervalMonths: 99 }));
+    expect(r1?.intervalMonths).toBe(12);
+    const r2 = parseLunarRule(serializeLunarRule({ ...base, repeat: 'everyNMonths', intervalMonths: 0 }));
+    expect(r2?.intervalMonths).toBe(1);
+    const r3 = parseLunarRule('{"lunarDay":10,"repeat":"everyNMonths"}');
+    expect(r3?.intervalMonths).toBe(1);
+    expect(r3?.anchorLunarMonth).toBe(1); // fallback từ lunarMonth đã parse (mặc định 1)
+    expect(r3?.anchorLunarYear).toBeNull();
   });
 });
