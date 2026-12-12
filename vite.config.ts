@@ -33,6 +33,26 @@ export default defineConfig({
         theme_color: '#2563EB',
         background_color: '#F6F7F9',
         categories: ['productivity', 'lifestyle', 'utilities'],
+        shortcuts: [
+          {
+            name: 'Tạo sự kiện',
+            short_name: 'Tạo',
+            url: './#/calendar?new=1',
+            icons: [{ src: 'icons/icon-192.png', sizes: '192x192' }],
+          },
+          {
+            name: 'Việc cần làm',
+            short_name: 'Việc',
+            url: './#/tasks',
+            icons: [{ src: 'icons/icon-192.png', sizes: '192x192' }],
+          },
+          {
+            name: 'Lịch hôm nay',
+            short_name: 'Hôm nay',
+            url: './#/agenda',
+            icons: [{ src: 'icons/icon-192.png', sizes: '192x192' }],
+          },
+        ],
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },

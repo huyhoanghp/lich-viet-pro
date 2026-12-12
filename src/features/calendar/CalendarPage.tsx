@@ -65,6 +65,18 @@ export function CalendarPage(): React.JSX.Element {
     if (jumpDate) setSearchParams({}, { replace: true });
   }, [jumpDate, setSearchParams]);
 
+  // 8.4 PWA shortcut "Tạo sự kiện": mở editor tự động (?new=1), xóa param sau khi áp
+  const newParam = searchParams.get('new');
+  const [appliedNew, setAppliedNew] = useState(false);
+  useEffect(() => {
+    if (newParam === '1' && !appliedNew) {
+      setAppliedNew(true);
+      setEditing(null);
+      setEditorOpen(true);
+      setSearchParams({}, { replace: true });
+    }
+  }, [newParam, appliedNew, setSearchParams]);
+
   // Khoảng nạp sự kiện theo view hiện hành (thêm biên ±7 ngày cho an toàn)
   const range = useMemo((): [Date, Date] => {
     switch (view) {

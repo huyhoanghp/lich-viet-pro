@@ -182,6 +182,14 @@ async function createEventUI(p, title) {
   // chuỗi vẫn có anchor + các lần khác (xem tuần sau vẫn hiện — kiểm tra qua truy vấn IDB: anchor không bị xóa)
   check('PRO-E2E-05c', 'Chuỗi giữ nguyên anchor (không bị xóa khi tách)', anchorBefore !== undefined && evsAfter.some((e) => e.id === anchorBefore.id && !e.deleted));
 
+  // ==== PRO-E2E-06 (8.4): PWA shortcut ?new=1 mở editor tự động ====
+  await p.goto(BASE + '#/calendar?new=1', { waitUntil: 'load' });
+  await sleep(1500);
+  const editorOpen = await p.locator('.sheet .sheet-title', { hasText: /Tạo sự kiện|Thêm sự kiện/ }).count();
+  check('PRO-E2E-06', 'Mở #/calendar?new=1 → editor "Tạo sự kiện" tự mở', editorOpen >= 1, `sheets=${editorOpen}`);
+  await p.locator('.sheet .icon-btn[aria-label="Đóng"]').first().click().catch(() => {});
+  await sleep(400);
+
   await b.close();
   const pass = results.filter((r) => r.pass).length;
   console.log(`\n== P8 PRO-1 E2E: ${pass} pass, ${results.length - pass} fail ==`);
