@@ -26,9 +26,6 @@ export const en: Record<keyof typeof vi, string> = {
   'dashboard.syncSynced': 'Synced',
   'dashboard.syncPending': 'Pending',
   'dashboard.syncOffline': 'Offline',
-  'dashboard.syncLocalOnly': 'Local only',
-  'dashboard.localOnlyNote':
-    'Data is stored locally on your device (local-first). Google sync arrives in Phase 4.',
   'dashboard.nextHoliday': 'Next holiday',
   'dashboard.lunarSection': 'Lunar today',
   'dashboard.lunarDate': 'Day {day}, lunar month {month}, year {year}',
@@ -363,8 +360,10 @@ export const en: Record<keyof typeof vi, string> = {
   'settings.cloudRestoreConfirmTitle': 'Restore this backup?',
   'settings.cloudRestoreConfirmBody':
     'Current data on this device will be REPLACED by the cloud backup. The app creates a local backup first as a safety net.',
-  'settings.cloudNote':
-    'A backup contains all app data (events, tasks, settings, categories). Only you can read your data (per-account rules).',
+  'settings.dataShortNote':
+    'Data stays on your device and is safely backed up to your Google account.',
+  'settings.cloudRowAuto': 'Auto',
+  'settings.cloudRowManual': 'Manual',
   'settings.conflicts': 'Sync conflicts',
   'settings.conflictsHint': 'The same event was edited in two places. Choose which copy to keep.',
   'settings.conflictItem': 'Conflicted event',
@@ -384,8 +383,6 @@ export const en: Record<keyof typeof vi, string> = {
 
   'settings.backupNow': 'Back up to file',
   'settings.restore': 'Restore from backup',
-  'settings.backupNote':
-    'Backups create a JSON file on your device. No data is sent to the internet.',
 
   'backup.downloaded': 'Backup downloaded',
   'backup.downloadFailed': 'Backup failed',

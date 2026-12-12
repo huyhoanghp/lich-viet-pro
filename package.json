@@ -1,7 +1,7 @@
 {
   "name": "lich-viet-pro",
   "private": true,
-  "version": "0.11.0",
+  "version": "0.11.1",
   "description": "Lich Viet Pro - Professional mobile-first PWA calendar with Vietnamese lunar calendar and Google Calendar two-way sync",
   "type": "module",
   "scripts": {

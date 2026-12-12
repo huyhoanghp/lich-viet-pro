@@ -7,10 +7,12 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import {
   CHUNK_SIZE,
+  AUTO_BACKUP_ID,
   contentChecksumOf,
   joinChunks,
   runAutoBackup,
   scheduleCloudBackup,
+  shouldSkipAuto,
   splitChunks,
 } from './cloudBackup';
 import { parseFirebaseConfig, tolerantParseObject } from './firebase';
@@ -104,7 +106,25 @@ describe('CLD-04 contentChecksumOf — dedupe', () => {
   });
 });
 
-describe('CLD-05 auto-backup guard (node/window)', () => {
+describe('CLD-05 shouldSkipAuto — auto backup ghi đè 1 bản (LOG #040)', () => {
+  const cs = 'checksum-nội-dung';
+
+  it('nội dung trùng + bản cuối là auto → BỎ QUA (không ghi)', () => {
+    expect(shouldSkipAuto(cs, AUTO_BACKUP_ID, cs)).toBe(true);
+  });
+
+  it('nội dung trùng nhưng bản cuối là manual → KHÔNG bỏ qua (auto phải có bản riêng)', () => {
+    expect(shouldSkipAuto(cs, 'abc123-x', cs)).toBe(false);
+    expect(shouldSkipAuto(cs, null, cs)).toBe(false);
+  });
+
+  it('nội dung đổi → KHÔNG bỏ qua (ghi đè bản auto)', () => {
+    expect(shouldSkipAuto(cs, AUTO_BACKUP_ID, 'checksum-mới')).toBe(false);
+    expect(shouldSkipAuto(null, AUTO_BACKUP_ID, cs)).toBe(false);
+  });
+});
+
+describe('CLD-06 auto-backup guard (node/window)', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });

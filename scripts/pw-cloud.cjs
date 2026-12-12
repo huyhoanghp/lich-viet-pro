@@ -1,15 +1,18 @@
 ﻿/**
- * P5 E2E — Cloud backup (Phase 5.1–5.3, LOG #037).
+ * P5 E2E — Cloud backup (Phase 5.1–5.3, LOG #037; thiết kế lại LOG #040).
  * Chạy với Firebase Emulator Suite (auth 9099 + firestore 8080, project demo-lich):
  *   npx firebase-tools emulators:start --only auth,firestore --project demo-lich
  * Kịch bản:
  *   CLD-E2E-01: card "Sao lưu đám mây" hiển thị trong Cài đặt
- *   CLD-E2E-02: dán config → Lưu → "Đã lưu"
+ *   CLD-E2E-02: UI gọn — không còn hàng dán config
  *   CLD-E2E-03: đăng nhập Google (popup emulator) → pill hiện email
- *   CLD-E2E-04: tạo sự kiện → Sao lưu ngay → danh sách có bản backup
- *   CLD-E2E-05: backup lại khi không đổi → "bỏ qua" (dedupe theo checksum nội dung)
- *   CLD-E2E-06: MÁY MỚI (xóa IndexedDB) → đăng nhập lại → còn thấy backup cũ trên cloud
- *   CLD-E2E-07: Khôi phục → dữ liệu sự kiện quay lại
+ *   CLD-E2E-04: tạo sự kiện → Sao lưu ngay → danh sách có bản "Lưu tay"
+ *   CLD-E2E-05: "Sao lưu ngay" lần 2 → tạo thêm bản LƯU TAY (manual luôn snapshot)
+ *   CLD-E2E-06: tạo sự kiện → 30s debounce → auto backup → 1 bản "Tự động"
+ *   CLD-E2E-07: tạo sự kiện nữa → auto backup ghi ĐÈ → vẫn đúng 1 bản "Tự động"
+ *   CLD-E2E-08: 6 lần "Sao lưu ngay" → prune giữ ≤5 bản lưu tay
+ *   CLD-E2E-09: MÁY MỚI (xóa IndexedDB) → đăng nhập lại → còn thấy backup cũ
+ *   CLD-E2E-10: Khôi phục → dữ liệu sự kiện quay lại
  */
 
 const path = require('path');
@@ -83,6 +86,9 @@ async function countEventsByTitle(page, title) {
 }
 
 (async () => {
+  // Reset Firestore emulator (data lần chạy trước làm sai lệch đếm rows/prune)
+  await fetch('http://127.0.0.1:8080/emulator/v1/projects/lich-viet-pro-517123/databases/(default)/documents', { method: 'DELETE' }).catch(() => {});
+
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
@@ -111,23 +117,78 @@ async function countEventsByTitle(page, title) {
   await p.locator('.cloud-actions button.primary').click();
   await sleep(4000);
   let msg = await p.locator('.cloud-backup .form-error').textContent().catch(() => '');
-  const rows = await p.locator('.cloud-backup-row').count();
-  check('CLD-E2E-04', 'Sao lưu ngay → danh sách có bản backup', (msg?.includes('Đã sao lưu') || msg?.includes('bỏ qua')) && rows >= 1, `msg="${msg?.trim()}" rows=${rows}`);
+  let rows = await p.locator('.cloud-backup-row').count();
+  const manualLabels = await p.locator('.cloud-backup-row', { hasText: 'Lưu tay' }).count();
+  check(
+    'CLD-E2E-04',
+    'Sao lưu ngay → danh sách có bản "Lưu tay"',
+    msg?.includes('Đã sao lưu') === true && rows >= 1 && manualLabels >= 1,
+    `msg="${msg?.trim()}" rows=${rows} manual=${manualLabels}`,
+  );
 
-  // ==== CLD-E2E-05: dedupe ====
+  // ==== CLD-E2E-05: manual lần 2 → luôn tạo snapshot mới ====
   await p.locator('.cloud-actions button.primary').click();
   await sleep(4000);
   msg = await p.locator('.cloud-backup .form-error').textContent().catch(() => '');
-  check('CLD-E2E-05', 'Backup lại không đổi → "bỏ qua" (dedupe)', msg?.includes('bỏ qua') === true, `msg="${msg?.trim()}"`);
+  const rows5 = await p.locator('.cloud-backup-row').count();
+  check(
+    'CLD-E2E-05',
+    'Sao lưu ngay lần 2 → tạo thêm bản LƯU TAY (manual luôn snapshot)',
+    msg?.includes('Đã sao lưu') === true && rows5 === rows + 1,
+    `msg="${msg?.trim()}" rows=${rows5}`,
+  );
 
-  // ==== CLD-E2E-06: MÁY MỚI ====
+  // Helper: tạo sự kiện qua FAB calendar
+  async function createEvent(title) {
+    await p.goto(BASE + '#/calendar', { waitUntil: 'load' });
+    await sleep(1500);
+    await p.locator('.vp-active .fab').click();
+    await p.locator('.sheet input.input').first().fill(title);
+    await p.locator('.sheet-actions .btn.primary').click();
+    await sleep(800);
+    await p.goto(BASE + '#/settings', { waitUntil: 'load' });
+    await sleep(1200);
+  }
+
+  // ==== CLD-E2E-06: auto backup lần 1 (debounce 30s) → 1 bản "Tự động" ====
+  await createEvent('Tự động một');
+  await sleep(35000); // đợi debounce 30s + chạy
+  await p.reload({ waitUntil: 'load' }); // danh sách chỉ load lúc mount — reload để thấy bản auto
+  await sleep(1500);
+  const autoRows1 = await p.locator('.cloud-backup-row', { hasText: 'Tự động' }).count();
+  check('CLD-E2E-06', 'Auto backup lần 1 → xuất hiện 1 bản "Tự động"', autoRows1 === 1, `autoRows=${autoRows1}`);
+
+  // ==== CLD-E2E-07: auto lần 2 (nội dung đổi) → GHI ĐÈ, vẫn 1 bản "Tự động" ====
+  await createEvent('Tự động hai');
+  await sleep(35000);
+  await p.reload({ waitUntil: 'load' });
+  await sleep(1500);
+  const autoRows2 = await p.locator('.cloud-backup-row', { hasText: 'Tự động' }).count();
+  check('CLD-E2E-07', 'Auto lần 2 → GHI ĐÈ bản auto (vẫn đúng 1)', autoRows2 === 1, `autoRows=${autoRows2}`);
+
+  // ==== CLD-E2E-08: 6 lần manual → prune giữ ≤5 bản lưu tay ====
+  for (let i = 0; i < 6; i++) {
+    await p.locator('.cloud-actions button.primary').click();
+    await sleep(2500);
+  }
+  await sleep(2000);
+  const rows8 = await p.locator('.cloud-backup-row').count();
+  const manualRows8 = await p.locator('.cloud-backup-row', { hasText: 'Lưu tay' }).count();
+  check(
+    'CLD-E2E-08',
+    '6 lần lưu tay → prune giữ ≤5 bản LƯU TAY (+1 auto)',
+    manualRows8 <= 5 && rows8 === manualRows8 + autoRows2,
+    `rows=${rows8} manual=${manualRows8} auto=${autoRows2}`,
+  );
+
+  // ==== CLD-E2E-09: MÁY MỚI ====
   await wipeDevice(p);
   await configureAndSignIn(p);
   await sleep(1500);
   const rows2 = await p.locator('.cloud-backup-row').count();
-  check('CLD-E2E-06', 'Máy mới (xóa IDB) → đăng nhập lại → thấy backup cũ trên cloud', rows2 >= 1, `rows=${rows2}`);
+  check('CLD-E2E-09', 'Máy mới (xóa IDB) → đăng nhập lại → thấy backup cũ trên cloud', rows2 >= 1, `rows=${rows2}`);
 
-  // ==== CLD-E2E-07: khôi phục ====
+  // ==== CLD-E2E-10: khôi phục ====
   await p.locator('.cloud-backup-row').first().locator('button').click();
   await sleep(500);
   const sheetVisible = await p.locator('.confirm-sheet').count();
@@ -136,7 +197,7 @@ async function countEventsByTitle(page, title) {
   await p.goto(BASE + '#/calendar', { waitUntil: 'load' });
   await sleep(2500);
   const evCount = await countEventsByTitle(p, TITLE);
-  check('CLD-E2E-07', 'Khôi phục → sự kiện quay lại', sheetVisible === 1 && evCount >= 1, `sheet=${sheetVisible} events=${evCount}`);
+  check('CLD-E2E-10', 'Khôi phục → sự kiện quay lại', sheetVisible === 1 && evCount >= 1, `sheet=${sheetVisible} events=${evCount}`);
 
   await p.screenshot({ path: 'C:/Users/NGUYEN~1/AppData/Local/Temp/codev/cloud-final.png' });
   await b.close();

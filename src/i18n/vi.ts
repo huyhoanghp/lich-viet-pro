@@ -25,9 +25,6 @@ export const vi = {
   'dashboard.syncSynced': 'Đã đồng bộ',
   'dashboard.syncPending': 'Chưa đồng bộ',
   'dashboard.syncOffline': 'Ngoại tuyến',
-  'dashboard.syncLocalOnly': 'Chỉ lưu trên máy',
-  'dashboard.localOnlyNote':
-    'Dữ liệu lưu cục bộ trên thiết bị (local-first). Đồng bộ Google sẽ có ở Phase 4.',
   'dashboard.nextHoliday': 'Lễ gần nhất',
   'dashboard.lunarSection': 'Âm lịch hôm nay',
   'dashboard.lunarDate': 'Ngày {day} tháng {month} năm {year}',
@@ -362,8 +359,10 @@ export const vi = {
   'settings.cloudRestoreConfirmTitle': 'Khôi phục bản backup này?',
   'settings.cloudRestoreConfirmBody':
     'Dữ liệu hiện tại trên thiết bị sẽ bị THAY THẾ bằng bản backup trên đám mây. App tự tạo một backup cục bộ trước khi ghi đè.',
-  'settings.cloudNote':
-    'Backup chứa toàn bộ dữ liệu app (sự kiện, việc, cài đặt, danh mục). Chỉ bạn đọc được dữ liệu của mình (rules theo tài khoản).',
+  'settings.dataShortNote':
+    'Dữ liệu lưu trên máy và được sao lưu an toàn lên tài khoản Google của bạn.',
+  'settings.cloudRowAuto': 'Tự động',
+  'settings.cloudRowManual': 'Lưu tay',
   'settings.conflicts': 'Xung đột đồng bộ',  'settings.conflictsHint': 'Cùng một sự kiện được sửa ở hai nơi. Chọn bản giữ lại.',
   'settings.conflictItem': 'Sự kiện bị xung đột',
   'settings.conflictKeepLocal': 'Giữ bản máy',
@@ -382,8 +381,6 @@ export const vi = {
 
   'settings.backupNow': 'Sao lưu ra file',
   'settings.restore': 'Khôi phục từ bản sao',
-  'settings.backupNote':
-    'Backup tạo file JSON trên thiết bị của bạn. Không có dữ liệu nào được gửi lên internet.',
 
   'backup.downloaded': 'Đã tải bản sao lưu',
   'backup.downloadFailed': 'Tạo bản sao lưu thất bại',

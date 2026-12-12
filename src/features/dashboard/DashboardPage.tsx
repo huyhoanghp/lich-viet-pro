@@ -37,12 +37,6 @@ export function DashboardPage(): React.JSX.Element {
             </div>
           </div>
         </div>
-        <div style={{ marginTop: '0.5rem' }}>
-          <span className="pill off">
-            <span className="dot" />
-            {t('dashboard.syncLocalOnly')}
-          </span>
-        </div>
       </header>
 
       <div className="section-label">{t('dashboard.today')}</div>
@@ -125,10 +119,6 @@ export function DashboardPage(): React.JSX.Element {
           </div>
         </div>
       )}
-
-      <div className="card">
-        <div className="status-note">{t('dashboard.localOnlyNote')}</div>
-      </div>
 
       <Fab ariaLabel={t('event.editorTitleNew')} onClick={() => { setEditing(null); setEditorOpen(true); }} />
       <EventEditor

@@ -25,12 +25,28 @@ function toAccount(user: AuthUserLike | null): CloudAccount | null {
   return { uid: user.uid, email: user.email, name: user.displayName };
 }
 
+/**
+ * Đợi Firebase Auth khôi phục session từ persistence (sau reload `currentUser`
+ * là null cho tới khi SDK restore xong — LOG #040: Cài đặt hiện "Chưa đăng
+ * nhập" + danh sách backup trống dù session còn). onAuthStateChanged luôn
+ * bắn sự kiện đầu tiên sau khi restore — unsub ngay sau đó.
+ */
+async function waitForAuthReady(auth: unknown): Promise<AuthUserLike | null> {
+  const { onAuthStateChanged } = await import('firebase/auth');
+  return new Promise((resolve) => {
+    const unsub = onAuthStateChanged(auth as never, (u) => {
+      unsub();
+      resolve((u as AuthUserLike | null) ?? null);
+    });
+  });
+}
+
 /** User hiện tại (null nếu chưa cấu hình/chưa đăng nhập). Không tự mở popup. */
 export async function getCloudAccount(): Promise<CloudAccount | null> {
   try {
     const { auth } = await getFirebaseRuntime();
-    const authInstance = auth as { currentUser: AuthUserLike | null };
-    return toAccount(authInstance.currentUser);
+    const user = await waitForAuthReady(auth);
+    return toAccount(user);
   } catch {
     return null; // chưa cấu hình config — coi như chưa đăng nhập
   }

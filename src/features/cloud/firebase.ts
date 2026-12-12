@@ -142,14 +142,17 @@ export async function getFirebaseRuntime(): Promise<FirebaseRuntime> {
     'firebase/auth'
   );
   const { getFirestore, connectFirestoreEmulator } = await import('firebase/firestore');
-  const app = getApps().length > 0 ? getApp() : initializeApp(config);
-  const auth = getAuth(app);
-  const firestore = getFirestore(app);
-  await setPersistence(auth, browserLocalPersistence);
-  if (isEmulatorEnabled()) {
-    connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
-    connectFirestoreEmulator(firestore, '127.0.0.1', 8080);
-  }
+    const app = getApps().length > 0 ? getApp() : initializeApp(config);
+    const auth = getAuth(app);
+    const firestore = getFirestore(app);
+    // BẮT BUỘC connect emulator TRƯỚC setPersistence: nếu persistence bật trước,
+    // SDK khôi phục session (fake token của emulator) qua endpoint PRODUCTION →
+    // token bị từ chối → tự đăng xuất khi reload (LOG #040).
+    if (isEmulatorEnabled()) {
+      connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+      connectFirestoreEmulator(firestore, '127.0.0.1', 8080);
+    }
+    await setPersistence(auth, browserLocalPersistence);
   runtime = { app, auth, firestore };
   return runtime;
 }

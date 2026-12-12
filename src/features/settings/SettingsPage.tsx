@@ -326,7 +326,7 @@ export function SettingsPage(): React.JSX.Element {
           />
         </div>
         <div className="settings-row">
-          <span className="page-sub">{t('settings.backupNote')}</span>
+          <span className="page-sub">{t('settings.dataShortNote')}</span>
         </div>
       </div>
 

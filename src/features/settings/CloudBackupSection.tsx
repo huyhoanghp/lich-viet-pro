@@ -14,10 +14,16 @@ import {
   listCloudBackups,
   restoreFromCloud,
   uploadBackup,
+  AUTO_BACKUP_ID,
   type CloudBackupMeta,
 } from '../cloud/cloudBackup';
 
 type CloudMessage = { kind: 'ok' | 'err'; key: TranslationKey; detail?: string } | null;
+
+/** Bản auto (ghi đè) nhận diện theo reason hoặc id cố định — bản cũ không reason là manual. */
+function isAutoBackup(b: CloudBackupMeta): boolean {
+  return b.reason === 'auto' || b.id === AUTO_BACKUP_ID;
+}
 
 function fmtTime(iso: string | null, locale: Language): string {
   if (!iso) return '';
@@ -175,6 +181,8 @@ export function CloudBackupSection(): React.JSX.Element {
           {backups.map((b) => (
             <div className="settings-row cloud-backup-row" key={b.id}>
               <span className="cloud-backup-info">
+                <b>{isAutoBackup(b) ? t('settings.cloudRowAuto') : t('settings.cloudRowManual')}</b>
+                {' · '}
                 {fmtTime(b.createdAt, language)} · {fmtBytes(b.sizeBytes)}
               </span>
               <button type="button" className="btn secondary" onClick={() => setPendingRestore(b)}>
