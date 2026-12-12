@@ -7,6 +7,7 @@ import { rtRecordDeleted } from '../realtime/rtSync';
 import { syncGoogleTasks, type TasksSyncResult } from '../sync/tasksSync';
 import { getStoredClientId } from '../sync/syncBridge';
 import { isGoogleConfigured } from '../google/gis';
+import { logActivity } from '../activity/activityLog';
 
 function pad2(n: number): string {
   return `${n}`.padStart(2, '0');
@@ -82,6 +83,12 @@ export function TasksPage(): React.JSX.Element {
     if (window.confirm(t('tasks.deleteConfirm'))) {
       await db.tasks.delete(task.id);
       void rtRecordDeleted('tasks', task.id); // tombstone — máy khác xóa theo (Phase 7)
+      // 8.10: hoàn tác xóa việc = khôi phục đúng bản ghi
+      void logActivity('task', 'delete', task.title, {
+        type: 'restore_records',
+        table: 'tasks',
+        records: [{ ...task }],
+      });
       notifyEventsChanged();
       load();
     }

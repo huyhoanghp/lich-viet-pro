@@ -33,6 +33,7 @@ import { lunar2Solar } from '../../engines/lunar';
 import { enqueueEvent } from '../sync/syncEngine';
 import { scheduleCloudBackup } from '../cloud/cloudBackup';
 import { scheduleRtPush } from '../realtime/rtSync';
+import { logActivity } from '../activity/activityLog';
 
 const REMINDER_WINDOW_DAYS = 60;
 const EVENT_CHANGED_EVENT = 'lichviet:events-changed';
@@ -247,6 +248,11 @@ export async function createEventsBulk(inputs: EventInput[]): Promise<number> {
   for (const ev of rows) {
     if (ev.reminders.length > 0) await materializeReminderJobs(ev);
   }
+  // 8.10: hoàn tác nhập hàng loạt = xóa mềm các bản ghi vừa tạo
+  void logActivity('ics', 'import', `Nhập ${rows.length} sự kiện (.ics)`, {
+    type: 'soft_delete_events',
+    eventIds: rows.map((r) => r.id),
+  });
   notifyEventsChanged();
   return rows.length;
 }
@@ -625,6 +631,13 @@ export async function deleteEvent(
     await db.events.update(eventId, { deleted: true, updatedAt: now, dirty: true });
     await cancelPendingJobsOfEvent(eventId);
     await enqueueEvent('delete', eventId, null);
+    // 8.10: hoàn tác xóa = khôi phục đúng bản ghi trước khi xóa
+    void logActivity('event', 'delete', ev.title, {
+      type: 'restore_records',
+      table: 'events',
+      records: [{ ...ev, deleted: false }],
+      seriesId: null,
+    });
     notifyEventsChanged();
     return;
   }
@@ -658,6 +671,13 @@ export async function deleteEvent(
     await cancelPendingJobsOfEvent(a.id);
     await enqueueEvent('delete', a.id, null);
   }
+  // 8.10: hoàn tác xóa chuỗi = khôi phục anchors + bật lại series
+  void logActivity('event', 'delete', `${ev.title} (chuỗi)`, {
+    type: 'restore_records',
+    table: 'events',
+    records: anchors.map((a) => ({ ...a, deleted: false })),
+    seriesId: ev.seriesId,
+  });
   notifyEventsChanged();
 }
 
@@ -714,6 +734,12 @@ export async function splitOccurrenceFromSeries(
     .filter((j) => j.state === 'pending' && j.fireAt.startsWith(occurrenceDate))
     .delete();
   await enqueueEvent('create', replacementId, null);
+  // 8.10: hoàn tác tách = xóa exception + xóa bản thay thế
+  void logActivity('event', 'split', ev.title, {
+    type: 'delete_exception',
+    exceptionId: exception.id,
+    replacementId,
+  });
   notifyEventsChanged();
   return replacementId;
 }
@@ -765,6 +791,11 @@ export async function duplicateEvent(
   await db.events.put(copy);
   await saveReminderConfigs(copy);
   await enqueueEvent('create', copy.id, null);
+  // 8.10: hoàn tác nhân bản = xóa mềm bản sao
+  void logActivity('event', 'duplicate', copy.title, {
+    type: 'soft_delete_events',
+    eventIds: [copy.id],
+  });
   notifyEventsChanged();
   return copy.id;
 }

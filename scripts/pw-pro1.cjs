@@ -71,7 +71,7 @@ async function createEventUI(p, title) {
   // không trùng → không banner
   await p.locator('.vp-active .fab').click();
   await sleep(300);
-  await p.locator('.sheet input.input').first().fill('Riêng biệt');
+  await p.locator('.sheet input.input').first().fill('Sẽ xóa');
   const sdInput = p.locator('#ev-startdate');
   if (await sdInput.count()) {
     await sdInput.fill('2030-01-01');
@@ -270,6 +270,42 @@ async function createEventUI(p, title) {
   check('PRO-E2E-09d', 'Áp mẫu → form nạp title từ mẫu', titleVal2 === 'Trùng A', `title="${titleVal2}"`);
   await p.locator('.sheet .icon-btn[aria-label="Đóng"]').first().click().catch(() => {});
   await sleep(300);
+
+  // ==== PRO-E2E-10 (8.10): Xóa sự kiện → Hoàn tác khôi phục ====
+  await p.goto(BASE + '#/settings', { waitUntil: 'load' });
+  await p.reload({ waitUntil: 'load' });
+  await sleep(1500);
+  const actRows = await p.locator('.activity-row').count();
+  check('PRO-E2E-10a', 'Settings có mục "Hoạt động & hoàn tác" (đã có log từ các thao tác trước)', actRows >= 1, `rows=${actRows}`);
+  // xóa 1 sự kiện qua detail sheet (tạo 'Sẽ xóa' hôm nay trước)
+  await p.goto(BASE + '#/calendar', { waitUntil: 'load' });
+  await sleep(1200);
+  await p.locator('.vp-active .fab').click();
+  await sleep(400);
+  await p.locator('.sheet input.input').first().fill('Sẽ xóa');
+  await p.locator('.sheet-actions .btn.primary').click();
+  await p.locator('.sheet').first().waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+  await sleep(600);
+  await p.locator('.cal-day.today').first().click();
+  await sleep(700);
+  await p.locator('.event-item', { hasText: 'Sẽ xóa' }).first().click();
+  await sleep(600);
+  await p.locator('.sheet button', { hasText: 'Xóa' }).first().click();
+  await sleep(400);
+  await p.locator('.sheet button', { hasText: 'Xóa' }).last().click();
+  await sleep(1000);
+  const evAfterDel = await idb(p, 'events');
+  check('PRO-E2E-10b', 'Xóa mềm — sự kiện ẩn', !evAfterDel.some((e) => !e.deleted && e.title === 'Sẽ xóa'));
+  // về Settings → bấm Hoàn tác
+  await p.locator('.nav-item', { hasText: 'Cài đặt' }).first().click();
+  await sleep(1200);
+  const undoRow = p.locator('.activity-row', { hasText: 'Sẽ xóa' }).first();
+  const undoBtn = undoRow.locator('button', { hasText: 'Hoàn tác' }).first();
+  check('PRO-E2E-10c', 'Entry xóa "Sẽ xóa" có nút Hoàn tác', await undoBtn.isVisible().catch(() => false));
+  await undoBtn.click();
+  await sleep(1000);
+  const evAfterUndo = await idb(p, 'events');
+  check('PRO-E2E-10d', 'Hoàn tác → sự kiện quay lại (deleted=false)', evAfterUndo.some((e) => !e.deleted && e.title === 'Sẽ xóa'));
 
   await b.close();
   const pass = results.filter((r) => r.pass).length;

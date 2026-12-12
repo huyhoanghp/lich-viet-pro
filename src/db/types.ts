@@ -221,6 +221,23 @@ export interface EventTemplate {
   createdAt: string;
 }
 
+/** 8.10 Lịch sử thao tác + hoàn tác (Phase 8, LOG #041 duyệt). */
+export type ActivityUndo =
+  | { type: 'restore_records'; table: 'events' | 'tasks'; records: unknown[]; seriesId?: string | null }
+  | { type: 'soft_delete_events'; eventIds: string[] }
+  | { type: 'delete_exception'; exceptionId: string; replacementId: string }
+  | { type: 'delete_created'; eventIds: string[] };
+
+export interface ActivityEntry {
+  id: string;
+  kind: 'event' | 'task' | 'ics' | 'template';
+  action: 'create' | 'update' | 'delete' | 'split' | 'duplicate' | 'import';
+  label: string;
+  undo: ActivityUndo | null;
+  createdAt: string;
+  undoneAt: string | null;
+}
+
 export interface GoogleSyncState {
   /** googleCalendarId */
   calendarId: string;

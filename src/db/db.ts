@@ -22,6 +22,7 @@ import {
   type Task,
   type UserProfile,
   type EventTemplate,
+  type ActivityEntry,
 } from './types';
 
 export const CURRENT_SCHEMA_VERSION = 1;
@@ -80,6 +81,7 @@ export class LichVietDB extends Dexie {
   backupHistory!: Table<BackupHistory, string>;
   tasks!: Table<Task, string>;
   eventTemplates!: Table<EventTemplate, string>;
+  activityLog!: Table<ActivityEntry, string>;
   appMetadata!: Table<AppMetadata, string>;
 
   constructor() {
@@ -111,6 +113,10 @@ export class LichVietDB extends Dexie {
     // v2 (8.9): thêm bảng mẫu sự kiện — chỉ thêm store mới, không đụng bảng cũ
     this.version(2).stores({
       eventTemplates: 'id, title, sortOrder',
+    });
+    // v3 (8.10): lịch sử thao tác + hoàn tác
+    this.version(3).stores({
+      activityLog: 'id, createdAt, undoneAt',
     });
   }
 }

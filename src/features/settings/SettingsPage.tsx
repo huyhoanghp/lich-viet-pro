@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, useEffect } from 'react';
 import { useI18n } from '../../i18n';
 import { useSettings } from './SettingsContext';
 import {
@@ -17,6 +17,9 @@ import { GoogleSyncSection } from './GoogleSyncSection';
 import { CloudBackupSection } from './CloudBackupSection';
 import { getEventsBetween, createEventsBulk } from '../events/eventService';
 import { buildIcs, parseIcsEvents, veventToEventInput } from '../ics/ics';
+import { listRecentActivity, performUndo } from '../activity/activityLog';
+import type { ActivityEntry } from '../../db/types';
+import { onEventsChanged } from '../events/eventService';
 
 type Toast = { kind: 'ok' | 'err'; text: string } | null;
 
@@ -409,6 +412,8 @@ export function SettingsPage(): React.JSX.Element {
         </div>
       </div>
 
+      <ActivityLogSection onUndo={(label) => setToast({ kind: 'ok', text: t('activity.undone', { label }) })} />
+
       <div className="section-label">{t('settings.group.about')}</div>
       <div className="card settings-card">
         <div className="settings-row">
@@ -473,6 +478,70 @@ export function SettingsPage(): React.JSX.Element {
           </button>
         </div>
       )}
+    </>
+  );
+}
+
+/* ======================= 8.10 Hoạt động & hoàn tác ======================= */
+
+const ACTION_LABELS: Record<ActivityEntry['action'], string> = {
+  create: 'Tạo',
+  update: 'Sửa',
+  delete: 'Xóa',
+  split: 'Tách',
+  duplicate: 'Nhân bản',
+  import: 'Nhập',
+};
+
+function ActivityLogSection({ onUndo }: { onUndo: (label: string) => void }): React.JSX.Element {
+  const { t } = useI18n();
+  const [entries, setEntries] = useState<ActivityEntry[]>([]);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const load = (): void => {
+    void listRecentActivity(8).then(setEntries);
+  };
+  // AppShell pager giữ mọi trang mounted → nạp lại khi có mutation (log ghi sau notify)
+  useEffect(() => {
+    load();
+    const off = onEventsChanged(() => {
+      setTimeout(load, 800);
+    });
+    return off;
+  }, []);
+
+  const doUndo = async (entry: ActivityEntry): Promise<void> => {
+    if (busyId) return;
+    setBusyId(entry.id);
+    try {
+      const label = await performUndo(entry);
+      if (label) onUndo(label);
+      load();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  if (entries.length === 0) return <></>;
+
+  return (
+    <>
+      <div className="section-label">{t('activity.title')}</div>
+      <div className="card settings-card">
+        {entries.map((e) => (
+          <div className="settings-row activity-row" key={e.id}>
+            <span className={e.undoneAt ? 'activity-undone' : ''}>
+              <b>{ACTION_LABELS[e.action]}</b> {e.label}
+              {e.undoneAt ? ` · ${t('activity.undoneTag')}` : ''}
+            </span>
+            {e.undo && !e.undoneAt && (
+              <button type="button" className="btn secondary" disabled={busyId === e.id} onClick={() => void doUndo(e)}>
+                ↩ {t('activity.undo')}
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
     </>
   );
 }

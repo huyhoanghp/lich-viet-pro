@@ -413,6 +413,10 @@ export const en: Record<keyof typeof vi, string> = {
   'ics.imported': 'Imported {count} events from .ics',
   'ics.noEvents': 'No readable events in the .ics file',
   'ics.importFailed': 'ICS import failed',
+  'activity.title': 'Activity & undo',
+  'activity.undo': 'Undo',
+  'activity.undoneTag': 'undone',
+  'activity.undone': 'Undone: {label}',
 
   'backup.downloaded': 'Backup downloaded',
   'backup.downloadFailed': 'Backup failed',

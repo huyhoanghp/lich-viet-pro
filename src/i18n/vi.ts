@@ -411,6 +411,10 @@ export const vi = {
   'ics.imported': 'Đã nhập {count} sự kiện từ .ics',
   'ics.noEvents': 'File .ics không có sự kiện nào đọc được',
   'ics.importFailed': 'Nhập .ics thất bại',
+  'activity.title': 'Hoạt động & hoàn tác',
+  'activity.undo': 'Hoàn tác',
+  'activity.undoneTag': 'đã hoàn tác',
+  'activity.undone': 'Đã hoàn tác: {label}',
 
   'backup.downloaded': 'Đã tải bản sao lưu',
   'backup.downloadFailed': 'Tạo bản sao lưu thất bại',

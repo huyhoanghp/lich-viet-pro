@@ -13,11 +13,12 @@ describe('Dexie schema v1', () => {
     await db.open();
   });
 
-  it('DB-TEST-01: mở DB v2 với đủ 21 bảng (v2 thêm eventTemplates — 8.9)', () => {
+  it('DB-TEST-01: mở DB v3 với đủ 22 bảng (v2 eventTemplates, v3 activityLog — 8.9/8.10)', () => {
     const tableNames = db.tables.map((t) => t.name).sort();
-    expect(db.verno).toBe(2);
-    expect(tableNames).toHaveLength(21);
+    expect(db.verno).toBe(3);
+    expect(tableNames).toHaveLength(22);
     for (const expected of [
+      'activityLog',
       'appMetadata',
       'backupHistory',
       'calendarSources',

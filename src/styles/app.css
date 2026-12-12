@@ -1114,6 +1114,10 @@ body {
   padding: 0 0.15rem;
 }
 html[data-theme='dark'] .tpl-user .tpl-del { color: #9aa5b4; }
+
+/* 8.10 hoạt động & hoàn tác */
+.activity-row { flex-wrap: wrap; }
+.activity-undone { opacity: 0.55; text-decoration: line-through; }
 .tpl-row { display: flex; flex-direction: column; gap: 0.4rem; }
 .color-dot {
   width: 1.6rem; height: 1.6rem; border-radius: 50%;
