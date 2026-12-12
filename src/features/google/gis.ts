@@ -6,7 +6,7 @@
  */
 
 export const GOOGLE_SCOPES =
-  'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly';
+  'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/tasks';
 
 const GSI_SRC = 'https://accounts.google.com/gsi/client';
 const SS_TOKEN_KEY = 'lvp.gis.token';

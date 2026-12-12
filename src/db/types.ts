@@ -278,6 +278,9 @@ export interface Task {
   reminderAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Google Tasks (8.1, KI-012): id bản ghi bên Google + thời điểm bản Google cập nhật lần cuối */
+  googleTaskId?: string | null;
+  googleUpdatedAt?: string | null;
 }
 
 export interface AppMetadata {

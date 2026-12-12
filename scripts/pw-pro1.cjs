@@ -127,6 +127,19 @@ async function createEventUI(p, title) {
     check('PRO-E2E-03', 'Task → Event', false, 'nút 📅 không thấy');
   }
 
+  // ==== PRO-E2E-04 (8.1): nút Google Tasks + lỗi thân thiện khi chưa cấu hình ====
+  const gBtn = p.locator('.gsync-btn');
+  check('PRO-E2E-04a', 'TasksPage có nút "Google" đồng bộ', await gBtn.isVisible().catch(() => false));
+  await gBtn.click();
+  await sleep(800);
+  const gStatus = await p.locator('.gsync-status').textContent().catch(() => '');
+  check(
+    'PRO-E2E-04b',
+    'Chưa cấu hình Client ID → thông báo thân thiện, không văng',
+    gStatus?.includes('Cài đặt') === true || gStatus?.includes('Settings') === true,
+    `status="${gStatus?.trim().slice(0, 60)}"`,
+  );
+
   await b.close();
   const pass = results.filter((r) => r.pass).length;
   console.log(`\n== P8 PRO-1 E2E: ${pass} pass, ${results.length - pass} fail ==`);

@@ -4,6 +4,9 @@ import type { Task } from '../../db/types';
 import { useI18n } from '../../i18n';
 import { notifyEventsChanged, createEvent } from '../events/eventService';
 import { rtRecordDeleted } from '../realtime/rtSync';
+import { syncGoogleTasks, type TasksSyncResult } from '../sync/tasksSync';
+import { getStoredClientId } from '../sync/syncBridge';
+import { isGoogleConfigured } from '../google/gis';
 
 function pad2(n: number): string {
   return `${n}`.padStart(2, '0');
@@ -21,6 +24,8 @@ export function TasksPage(): React.JSX.Element {
   const [draftDue, setDraftDue] = useState('');
   const [draftPriority, setDraftPriority] = useState<Task['priority']>('medium');
   const [showDone, setShowDone] = useState(false);
+  const [gSyncing, setGSyncing] = useState(false);
+  const [gStatus, setGStatus] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
   const priorityRank = (p: Task['priority']): number => (p === 'high' ? 0 : p === 'medium' ? 1 : 2);
 
@@ -105,6 +110,34 @@ export function TasksPage(): React.JSX.Element {
     load();
   };
 
+  /** 8.1 Google Tasks 2 chiều (KI-012): silent-first; lỗi hiện thân thiện, không văng. */
+  const syncGoogle = async (): Promise<void> => {
+    if (gSyncing) return;
+    setGSyncing(true);
+    setGStatus(null);
+    try {
+      const clientId = await getStoredClientId();
+      if (!isGoogleConfigured(clientId)) {
+        setGStatus({ kind: 'err', text: t('tasks.gNeedClient') });
+        return;
+      }
+      const res: TasksSyncResult = await syncGoogleTasks(false);
+      if (res.errors.length > 0 && res.pulled + res.pushed + res.updated === 0) {
+        setGStatus({ kind: 'err', text: t('tasks.gError', { msg: res.errors[0] }) });
+      } else {
+        setGStatus({
+          kind: 'ok',
+          text: t('tasks.gDone', { pulled: res.pulled, pushed: res.pushed, updated: res.updated }),
+        });
+      }
+      load();
+    } catch (err) {
+      setGStatus({ kind: 'err', text: t('tasks.gError', { msg: err instanceof Error ? err.message : String(err) }) });
+    } finally {
+      setGSyncing(false);
+    }
+  };
+
   const todayKey = isoOf(new Date());
   const groups = useMemo(() => {
     const list = tasks ?? [];
@@ -159,7 +192,21 @@ export function TasksPage(): React.JSX.Element {
       <header className="app-header">
         <div className="app-header-row">
           <div className="page-title">{t('nav.tasks')}</div>
+          <button
+            type="button"
+            className="btn ghost gsync-btn"
+            disabled={gSyncing}
+            aria-label={t('tasks.gSync')}
+            onClick={() => void syncGoogle()}
+          >
+            {gSyncing ? '…' : `⟳ ${t('tasks.gSync')}`}
+          </button>
         </div>
+        {gStatus && (
+          <div className={`gsync-status${gStatus.kind === 'err' ? ' error' : ''}`} role="status">
+            {gStatus.text}
+          </div>
+        )}
       </header>
 
       <div className="card task-compose">
