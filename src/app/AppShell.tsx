@@ -5,6 +5,7 @@ import { AppErrorBoundary } from '../components/ErrorBoundary';
 import { ReloadPrompt } from '../components/ReloadPrompt';
 import { ReminderToasts } from '../components/ReminderToasts';
 import { startReminderScheduler } from '../features/reminders/reminderEngine';
+import { startRtSync } from '../features/realtime/rtSync';
 import { installAutoSync, syncOnAppStart } from '../features/sync/syncBridge';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { CalendarPage } from '../features/calendar/CalendarPage';
@@ -151,6 +152,9 @@ export function AppShell(): React.JSX.Element {
     const run = (): void => {
       void syncOnAppStart().catch(() => {
         // offline/token hết hạn: bỏ qua — ND bấm "Đồng bộ ngay" khi cần
+      });
+      void startRtSync().catch(() => {
+        // sync đa thiết bị Phase 7: lỗi im lặng, retry nội bộ
       });
     };
     if (!cancelled && navigator.onLine) run();

@@ -17,6 +17,7 @@ import {
   AUTO_BACKUP_ID,
   type CloudBackupMeta,
 } from '../cloud/cloudBackup';
+import { pushNow, getRtStatus, startRtSync, subscribeRtStatus, type RtState } from '../realtime/rtSync';
 
 type CloudMessage = { kind: 'ok' | 'err'; key: TranslationKey; detail?: string } | null;
 
@@ -48,6 +49,16 @@ export function CloudBackupSection(): React.JSX.Element {
   const [msg, setMsg] = useState<CloudMessage>(null);
   const [pendingRestore, setPendingRestore] = useState<CloudBackupMeta | null>(null);
   const [restoring, setRestoring] = useState(false);
+  const [rtState, setRtState] = useState<RtState>(getRtStatus().state);
+  const [rtBusy, setRtBusy] = useState(false);
+
+  useEffect(
+    () =>
+      subscribeRtStatus((s) => {
+        setRtState(s.state);
+      }),
+    [],
+  );
 
   const refresh = useCallback(async (): Promise<void> => {
     const s = await db.settings.get('app');
@@ -72,6 +83,7 @@ export function CloudBackupSection(): React.JSX.Element {
     setBusy(false);
     if (res.ok) {
       setMsg({ kind: 'ok', key: 'settings.cloudSignedIn' });
+      void startRtSync(); // Phase 7: bật sync đa thiết bị ngay sau đăng nhập
     } else {
       setMsg({ kind: 'err', key: 'settings.cloudSignInFailed', detail: res.error });
     }
@@ -172,6 +184,35 @@ export function CloudBackupSection(): React.JSX.Element {
           </>
         )}
       </div>
+
+      {account && (
+        <div className="settings-row">
+          <span className="row-label">
+            {t('settings.rtTitle')}
+            <small>{t('settings.rtHint')}</small>
+          </span>
+          <span style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+            <span className={`pill ${rtState === 'on' ? 'on' : rtState === 'error' ? 'off' : 'off'}`}>
+              {rtState === 'on' ? t('settings.rtOn') : rtState === 'connecting' ? t('settings.rtConnecting') : rtState === 'error' ? t('settings.rtError') : t('settings.rtOff')}
+            </span>
+            <button
+              type="button"
+              className="btn secondary"
+              disabled={rtBusy}
+              aria-label={t('settings.rtSyncNow')}
+              onClick={() => {
+                setRtBusy(true);
+                void startRtSync()
+                  .then(() => pushNow()) // luôn push — không phụ thuộc timer treo
+                  .catch(() => {})
+                  .finally(() => setRtBusy(false));
+              }}
+            >
+              ↻
+            </button>
+          </span>
+        </div>
+      )}
 
       {account && backups.length > 0 && (
         <>

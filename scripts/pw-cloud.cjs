@@ -70,7 +70,7 @@ async function configureAndSignIn(page) {
   await popup.locator('button:has-text("Sign in with Google")').first().click();
   await popup.waitForEvent('close', { timeout: 15000 }).catch(() => {});
   await page.waitForTimeout(2500);
-  const pill = await page.locator('.cloud-backup .pill').textContent();
+  const pill = await page.locator('.cloud-status-row .pill').first().textContent();
   check('CLD-E2E-03', 'Đăng nhập Google (emulator) → pill hiện email', pill?.includes(EMAIL) === true, `pill="${pill?.trim()}"`);
 }
 

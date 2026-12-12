@@ -10,6 +10,7 @@ import {
 import { DEFAULT_SETTINGS, db } from '../../db/db';
 import type { AppSettings } from '../../db/types';
 import { scheduleCloudBackup } from '../cloud/cloudBackup';
+import { scheduleRtPush } from '../realtime/rtSync';
 import type { SettingsPatch } from './types';
 
 /**
@@ -89,6 +90,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       await db.settings.put(updated);
       setSettings(updated);
       scheduleCloudBackup();
+      scheduleRtPush(); // Phase 7: push cài đặt đa thiết bị
     },
     [settings],
   );

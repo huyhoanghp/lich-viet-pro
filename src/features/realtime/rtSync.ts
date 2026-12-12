@@ -1,0 +1,346 @@
+/**
+ * RT Sync — đồng bộ đa thiết bị REALTIME qua Firestore (Phase 7, LOG #041
+ * duyệt — Phương án A: Firestore từng bản ghi, ADR-008).
+ *
+ * Nguyên tắc:
+ * - Firestore là KÊNH truyền (transport), IndexedDB vẫn là nguồn hiển thị (B-3).
+ * - Path: users/{uid}/rt/{table}/{id} — doc = { p: payload, u: updatedAt, d: tombstone }.
+ * - Last-write-wins theo chuỗi updatedAt (ISO) — máy nào sửa sau thắng (đã duyệt).
+ * - PUSH: debounce sau notifyEventsChanged/updateSettings — quét bảng local so
+ *   signature (updatedAt) với cache; khác mới ghi Firestore (không push mù).
+ * - APPLY: onSnapshot docChanges — doc.u MỚI HƠN cache mới ghi vào Dexie →
+ *   sau ghi cập nhật cache đúng signature đó → push quét lại sẽ bỏ qua
+ *   (chống vòng lặp A→B→A). Tombstone task (d=1) → xóa local; xóa cục bộ
+ *   task (hard delete) → rtRecordDeleted() ghi tombstone lên cloud.
+ * - Phạm vi sync (bằng chứng điều tra LOG #041): events, eventSeries
+ *   (rule âm nằm trong series.rule), eventExceptions, tasks, settings.
+ *   KHÔNG sync: lunarRules (bảng trống — chỉ seed), categories (chỉ seed
+ *   mặc định giống nhau, chưa có CRUD), occurrences/jobs/mappings/queue
+ *   (device-local, tạo lại từ engine).
+ * - Auto backup cloud (cloudBackup) KHÔNG đụng — hai hệ chạy song song.
+ */
+
+import { db } from '../../db/db';
+import type { AppSettings, CalendarEvent, EventException, EventSeries, Task } from '../../db/types';
+import { getCloudAccount } from '../cloud/cloudAuth';
+import { getFirebaseRuntime } from '../cloud/firebase';
+
+export type RtTable = 'events' | 'series' | 'exceptions' | 'tasks' | 'settings';
+export const RT_SETTINGS_ID = 'app';
+
+/**
+ * Firestore collection path BẮT BUỘC lẻ số segment — dùng `rt_{table}`
+ * (3 segment: users/{uid}/rt_events) thay vì lồng `rt/{table}` (4 — invalid).
+ */
+export function rtCollectionName(table: RtTable): string {
+  return `rt_${table}`;
+}
+
+/** Debounce push sau mutation. */
+const PUSH_DEBOUNCE_MS = 2000;
+/** Retry listener khi lỗi (mất mạng / quota). */
+const LISTENER_RETRY_MS = 10_000;
+
+export type RtState = 'off' | 'connecting' | 'on' | 'error';
+
+export interface RtDoc {
+  p: unknown;
+  u: string;
+  d?: number;
+}
+
+interface RtStatus {
+  state: RtState;
+  lastPushAt: string | null;
+  lastApplyAt: string | null;
+  error: string | null;
+}
+
+let status: RtStatus = { state: 'off', lastPushAt: null, lastApplyAt: null, error: null };
+const statusSubs = new Set<(s: RtStatus) => void>();
+
+/** signature đã biết của từng record (table → id → updatedAt). Trống = cloud có gì nhận nấy lúc init. */
+const sigCache = new Map<RtTable, Map<string, string>>();
+function sigOf(table: RtTable, id: string): string | undefined {
+  return sigCache.get(table)?.get(id);
+}
+function sigSet(table: RtTable, id: string, u: string): void {
+  let m = sigCache.get(table);
+  if (!m) {
+    m = new Map();
+    sigCache.set(table, m);
+  }
+  m.set(id, u);
+}
+
+function setStatus(patch: Partial<RtStatus>): void {
+  if (patch.error) console.warn('[rt-sync]', patch.error);
+  status = { ...status, ...patch };
+  for (const sub of statusSubs) sub(status);
+}
+
+export function getRtStatus(): RtStatus {
+  return status;
+}
+
+export function subscribeRtStatus(sub: (s: RtStatus) => void): () => void {
+  statusSubs.add(sub);
+  return () => statusSubs.delete(sub);
+}
+
+/* ---------- Mapper thuần (unit test được) ---------- */
+
+/** Chuỗi updatedAt dùng so sánh last-write-wins; thiếu → fallback createdAt → ''. */
+export function rtSignatureOf(record: { updatedAt?: string | null; createdAt?: string | null }): string {
+  return record.updatedAt ?? record.createdAt ?? '';
+}
+
+/** So sánh chuỗi ISO: đích đến có "mới hơn" không (chuỗi ISO cùng múi format so được). */
+export function isNewer(remoteU: string, knownSig: string | undefined): boolean {
+  if (knownSig === undefined) return true; // chưa biết → nhận (init snapshot)
+  return remoteU > knownSig;
+}
+
+export function toRtDoc(record: unknown, u: string, deleted = false): RtDoc {
+  return { p: record, u, d: deleted ? 1 : 0 };
+}
+
+/* ---------- Firestore ops ---------- */
+
+let unsubscribeFns: Array<() => void> = [];
+let pushTimer: ReturnType<typeof setTimeout> | null = null;
+let listenerRetryTimer: ReturnType<typeof setTimeout> | null = null;
+let currentUid: string | null = null;
+let starting = false;
+
+/** Ghi tombstone khi xóa CỨNG bản ghi local (task) — máy khác biết mà xóa theo. */
+export async function rtRecordDeleted(table: Exclude<RtTable, 'settings'>, id: string): Promise<void> {
+  if (typeof window === 'undefined') return;
+  try {
+    const account = await getCloudAccount();
+    if (!account) return;
+    const { firestore } = await getFirebaseRuntime();
+    const { doc, setDoc } = await import('firebase/firestore');
+    const u = new Date().toISOString();
+    await setDoc(
+      doc(firestore as never, 'users', account.uid, rtCollectionName(table), id) as never,
+      toRtDoc(null, u, true),
+    );
+    sigSet(table, id, u);
+    void pushNow();
+  } catch {
+    /* im lặng — tombstone sẽ thử lại ở lần push kế */
+  }
+}
+
+async function pushTableRecords(table: 'events' | 'series' | 'exceptions' | 'tasks'): Promise<void> {
+  const account = await getCloudAccount();
+  if (!account) return;
+  const { firestore } = await getFirebaseRuntime();
+  const { doc, writeBatch } = await import('firebase/firestore');
+
+  const getRecords: Record<typeof table, () => Promise<Array<CalendarEvent | EventSeries | EventException | Task>>> = {
+    events: () => db.events.toArray(),
+    series: () => db.eventSeries.toArray(),
+    exceptions: () => db.eventExceptions.toArray(),
+    tasks: () => db.tasks.toArray(),
+  };
+  const records = await getRecords[table]();
+  const dirty = records.filter((r) => {
+    const u = rtSignatureOf(r);
+    if (!u) return false;
+    return sigOf(table, r.id) !== u;
+  });
+  if (dirty.length === 0) return;
+
+  const batch = writeBatch(firestore as never);
+  for (const r of dirty.slice(0, 450)) {
+    // trần batch 500 ops — slice an toàn
+    const u = rtSignatureOf(r);
+    const ref = doc(firestore as never, 'users', account.uid, rtCollectionName(table), r.id);
+    batch.set(ref as never, toRtDoc(r, u) as never);
+    sigSet(table, r.id, u);
+  }
+  await batch.commit();
+  setStatus({ lastPushAt: new Date().toISOString() });
+}
+
+async function pushSettings(): Promise<void> {
+  const account = await getCloudAccount();
+  if (!account) return;
+  const { firestore } = await getFirebaseRuntime();
+  const { doc, setDoc } = await import('firebase/firestore');
+  const s = await db.settings.get('app');
+  if (!s) return;
+  if (sigOf('settings', RT_SETTINGS_ID) === s.updatedAt) return;
+  const ref = doc(firestore as never, 'users', account.uid, rtCollectionName('settings'), RT_SETTINGS_ID);
+  await setDoc(ref as never, toRtDoc(s, s.updatedAt) as never);
+  sigSet('settings', RT_SETTINGS_ID, s.updatedAt);
+  setStatus({ lastPushAt: new Date().toISOString() });
+}
+
+/** Push ngay toàn bộ thay đổi (được debounce gọi / nút "Đồng bộ ngay" / E2E). */
+export async function pushNow(): Promise<void> {
+  if (typeof window === 'undefined') return;
+  try {
+    const account = await getCloudAccount();
+    if (!account) return;
+    await pushTableRecords('events');
+    await pushTableRecords('series');
+    await pushTableRecords('exceptions');
+    await pushTableRecords('tasks');
+    await pushSettings();
+    if (status.state === 'error' || status.state === 'connecting') setStatus({ state: 'on', error: null });
+  } catch (err) {
+    setStatus({ state: 'error', error: err instanceof Error ? err.message : String(err) });
+  }
+}
+
+/** Debounce sau mutation — an toàn gọi bất kỳ đâu. */
+export function scheduleRtPush(): void {
+  if (typeof window === 'undefined') return;
+  if (pushTimer) clearTimeout(pushTimer);
+  pushTimer = setTimeout(() => {
+    pushTimer = null;
+    void pushNow();
+  }, PUSH_DEBOUNCE_MS);
+}
+
+/* ---------- Apply remote ---------- */
+
+async function applyRecord(table: RtTable, id: string, d: RtDoc): Promise<void> {
+  switch (table) {
+    case 'events':
+      await db.events.put(d.p as CalendarEvent);
+      return;
+    case 'series':
+      await db.eventSeries.put(d.p as EventSeries);
+      return;
+    case 'exceptions': {
+      const rec = d.p as EventException;
+      await db.eventExceptions.put({ ...rec, updatedAt: rec.updatedAt ?? d.u });
+      return;
+    }
+    case 'tasks':
+      if (d.d === 1) await db.tasks.delete(id);
+      else await db.tasks.put(d.p as Task);
+      return;
+    case 'settings':
+      await db.settings.put(d.p as AppSettings);
+      return;
+  }
+}
+
+async function handleDocChange(table: RtTable, id: string, d: RtDoc): Promise<void> {
+  const known = sigOf(table, id);
+  if (!isNewer(d.u, known)) return; // cũ hơn hoặc đã biết → bỏ qua (chống vòng lặp)
+  await applyRecord(table, id, d);
+  sigSet(table, id, d.u);
+  setStatus({ lastApplyAt: new Date().toISOString() });
+  // refresh UI — notifyEventsChanged cũng schedule push + cloud backup,
+  // cả hai đều bỏ qua vì signature đã khớp cache (chống vòng lặp).
+  if (table !== 'settings') {
+    const { notifyEventsChanged } = await import('../events/eventService');
+    notifyEventsChanged();
+  }
+}
+
+/* ---------- Lifecycle ---------- */
+
+async function openListeners(uid: string): Promise<void> {
+  const { firestore } = await getFirebaseRuntime();
+  const { collection, doc, onSnapshot } = await import('firebase/firestore');
+
+  const tables: Array<Exclude<RtTable, 'settings'>> = ['events', 'series', 'exceptions', 'tasks'];
+  for (const table of tables) {
+    const colRef = collection(firestore as never, 'users', uid, rtCollectionName(table));
+    const unsub = onSnapshot(colRef as never, (snap) => {
+      void (async () => {
+        const q = snap as unknown as { docChanges(): Array<{ doc: { id: string; data(): unknown } }> };
+        for (const ch of q.docChanges()) {
+          const d = ch.doc.data() as RtDoc;
+          await handleDocChange(table, ch.doc.id, d);
+        }
+        if (status.state !== 'on') setStatus({ state: 'on', error: null });
+      })();
+    }, (err) => {
+      setStatus({ state: 'error', error: err.message });
+      scheduleListenerRetry();
+    });
+    unsubscribeFns.push(unsub);
+  }
+
+  const settingsRef = doc(firestore as never, 'users', uid, rtCollectionName('settings'), RT_SETTINGS_ID);
+  const unsubSettings = onSnapshot(settingsRef as never, (snap) => {
+    void (async () => {
+      if (!snap.exists()) return;
+      const d = snap.data() as RtDoc;
+      await handleDocChange('settings', RT_SETTINGS_ID, d);
+    })();
+    }, (err) => {
+      setStatus({ state: 'error', error: err.message });
+      scheduleListenerRetry();
+    });
+    unsubscribeFns.push(unsubSettings);
+}
+
+function scheduleListenerRetry(): void {
+  if (listenerRetryTimer) return;
+  listenerRetryTimer = setTimeout(() => {
+    listenerRetryTimer = null;
+    void startRtSync();
+  }, LISTENER_RETRY_MS);
+}
+
+/**
+ * Mở sync đa thiết bị (idempotent). Gọi khi: mở app (đã đăng nhập),
+ * đăng nhập cloud thành công, đổi mạng/online trở lại.
+ */
+export async function startRtSync(): Promise<void> {
+  if (typeof window === 'undefined' || starting) return;
+  starting = true;
+  try {
+    const account = await getCloudAccount();
+    if (!account) {
+      setStatus({ state: 'off' });
+      return;
+    }
+    if (currentUid === account.uid && unsubscribeFns.length > 0) return; // đang chạy
+    stopRtSync();
+    currentUid = account.uid;
+    setStatus({ state: 'connecting', error: null });
+    await openListeners(account.uid);
+    await pushNow(); // đẩy những gì thay đổi khi offline / trước đó
+  } catch (err) {
+    setStatus({ state: 'error', error: err instanceof Error ? err.message : String(err) });
+    scheduleListenerRetry();
+  } finally {
+    starting = false;
+  }
+}
+
+export function stopRtSync(): void {
+  for (const unsub of unsubscribeFns) {
+    try {
+      unsub();
+    } catch {
+      /* đã unsub */
+    }
+  }
+  unsubscribeFns = [];
+  currentUid = null;
+  if (pushTimer) {
+    clearTimeout(pushTimer);
+    pushTimer = null;
+  }
+  setStatus({ state: 'off' });
+}
+
+/** Flush push đang treo (E2E/test). */
+export async function flushRtPush(): Promise<void> {
+  if (pushTimer) {
+    clearTimeout(pushTimer);
+    pushTimer = null;
+    await pushNow();
+  }
+}

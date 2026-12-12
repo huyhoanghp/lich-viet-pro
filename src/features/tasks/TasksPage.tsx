@@ -3,6 +3,7 @@ import { db } from '../../db/db';
 import type { Task } from '../../db/types';
 import { useI18n } from '../../i18n';
 import { notifyEventsChanged } from '../events/eventService';
+import { rtRecordDeleted } from '../realtime/rtSync';
 
 function pad2(n: number): string {
   return `${n}`.padStart(2, '0');
@@ -75,6 +76,7 @@ export function TasksPage(): React.JSX.Element {
   const remove = async (task: Task): Promise<void> => {
     if (window.confirm(t('tasks.deleteConfirm'))) {
       await db.tasks.delete(task.id);
+      void rtRecordDeleted('tasks', task.id); // tombstone — máy khác xóa theo (Phase 7)
       notifyEventsChanged();
       load();
     }

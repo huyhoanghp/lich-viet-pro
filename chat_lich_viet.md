@@ -1141,6 +1141,24 @@ ND duyệt PA1 (Agent vận hành console qua CDP theo ủy quyền, Chrome prof
 
 **Trạng thái:** COMPLETED — chờ ND nghiệm thu (0.11.1) + duyệt kế hoạch Phase 7–9.
 
+### PHASE 7 — ĐA THIẾT BỊ REALTIME (v0.12.0, LOG #041 duyệt)
+
+**Mục tiêu:** Dữ liệu (sự kiện, chuỗi, exceptions, việc, cài đặt) cập nhật NGAY giữa các thiết bị cùng tài khoản — không còn "khôi phục bằng tay qua backup" (cam kết Phương án A từ LOG #037).
+
+**Công việc đã thực hiện (ADR-008):**
+- `src/features/realtime/rtSync.ts` (MỚI): push debounce 2s sau `notifyEventsChanged`/`updateSettings` — quét 5 bảng local so signature `updatedAt` với cache, chỉ ghi record đổi (batch ≤450); apply qua `onSnapshot` 5 listeners (`users/{uid}/rt_{table}`) — chỉ nhận doc MỚI HƠN cache (last-write-wins); tombstone xóa cứng task; chống vòng lặp bằng signature cache (bằng chứng RT-E2E-07: 1 sự kiện = 1 doc sau khi 2 thiết bị cùng nhận-push); nút "Đồng bộ ngay" gọi `pushNow()` trực tiếp (bản đầu chỉ flush timer rỗng — phát hiện qua E2E 02/03).
+- Kích hoạt: AppShell startup/online + sau đăng nhập cloud thành công (CloudBackupSection); `scheduleRtPush` cắm vào `notifyEventsChanged` (eventService) + `updateSettings` (SettingsContext); `rtRecordDeleted('tasks')` trong TasksPage.remove; `EventException.updatedAt` mới (3 mutator set — schema không nâng version, cột không index).
+- UI: hàng "Đồng bộ đa thiết bị" trong Cài đặt — pill trạng thái (Đang hoạt động/Đang kết nối/Lỗi/Tắt) + nút ↻ đồng bộ ngay; i18n VI/EN.
+
+**Lỗi phát hiện & sửa nhờ E2E (bằng chứng, không suy đoán):**
+1. `Invalid collection reference` — Firestore bắt path collection lẻ segment: `users/{uid}/rt/{table}` (4) INVALID → đổi `users/{uid}/rt_{table}` (3) — bắt qua console RT probe.
+2. Nút "Đồng bộ ngay" bản đầu chỉ `flushRtPush()` (timer rỗng → không làm gì) — sửa gọi `pushNow()` trực tiếp — bắt qua E2E 02/03 (cloud u không đổi dù A sửa).
+3. pw-cloud locator `.pill` khớp 2 phần tử sau khi thêm pill RT — thu hẹp `.cloud-status-row .pill` (đồng bộ E2E cũ trong cùng commit — B-14).
+
+**Kiểm thử:** unit **130/130** (+3 RT-01..03 mapper); E2E tổng **132 PASS** = 93 regression chính + cloud 12/12 + **RT 7/7 mới** (A tạo → B nhận REALTIME 1.6s; A sửa/xóa → B nhận; B tạo/xóa task → A nhận; settings sync; chống vòng lặp 1 doc) + T61 6 + S62 7 + S64/65 7; tsc/eslint/i18n/build PASS.
+
+**Trạng thái:** COMPLETED — deploy #25, chờ ND nghiệm thu đa thiết bị (mở app trên 2 thiết bị cùng tài khoản Google).
+
 ## 6. Nhật ký quyết định kỹ thuật (ADR)
 
 ### ADR-001 — Tech stack: React 19 + TypeScript + Vite + Dexie
@@ -1186,6 +1204,16 @@ ND duyệt PA1 (Agent vận hành console qua CDP theo ủy quyền, Chrome prof
 - **Lựa chọn:** (b) — `PickerSheet`/`PickerButton` component dùng chung cho mọi dropdown; MonthView dùng chip sự kiện (≤2 + "+N"); SelectedDayPanel dưới lưới; vuốt dọc Tháng↔Tuần qua `useSwipe` (ngưỡng dọc 70px, ưu tiên trục lớn hơn).
 - **Lý do:** Đồng nhất 100% giữa thiết bị, touch target ≥44px, hỗ trợ danh sách dài có hint; chi tái sử dụng cho Phase 4 (chọn calendar Google, chọn phạm vi sync).
 - **Tác động:** Vùng chạm ô tháng nhỏ hơn do chip chiếm chỗ; chạm chip mở chi tiết sự kiện, chạm phần còn lại của ô vẫn chọn ngày. Panel chỉ có ở view Tháng (Day view đã có danh sách riêng).
+
+### ADR-008 — RT Sync đa thiết bị: Firestore per-record last-write-wins (Phase 7)
+- **Ngày:** 2026-12-12 · **Trạng thái:** APPROVED (ND duyệt LOG #041)
+- **Vấn đề:** Backup/restore chỉ khôi phục bằng tay; ND cần dữ liệu cập nhật NGAY giữa các thiết bị (cam kết "B trước → A sau" từ LOG #037).
+- **Phương án:** (a) Firestore per-record realtime onSnapshot; (b) polling toàn bộ; (c) Google Calendar làm nguồn chung.
+- **Lựa chọn:** (a) — `users/{uid}/rt_{table}/{id}` (path lẻ segment — `rt/{table}` 4 segment INVALID, phát hiện qua E2E), doc = `{ p: payload, u: updatedAt, d: tombstone }`; last-write-wins theo chuỗi updatedAt.
+- **Phạm vi sync:** events, eventSeries (rule âm nằm trong series.rule), eventExceptions, tasks, settings. KHÔNG sync: lunarRules (bảng trống — rule âm trong series.rule), categories (chỉ seed mặc định giống nhau, chưa CRUD), occurrences/jobs/mappings/queue/backupHistory (device-local, tạo lại từ engine).
+- **Chống vòng lặp:** signature cache (updatedAt) — apply remote cập nhật cache = chính doc đó → push quét lại bỏ qua (RT-E2E-07: 1 sự kiện = 1 doc dù 2 thiết bị nhận-push).
+- **Tombstone:** xóa cứng task phải qua `rtRecordDeleted()` (TasksPage gọi); xóa trực tiếp IndexedDB KHÔNG sinh tombstone (trung thực — mọi mutator phải gọi).
+- **Tác động:** Firestore reads tăng (listeners 5 collection); Spark đủ dùng cá nhân; cloudBackup độc lập song song.
 
 ## 7. Báo cáo kiểm thử
 
@@ -1723,6 +1751,14 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | URL | https://huyhoanghp.github.io/lich-viet-pro/ |
 | Xác minh live | 6/6: version 0.11.1 ✓, Cài đặt có note mới ✓, trang chủ hết badge + note cũ ✓, dashboard render bình thường ✓ (p74-live-24) |
 
+### Deploy #25 — 2026-12-12 (Phase 7 — đa thiết bị realtime — v0.12.0)
+
+| Hạng mục | Giá trị |
+|---|---|
+| Commit | (git log — v0.12.0) feat(phase7): realtime multi-device sync via Firestore per-record + tombstone + anti-loop + RT status UI |
+| URL | https://huyhoanghp.github.io/lich-viet-pro/ |
+| Kiểm chứng | unit 130/130 + E2E 132 PASS (RT 7/7: A tạo→B nhận 1.6s, tombstone, settings, anti-loop 1 doc) |
+
 ### Bảng tổng hợp phiên bản ↔ commit ↔ deploy (yêu cầu ND LOG #035: .md thiếu thông tin phiên bản/deploy/git)
 
 | Version | Phase | Deploy # | Commit | Ngày | Xác minh live |
@@ -1745,6 +1781,7 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | 0.10.1 | Phase 5 console | #21 | `3339af7` | 2026-12-11 | bundle DFKXT87l |
 | 0.11.0 | Phase 6 (5 lỗi + audit) | #22 | `928dcfc` | 2026-12-12 | bundle Cqq1KWyh — live 6/6 |
 | 0.11.1 | Phase 6.1 (trang chủ + backup gọn) | #24 | `969e2e3` | 2026-12-12 | live 6/6 — p74-live-24 |
+| 0.12.0 | Phase 7 (realtime đa thiết bị) | #25 | (git log) | 2026-12-12 | unit 130 + E2E 132 (RT 7/7) |
 
 ## 9. Known Issues
 
@@ -1766,9 +1803,9 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 
 ## 10. Working Checkpoint
 
-- **Phase hiện tại:** **PHASE 6.1 (LOG #040 — dọn trang chủ + backup đám mây gọn) — COMPLETED, chờ ND nghiệm thu (0.11.1)**: (1) trang chủ hết chữ thừa lỗi thời — note ngắn gọn chuyển về Cài đặt → "Dữ liệu"; (2) backup đám mây thiết kế lại "1 bản tự động + 5 bản lưu tay": auto GHI ĐÈ `backups/auto` (số bản không tăng khi ND thêm/sửa sự kiện — nội dung không đổi thì bỏ qua), manual = snapshot riêng prune ≤5, nhãn "Tự động"/"Lưu tay" trong danh sách; (3) fix bug ẩn: reload xong Cài đặt hiện "Chưa đăng nhập" + danh sách trống (getCloudAccount đọc currentUser khi Auth chưa khôi phục session — giờ đợi onAuthStateChanged); E2E cloud 9→12 kịch bản — xác minh bằng REST đọc Firestore emulator: doc auto duy nhất, đúng 5 manual.
-- **Việc đã hoàn thành:** Phase 1–3.6 ACCEPTED; Phase 4 COMPLETED + LIVE TEST 9/9 (LOG #014); Phase 4.1 (LOG #016); Phase 4.2 (LOG #020 — silent re-auth, autoUpdate, scroll-gate, snooze fireAt); Phase 4.3 (LOG #022 — minmax(0,1fr) + Lịch cao cố định); Phase 4.4 (LOG #026 — tab-swipe JS, panel 42%, header 2 hàng); Phase 4.5 (LOG #028 — bỏ LOCK_PX, detectSwipe); Phase 4.6 (LOG #030 — force-check SW, TouchDiagnostic); Phase 4.8 (LOG #032 — ViewPager native); Phase 4.9 (LOG #034 — positionPager + WATCHDOG + logger toàn cục); Phase 4.10 (LOG #035 — flex-shrink:0 + cal-swipe-zone + bảng version/deploy); Phase 4.11 (LOG #036 — bỏ TouchDiagnostic + dãn hàng lưới + strip full); **Phase 5.1–5.3 (LOG #037 — Firebase cloud backup + E2E emulator 9/9)**; **Phase 5 console + verify thật (LOG #038 — lich-viet-pro-517123, verify máy hỏng OK)**; **Phase 6 (LOG #039 — 5 lỗi + audit, 121 unit + 115 E2E PASS)**; **Phase 6.1 (LOG #040 — trang chủ + backup gọn + session reload, 124 unit + 125 E2E PASS)**.
-- **Việc đang thực hiện:** Chờ ND nghiệm thu 0.11.1 + DUYỆT KẾ HOẠCH Phase 7–9 (LOG #041 đã trình 8 chức năng PRO mới 8.6–8.13 — chờ duyệt).
+- **Phase hiện tại:** **PHASE 7 — ĐA THIẾT BỊ REALTIME (v0.12.0) — COMPLETED, chờ ND nghiệm thu 2 thiết bị** (ADR-008 + §5 Phase 7): Firestore per-record `rt_{table}` last-write-wins, push debounce 2s + nút "Đồng bộ ngay", tombstone task, chống vòng lặp signature, UI pill trạng thái trong Cài đặt; E2E RT 7/7 (A→B <2s); regression 132 PASS. ND nghiệm thu: mở app 2 thiết bị cùng tài khoản Google → tạo/sửa/xóa ở máy này, máy kia thấy ngay.
+- **Việc đã hoàn thành:** Phase 1–3.6 ACCEPTED; Phase 4 COMPLETED + LIVE TEST 9/9 (LOG #014); Phase 4.1 (LOG #016); Phase 4.2 (LOG #020 — silent re-auth, autoUpdate, scroll-gate, snooze fireAt); Phase 4.3 (LOG #022 — minmax(0,1fr) + Lịch cao cố định); Phase 4.4 (LOG #026 — tab-swipe JS, panel 42%, header 2 hàng); Phase 4.5 (LOG #028 — bỏ LOCK_PX, detectSwipe); Phase 4.6 (LOG #030 — force-check SW, TouchDiagnostic); Phase 4.8 (LOG #032 — ViewPager native); Phase 4.9 (LOG #034 — positionPager + WATCHDOG + logger toàn cục); Phase 4.10 (LOG #035 — flex-shrink:0 + cal-swipe-zone + bảng version/deploy); Phase 4.11 (LOG #036 — bỏ TouchDiagnostic + dãn hàng lưới + strip full); **Phase 5.1–5.3 (LOG #037 — Firebase cloud backup + E2E emulator 9/9)**; **Phase 5 console + verify thật (LOG #038 — lich-viet-pro-517123, verify máy hỏng OK)**; **Phase 6 (LOG #039 — 5 lỗi + audit, 121 unit + 115 E2E PASS)**; **Phase 6.1 (LOG #040 — trang chủ + backup gọn + session reload, 124 unit + 125 E2E PASS)**; **Phase 7 (LOG #041 duyệt — realtime đa thiết bị, 130 unit + 132 E2E PASS)**.
+- **Việc đang thực hiện:** Kế hoạch Phase 7–9 ĐÃ ĐƯỢC ND DUYỆT (LOG #041/#042) — Phase 7 xong; **tiếp theo: Phase 8 nhóm 1** (8.6 Nhân bản, 8.7 Phát hiện trùng, 8.8 Task→Event, 8.1 Google Tasks, 8.2 Split series) → nhóm 2 (8.4/8.5/8.3/8.9/8.10/8.11) → nhóm 3 (8.12/8.13) → Phase 9 QA 1.0. Tự động toàn trình, mỗi mục unit + E2E + live rồi mới chuyển mục.
 - **Việc chưa thực hiện:** KI-011 (GIS timeout — một phần cải thiện qua hint), KI-012 (Google Tasks), KI-006 (split series), Phương án A (Firestore từng bản ghi realtime), Phase 7 (QA release) — tất cả đã xếp vào kế hoạch Phase 7–9.
 - **KẾ HOẠCH DÀI HẠN ĐỀ XUẤT (LOG #040-3 — chờ ND duyệt):**
   - **PHASE 7 — ĐA THIẾT BỊ REALTIME (Phương án A — giá trị lớn nhất, cam kết từ LOG #037 phương án C "B trước → A sau"):** dữ liệu sync NGAY giữa các thiết bị qua Firestore `onSnapshot` từng bản ghi (`users/{uid}/events/{id}`, settings, tasks) thay vì chỉ backup/restore. Công việc: (7.1) ADR + schema mapper DB↔Firestore + tombstone `deleted` + `updatedAt` last-write-wins; (7.2) sync engine realtime (listen khi online+đã đăng nhập + push queue song song Google sync, chống vòng lặp); (7.3) UI trạng thái "Đã đồng bộ đa thiết bị" + nút sync thủ công; (7.4) E2E emulator 2 browser context (thay đổi A → B thấy trong <2s); (7.5) verify thật 2 thiết bị của ND. Chi phí: Spark đủ dùng cá nhân (50k reads/20k writes/ngày). Ước tính ~2–3 phiên.
@@ -1809,4 +1846,5 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | 0.10.1 | 2026-12-11 | **Phase 5 — cấu hình console + verify THẬT (LOG #038):** ND duyệt PA1 — Agent vận hành Firebase console qua CDP (Chrome profile như LOG #014): import GCP project "Lich Viet Pro" → **lich-viet-pro-517123** (Spark $0); Web app "Lich Viet Pro Web" + **config bake vào app** (thông tin công khai — bảo mật do rules; điện thoại ND không cần dán config); Auth Google **Enabled** + authorized domain `huyhoanghp.github.io`; Firestore **(default) production — asia-southeast1 (Singapore)**; rules `users/{uid}/...` per-user publish (bug tự phát hiện: typing không vào editor CodeMirror → backup thật lỗi "Missing or insufficient permissions" → fix click đúng span + insertText). **Verify thật qua CDP với tài khoản ND:** đăng nhập huyhoanghp@gmail.com → backup "Đã sao lưu lên đám mây" → **XÓA SẠCH IndexedDB (máy hỏng)** → đăng nhập lại → backup còn → khôi phục → sự kiện quay lại ✓; dọn dữ liệu test; unit 111/111 + phase44 11/11; deploy #21 |
 | 0.11.0 | 2026-12-12 | **Phase 6 — sửa 5 lỗi ND + audit toàn trình (LOG #039):** (6.1) **ErrorBoundary 3 lớp** (router/pager page/Outlet) — hết văng màn trắng, fallback "Dữ liệu vẫn an toàn + Tải lại"; Tools phòng vệ Date (clampInt/safeFormatDate — Convert l2s năm 9999/rỗng OK) + guard cùng lớp ở Agenda/Dashboard/DetailSheet/2 section Cài đặt; (6.2) **Cài đặt gọn**: xóa card "Cấu hình Firebase" (config bake sẵn), Client ID vào "Nâng cao" thu gọn, hết label dính chữ, nút cục bộ đổi thành "Sao lưu ra file" (audit bắt trùng nhãn); (6.3) **Google hết hỏi lại mỗi lần mở**: GIS `hint` theo email đã kết nối (settings.googleAccountEmail) + khi mở app chỉ dùng token cache, không hint thì không gọi GIS; (6.4) **ngày âm khởi tạo đúng ngày đã chọn** (solar→lunar tại chỗ + re-sync khi chuyển kind); (6.5) **lặp lịch âm đa dạng**: "Mỗi N tháng âm" (intervalMonths + mốc pha, EVT-LUN-08..11) + chips Mùng 1/Rằm/Ngày 30 + preview "Lần tới: {ngày dương}"; (6.6) **audit toàn trình** pw-audit39 12/12 (4 view, EN, dark, CRUD, export, 0 pageerror) + sửa description package.json mojibake; unit 121/121 + E2E 115 PASS; deploy #22 — live 6/6 |
 | 0.11.1 | 2026-12-12 | **Phase 6.1 — dọn trang chủ + backup đám mây gọn (LOG #040):** (6.1.1) **Trang chủ hết chữ thừa** — bỏ badge "Chỉ lưu trên máy" + note local-first lỗi thời; note ngắn 1 dòng chuyển vào Cài đặt → "Dữ liệu"; dọn 4 key i18n chết; (6.1.2) **Backup đám mây "1 tự động + 5 lưu tay"**: auto GHI ĐÈ doc `backups/auto` id cố định (số bản không tăng khi thêm/sửa sự kiện — điều tra gốc rễ: mỗi mutation >30s là đẻ 1 bản mới + prune 10 không đủ), checksum trùng → bỏ qua, manual = snapshot riêng prune ≤5, nhãn "Tự động"/"Lưu tay" trong danh sách; (6.1.3) **Fix "Chưa đăng nhập" ảo sau reload** — getCloudAccount đợi onAuthStateChanged (Auth khôi phục session xong mới trả user); E2E cloud 12/12 (auto ghi đè đúng 1, prune 5, máy mới, khôi phục) — xác minh REST đọc Firestore emulator: doc auto duy nhất create≠update; unit 124/124 + E2E 125 PASS; deploy #24 |
+| 0.12.0 | 2026-12-12 | **Phase 7 — đa thiết bị REALTIME (LOG #041 ND duyệt, ADR-008):** `rtSync.ts` — Firestore per-record `users/{uid}/rt_{table}` (path lẻ segment — `rt/{table}` 4 segment INVALID phát hiện qua E2E), doc `{p,u,d}`, last-write-wins theo updatedAt; push debounce 2s sau mọi mutation (notifyEventsChanged + updateSettings) + nút "Đồng bộ ngay" gọi pushNow trực tiếp; apply onSnapshot chỉ nhận doc mới hơn cache — **chống vòng lặp** (1 sự kiện = 1 doc dù 2 thiết bị nhận-push, RT-E2E-07); tombstone xóa cứng task (`rtRecordDeleted`); EventException.updatedAt; UI "Đồng bộ đa thiết bị" + pill trạng thái + nút ↻; scope: events/series/exceptions/tasks/settings (lunarRules bảng trống — rule âm trong series.rule; categories chỉ seed); unit 130/130 + E2E 132 PASS (RT 7/7: A tạo→B nhận 1.6s, sửa/xóa/task/settings/anti-loop); deploy #25 |
 | 0.9.10 | 2026-12-11 | **Phase 4.10 — fix 3 lỗi nghiệm thu + tài liệu deploy (LOG #035):** ND xác nhận Cài đặt nhận vuốt ✓. Fix: (S1) **`.vp-scroll > * { flex-shrink: 0 }`** — scroller flex column đang CO nội dung cao hơn viewport (Cài đặt nén còn 5-40px, "mục ẩn nhấn không mở"); (S2) **`.cal-swipe-zone` tách vùng** — swipe đổi tháng chỉ bọc lưới, panel Sự kiện độc lập hoàn toàn (theo yêu cầu ND); (S3) **padding-bottom +3rem** bù slack bị `.viewpager` overflow-y:hidden cắt (Agenda đáy bị che 14px); bổ sung Deploy #16/#17 + **bảng tổng hợp Version↔Deploy↔Commit**; TS-11 scrollIntoView + P41-01 đổi kỳ vọng theo ND; unit 96/96 + E2E 78/78; deploy #18 |

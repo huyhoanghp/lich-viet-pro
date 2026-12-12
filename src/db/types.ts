@@ -135,6 +135,8 @@ export interface EventException {
   type: 'cancelled' | 'modified';
   modifiedEventId: string | null;
   createdAt: string;
+  /** RT sync đa thiết bị (Phase 7) — mutator luôn set khi ghi */
+  updatedAt: string;
 }
 
 export interface LunarRule {

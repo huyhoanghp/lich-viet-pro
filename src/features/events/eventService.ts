@@ -31,6 +31,7 @@ import {
 import { lunar2Solar } from '../../engines/lunar';
 import { enqueueEvent } from '../sync/syncEngine';
 import { scheduleCloudBackup } from '../cloud/cloudBackup';
+import { scheduleRtPush } from '../realtime/rtSync';
 
 const REMINDER_WINDOW_DAYS = 60;
 const EVENT_CHANGED_EVENT = 'lichviet:events-changed';
@@ -40,6 +41,7 @@ export function notifyEventsChanged(): void {
   if (typeof window === 'undefined') return; // môi trường test/node
   window.dispatchEvent(new CustomEvent(EVENT_CHANGED_EVENT));
   scheduleCloudBackup(); // Phase 5.2: auto backup đám mây sau mutation (debounce + dedupe)
+  scheduleRtPush(); // Phase 7: push đa thiết bị realtime (debounce, signature-guard chống vòng lặp)
 }
 
 export function onEventsChanged(cb: () => void): () => void {
@@ -505,6 +507,7 @@ export async function updateEvent(
     type: 'modified',
     modifiedEventId: null,
     createdAt: now,
+    updatedAt: now,
   };
   const replacement: EventInput = {
     title: input.title ?? ev.title,
@@ -546,6 +549,7 @@ export async function updateEvent(
     updatedAt: now,
   };
   exception.modifiedEventId = replacementId;
+  exception.updatedAt = now;
   await db.eventExceptions.put(exception);
   await db.events.put(replacementEvent);
   await saveReminderConfigs(replacementEvent);
@@ -579,6 +583,7 @@ export async function deleteEvent(
       type: 'cancelled',
       modifiedEventId: null,
       createdAt: now,
+      updatedAt: now,
     };
     await db.eventExceptions.put(exception);
     await db.reminderJobs
