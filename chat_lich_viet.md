@@ -1755,9 +1755,10 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 
 | Hạng mục | Giá trị |
 |---|---|
-| Commit | (git log — v0.12.0) feat(phase7): realtime multi-device sync via Firestore per-record + tombstone + anti-loop + RT status UI |
+| Commit | `f592afb` — feat(phase7): realtime multi-device sync - Firestore per-record rt_{table} last-write-wins + tombstone + anti-loop signature + RT status UI (v0.12.0) |
+| Run | https://github.com/huyhoanghp/lich-viet-pro/actions/runs/48990607316 — ✓ success |
 | URL | https://huyhoanghp.github.io/lich-viet-pro/ |
-| Kiểm chứng | unit 130/130 + E2E 132 PASS (RT 7/7: A tạo→B nhận 1.6s, tombstone, settings, anti-loop 1 doc) |
+| Xác minh live | version 0.12.0 ✓ + card đám mây render ✓ + dashboard ✓ + bundle chứa rt_/onSnapshot/"Đồng bộ đa thiết bị" ✓ (hàng RT hiện khi đã đăng nhập — đúng thiết kế) |
 
 ### Bảng tổng hợp phiên bản ↔ commit ↔ deploy (yêu cầu ND LOG #035: .md thiếu thông tin phiên bản/deploy/git)
 
@@ -1781,7 +1782,7 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | 0.10.1 | Phase 5 console | #21 | `3339af7` | 2026-12-11 | bundle DFKXT87l |
 | 0.11.0 | Phase 6 (5 lỗi + audit) | #22 | `928dcfc` | 2026-12-12 | bundle Cqq1KWyh — live 6/6 |
 | 0.11.1 | Phase 6.1 (trang chủ + backup gọn) | #24 | `969e2e3` | 2026-12-12 | live 6/6 — p74-live-24 |
-| 0.12.0 | Phase 7 (realtime đa thiết bị) | #25 | (git log) | 2026-12-12 | unit 130 + E2E 132 (RT 7/7) |
+| 0.12.0 | Phase 7 (realtime đa thiết bị) | #25 | `f592afb` | 2026-12-12 | unit 130 + E2E 132 (RT 7/7) — bundle D_481EV- |
 
 ## 9. Known Issues
 
