@@ -4,6 +4,7 @@ import { useI18n } from '../../i18n';
 import type { EventSource, SyncStatus } from '../../db/types';
 import {
   deleteEvent,
+  duplicateEvent,
   type EventDisplay,
 } from './eventService';
 import type { EditingTarget } from './EventEditor';
@@ -95,6 +96,14 @@ export function EventDetailSheet({ event, onClose, onEdit }: EventDetailSheetPro
     onClose();
   };
 
+  /** 8.6 Nhân bản: bản sao đơn tại ngày occurrence — mở editor để ND chỉnh tiếp. */
+  const doDuplicate = async (): Promise<void> => {
+    if (!anchorId) return;
+    const newId = await duplicateEvent(anchorId, t('event.duplicateSuffix'), event.date);
+    onClose();
+    if (newId) onEdit({ eventId: newId, occurrenceDate: null, scope: 'series' });
+  };
+
   return (
     <div className="sheet-backdrop" onClick={onClose} role="presentation">
       <div
@@ -138,6 +147,9 @@ export function EventDetailSheet({ event, onClose, onEdit }: EventDetailSheetPro
 
         {confirming === null ? (
           <div className="sheet-actions column">
+            <button type="button" className="btn secondary" disabled={!anchorId} onClick={() => void doDuplicate()}>
+              ⧉ {t('event.duplicate')}
+            </button>
             {isSeries ? (
               <>
                 <div className="sheet-actions">

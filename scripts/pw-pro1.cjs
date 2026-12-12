@@ -1,0 +1,134 @@
+/**
+ * P8 E2E nhóm 1 — PRO features 8.6/8.7/8.8 (LOG #041 duyệt).
+ * Chạy với vite preview 4173 (không cần emulator — mọi thứ local):
+ *   PRO-E2E-01 (8.7): tạo sự kiện trùng giờ → editor hiện banner cảnh báo "Trùng lịch với"
+ *   PRO-E2E-02 (8.6): detail sheet → Nhân bản → bản sao "(bản sao)" mở editor → lưu → 2 events
+ *   PRO-E2E-03 (8.8): task → nút 📅 → sự kiện 09:00–10:00 cùng tên + task hoàn thành
+ */
+
+const path = require('path');
+const { chromium } = require(path.resolve('C:/Users/NGUYEN HUY HOANG/AppData/Local/npm-cache/_npx/e41f203b7505f1fb/node_modules/playwright-core'));
+const BASE = 'http://localhost:4173/lich-viet-pro/';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const results = [];
+function check(id, desc, pass, detail = '') {
+  results.push({ id, desc, pass });
+  console.log(`${pass ? 'PASS' : 'FAIL'} ${id} ${desc}${detail ? ` | ${detail}` : ''}`);
+}
+
+async function idb(p, table) {
+  return p.evaluate(async (t) => {
+    const req = indexedDB.open('lich-viet-pro');
+    const db = await new Promise((res, rej) => { req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error); });
+    const tx = db.transaction(t, 'readonly');
+    const all = await new Promise((res) => { const r = tx.objectStore(t).getAll(); r.onsuccess = () => res(r.result); });
+    db.close();
+    return all;
+  }, table);
+}
+
+async function createEventUI(p, title) {
+  await p.goto(BASE + '#/calendar', { waitUntil: 'load' });
+  await sleep(1500);
+  await p.locator('.vp-active .fab').click();
+  await p.locator('.sheet input.input').first().fill(title);
+  await p.locator('.sheet-actions .btn.primary').click();
+  await p.locator('.sheet').first().waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+  await sleep(600);
+}
+
+(async () => {
+  const b = await chromium.launch();
+  const p = await b.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  // dọn IDB để deterministic
+  await p.goto(BASE, { waitUntil: 'load' });
+  await p.evaluate(async () => {
+    const dbs = await indexedDB.databases();
+    for (const d of dbs) if (d.name) await new Promise((res) => { const r = indexedDB.deleteDatabase(d.name); r.onsuccess = r.onerror = r.onblocked = res; });
+  });
+  await p.reload({ waitUntil: 'load' });
+  await sleep(2000);
+
+  // ==== PRO-E2E-01 (8.7): banner trùng lịch ====
+  await createEventUI(p, 'Trùng A');
+  await p.locator('.vp-active .fab').click();
+  await p.locator('.sheet input.input').first().fill('Trùng B');
+  await sleep(1200); // debounce check 250ms + query
+  const banner = await p.locator('.conflict-banner').textContent().catch(() => '');
+  check('PRO-E2E-01', 'Tạo sự kiện trùng giờ → banner cảnh báo hiện', banner?.includes('Trùng lịch với') === true && banner?.includes('Trùng A'), `banner="${banner?.trim().slice(0, 80)}"`);
+  // vẫn lưu được (cảnh báo không chặn)
+  await p.locator('.sheet-actions .btn.primary').click();
+  await p.locator('.sheet').first().waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+  await sleep(500);
+  const evs1 = await idb(p, 'events');
+  check('PRO-E2E-01b', 'Cảnh báo KHÔNG chặn lưu — cả 2 sự kiện tồn tại', evs1.filter((e) => !e.deleted).length === 2, `events=${evs1.filter((e) => !e.deleted).length}`);
+  // không trùng → không banner
+  await p.locator('.vp-active .fab').click();
+  await sleep(300);
+  await p.locator('.sheet input.input').first().fill('Riêng biệt');
+  const sdInput = p.locator('#ev-startdate');
+  if (await sdInput.count()) {
+    await sdInput.fill('2030-01-01');
+    await sleep(800);
+  }
+  const banner2 = await p.locator('.conflict-banner').count();
+  check('PRO-E2E-01c', 'Không trùng → không banner', banner2 === 0, `banners=${banner2}`);
+  await p.locator('.sheet .icon-btn[aria-label="Đóng"]').first().click().catch(() => {});
+  await sleep(300);
+
+  // ==== PRO-E2E-02 (8.6): Nhân bản ====
+  await createEventUI(p, 'Gốc nhân bản');
+  // mở detail: click ô hôm nay → panel SelectedDay → event-item
+  await p.locator('.cal-day.today').first().click();
+  await sleep(800);
+  const item = p.locator('.event-item', { hasText: 'Gốc nhân bản' }).first();
+  await item.click();
+  await sleep(800);
+  const dupBtn = p.locator('.sheet button', { hasText: 'Nhân bản' }).first();
+  const dupVisible = await dupBtn.isVisible().catch(() => false);
+  if (dupVisible) {
+    await dupBtn.click();
+    await sleep(1000);
+    const titleVal = await p.locator('.sheet input.input').first().inputValue().catch(() => '');
+    check('PRO-E2E-02a', 'Nhân bản → editor mở với "(bản sao)"', titleVal.includes('(bản sao)'), `title="${titleVal}"`);
+    await p.locator('.sheet-actions .btn.primary').click();
+    await p.locator('.sheet').first().waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+    await sleep(600);
+    const evs2 = await idb(p, 'events');
+    const copies = evs2.filter((e) => !e.deleted && e.title.includes('Gốc nhân bản'));
+    check('PRO-E2E-02b', 'Bản sao lưu — gốc + bản sao cùng tồn tại', copies.length === 2, `count=${copies.length}`);
+  } else {
+    check('PRO-E2E-02a', 'Nhân bản → editor mở với "(bản sao)"', false, 'nút Nhân bản không thấy');
+  }
+
+  // ==== PRO-E2E-03 (8.8): Task → Event ====
+  await p.goto(BASE + '#/tasks', { waitUntil: 'load' });
+  await sleep(1500);
+  await p.locator('input.input').first().fill('Việc thành sự kiện');
+  await p.locator('button:has-text("Thêm")').first().click();
+  await sleep(800);
+  const toEventBtn = p.locator('.task-item .icon-btn[aria-label="Chuyển thành sự kiện lịch"]').first();
+  const toEventVisible = await toEventBtn.isVisible().catch(() => false);
+  if (toEventVisible) {
+    await toEventBtn.click();
+    await sleep(1200);
+    const evs3 = await idb(p, 'events');
+    const made = evs3.filter((e) => !e.deleted && e.title === 'Việc thành sự kiện');
+    const ts3 = await idb(p, 'tasks');
+    const done = ts3.find((t) => t.title === 'Việc thành sự kiện');
+    check(
+      'PRO-E2E-03',
+      'Task → Event: sự kiện 09:00–10:00 tạo + task hoàn thành',
+      made.length === 1 && made[0].start.includes('T09:00') && done?.done === true,
+      `events=${made.length} start=${made[0]?.start} done=${done?.done}`,
+    );
+  } else {
+    check('PRO-E2E-03', 'Task → Event', false, 'nút 📅 không thấy');
+  }
+
+  await b.close();
+  const pass = results.filter((r) => r.pass).length;
+  console.log(`\n== P8 PRO-1 E2E: ${pass} pass, ${results.length - pass} fail ==`);
+  process.exit(pass === results.length ? 0 : 1);
+})().catch((e) => { console.error('ERR', e); process.exit(1); });

@@ -3,6 +3,8 @@ import { db } from '../../db/db';
 import {
   createEvent,
   deleteEvent,
+  duplicateEvent,
+  findConflicts,
   getEventsBetween,
   updateEvent,
   type EventInput,
@@ -275,5 +277,33 @@ describe('Event Service', () => {
     const jobs = await db.reminderJobs.where('eventId').equals(eventId).toArray();
     expect(jobs).toHaveLength(1);
     expect(new Date(jobs[0]?.fireAt as string).getHours()).toBe(13); // 14:00 − 15 phút
+  });
+
+  it('EVT-SVC-14 (8.6): nhân bản sự kiện — giữ giờ, đổi ngày, hết gắn chuỗi', async () => {
+    const id = await createEvent(input({ title: 'Họp' }));
+    const copyId = await duplicateEvent(id, ' (bản sao)', '2026-03-12');
+    expect(copyId).not.toBeNull();
+    const copy = await db.events.get(copyId as string);
+    expect(copy?.title).toBe('Họp (bản sao)');
+    expect(copy?.start.slice(0, 10)).toBe('2026-03-12');
+    expect(copy?.start.slice(11, 16)).toBe('09:00');
+    expect(copy?.seriesId).toBeNull();
+    expect(copy?.reminders).toEqual([15]);
+    expect(copy?.deleted).toBe(false);
+  });
+
+  it('EVT-SVC-15 (8.7): phát hiện trùng giờ — trùng/cách ngày, loại sự kiện đã xóa', async () => {
+    const id = await createEvent(input({ title: 'A' }));
+    const c1 = await findConflicts('2026-03-10', '2026-03-10', false);
+    expect(c1.some((c) => c.title === 'A')).toBe(true);
+    const c2 = await findConflicts('2026-03-11', '2026-03-11', false);
+    expect(c2).toHaveLength(0);
+    // loại chính nó khi sửa
+    const c3 = await findConflicts('2026-03-10', '2026-03-10', false, id);
+    expect(c3).toHaveLength(0);
+    // sự kiện đã xóa mềm không tính trùng
+    await deleteEvent(id, { mode: 'series' });
+    const c4 = await findConflicts('2026-03-10', '2026-03-10', false);
+    expect(c4).toHaveLength(0);
   });
 });

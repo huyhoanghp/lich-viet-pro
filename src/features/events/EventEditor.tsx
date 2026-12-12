@@ -6,6 +6,8 @@ import {
   createEvent,
   updateEvent,
   getEventById,
+  findConflicts,
+  type EventConflict,
   type EventInput,
 } from './eventService';
 import { parseLunarRule, expandLunarRule } from '../../engines/recurrence/lunar';
@@ -209,6 +211,28 @@ export function EventEditor({ open, initialDate, editing, onClose }: EventEditor
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [picker, setPicker] = useState<null | 'category' | 'repeat' | 'customFreq' | 'monthlyNth' | 'endMode' | 'lunarRepeat' | 'leapPolicy' | 'day30'>(null);
+  const [conflicts, setConflicts] = useState<EventConflict[]>([]);
+
+  // 8.7 phát hiện lịch trùng — chỉ cảnh báo, không chặn lưu (§13.3)
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      void (async () => {
+        const list = await findConflicts(
+          form.startDate,
+          form.endDate || form.startDate,
+          form.allDay,
+          editing?.eventId ?? undefined,
+        );
+        if (!cancelled) setConflicts(list);
+      })();
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [open, form.startDate, form.endDate, form.startTime, form.endTime, form.allDay, editing?.eventId]);
 
   useEffect(() => {
     if (!open) return;
@@ -620,6 +644,11 @@ export function EventEditor({ open, initialDate, editing, onClose }: EventEditor
           )}
 
           <div className="section-label">{t('event.sectionBasic')}</div>
+          {conflicts.length > 0 && (
+            <div className="conflict-banner" role="alert">
+              ⚠ {t('event.conflictWith', { items: conflicts.map((c) => c.title).join(', ') })}
+            </div>
+          )}
           <div className="field">
             <label className="field-caption" htmlFor="ev-title">{t('event.titleLabel')}</label>
             <input

@@ -611,3 +611,89 @@ async function cancelPendingJobsOfEvent(eventId: string): Promise<void> {
   const pending = jobs.filter((j) => j.state === 'pending').map((j) => j.id);
   if (pending.length > 0) await db.reminderJobs.bulkDelete(pending);
 }
+
+/** Nhân bản sự kiện (8.6, §13.3): bản sao sự kiện ĐƠN cùng giờ/giữ màu+nhắc; trả id mới. */
+export async function duplicateEvent(
+  eventId: string,
+  titleSuffix = ' (bản sao)',
+  newStartDate?: string,
+): Promise<string | null> {
+  const orig = await db.events.get(eventId);
+  if (!orig) return null;
+  const now = new Date().toISOString();
+  const shift = (iso: string): string => {
+    if (!newStartDate) return iso;
+    const d = new Date(iso.length === 10 ? `${iso}T09:00:00` : iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    const nd = new Date(newStartDate);
+    if (Number.isNaN(nd.getTime())) return iso;
+    nd.setHours(d.getHours(), d.getMinutes(), 0, 0);
+    const pad = (n: number): string => `${n}`.padStart(2, '0');
+    if (iso.length === 10 && orig.allDay) {
+      return `${nd.getFullYear()}-${pad(nd.getMonth() + 1)}-${pad(nd.getDate())}`;
+    }
+    return `${nd.getFullYear()}-${pad(nd.getMonth() + 1)}-${pad(nd.getDate())}T${pad(nd.getHours())}:${pad(nd.getMinutes())}:00`;
+  };
+  const copy: CalendarEvent = {
+    ...orig,
+    id: crypto.randomUUID(),
+    seriesId: null,
+    lunarRuleId: null,
+    recurrenceRule: null,
+    title: `${orig.title}${titleSuffix}`,
+    start: shift(orig.start),
+    end: orig.end ? shift(orig.end) : orig.end,
+    source: 'local',
+    syncStatus: 'pending',
+    dirty: true,
+    deleted: false,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await db.events.put(copy);
+  await saveReminderConfigs(copy);
+  await enqueueEvent('create', copy.id, null);
+  notifyEventsChanged();
+  return copy.id;
+}
+
+export interface EventConflict {
+  id: string;
+  title: string;
+  start: string;
+  end: string;
+}
+
+/**
+ * Phát hiện lịch trùng (8.7, §13.3): các sự kiện active chồng lấn [start, end).
+ * allDay chiếm trọn ngày (00:00–23:59). Trả tối đa 3 — đủ cho banner cảnh báo.
+ */
+export async function findConflicts(
+  startISO: string,
+  endISO: string,
+  _allDay: boolean,
+  excludeEventId?: string,
+): Promise<EventConflict[]> {
+  // ISO chỉ có ngày (10 ký tự) → quét TRỌN NGÀY 00:00–23:59; có giờ → dùng giờ thật.
+  const parse = (iso: string, isEnd: boolean): number => {
+    if (iso.length === 10) return new Date(`${iso}T${isEnd ? '23:59:59' : '00:00:00'}`).getTime();
+    const d = new Date(iso);
+    return d.getTime();
+  };
+  const s = parse(startISO, false);
+  const e = parse(endISO || startISO, true);
+  if (Number.isNaN(s) || Number.isNaN(e) || e < s) return [];
+  const all = await db.events.toArray();
+  const out: EventConflict[] = [];
+  for (const ev of all) {
+    if (ev.deleted || ev.id === excludeEventId) continue;
+    const os = parse(ev.start, false);
+    const oe = parse(ev.end || ev.start, true);
+    if (Number.isNaN(os) || Number.isNaN(oe)) continue;
+    if (os < e && oe > s) {
+      out.push({ id: ev.id, title: ev.title, start: ev.start, end: ev.end });
+      if (out.length >= 3) break;
+    }
+  }
+  return out;
+}

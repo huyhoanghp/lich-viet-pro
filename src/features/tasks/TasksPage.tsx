@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { db } from '../../db/db';
 import type { Task } from '../../db/types';
 import { useI18n } from '../../i18n';
-import { notifyEventsChanged } from '../events/eventService';
+import { notifyEventsChanged, createEvent } from '../events/eventService';
 import { rtRecordDeleted } from '../realtime/rtSync';
 
 function pad2(n: number): string {
@@ -82,6 +82,29 @@ export function TasksPage(): React.JSX.Element {
     }
   };
 
+  /** 8.8 Chuyển Task thành Event (§13.1): sự kiện 1h từ hạn của việc; việc gốc hoàn thành. */
+  const toEvent = async (task: Task): Promise<void> => {
+    const now = new Date();
+    const pad = (n: number): string => `${n}`.padStart(2, '0');
+    const day = task.dueAt ?? `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    await createEvent({
+      title: task.title,
+      startDate: day,
+      startTime: '09:00',
+      endDate: day,
+      endTime: '10:00',
+      allDay: false,
+      calendarKind: 'solar',
+      reminders: [30],
+      color: null,
+      categoryId: task.categoryId,
+      location: null,
+      notes: task.notes ?? null,
+    });
+    await db.tasks.update(task.id, { done: true, completedAt: now.toISOString(), updatedAt: new Date().toISOString() });
+    load();
+  };
+
   const todayKey = isoOf(new Date());
   const groups = useMemo(() => {
     const list = tasks ?? [];
@@ -114,6 +137,11 @@ export function TasksPage(): React.JSX.Element {
             {` · ${t(task.priority === 'high' ? 'tasks.priorityHigh' : task.priority === 'medium' ? 'tasks.priorityMedium' : 'tasks.priorityLow')}`}
           </span>
         </div>
+        {!task.done && (
+          <button type="button" className="icon-btn" aria-label={t('tasks.toEvent')} onClick={() => void toEvent(task)}>
+            📅
+          </button>
+        )}
         <button type="button" className="icon-btn danger" aria-label={t('event.delete')} onClick={() => void remove(task)}>
           🗑
         </button>
