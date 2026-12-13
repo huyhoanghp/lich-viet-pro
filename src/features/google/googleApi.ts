@@ -86,7 +86,15 @@ async function call<T>(token: string, path: string, init?: RequestInit): Promise
     throw new GoogleApiError(res.status, message);
   }
   const text = await res.text();
-  return (text ? JSON.parse(text) : {}) as T;
+  if (!text.trim()) return {} as T;
+  // Audit A-1 (LOG #044): 200 với body KHÔNG phải JSON (HTML từ proxy/captive
+  // portal) từng throw SyntaxError thô trong luồng sync — gói thành
+  // GoogleApiError để các đường sync/undo xử lý được thay vì văng.
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    throw new GoogleApiError(res.status, 'Phản hồi Google không đúng định dạng JSON');
+  }
 }
 
 /** Danh sách lịch của tài khoản (§7.2 — Lấy danh sách lịch). */
