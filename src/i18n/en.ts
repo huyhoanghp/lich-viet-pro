@@ -397,6 +397,8 @@ export const en: Record<keyof typeof vi, string> = {
   'event.naturalApply': 'Time detected — tap to fill: {{detail}}',
   'tasks.gSync': 'Google',
   'tasks.gNeedClient': 'Google Tasks needs a Client ID on this device — go to Settings ▸ Google ▸ Advanced to paste it again (once).',
+  'tasks.gErrorApiDisabled': 'Google Tasks API is not enabled for this Client ID — enable "Google Tasks API" in Google Cloud Console (APIs & Services ▸ Library) then sync again.',
+  'tasks.gErrorScope': 'Tasks permission not granted yet — press the Google button again to grant it in the Google window.',
   'tasks.gDone': 'Google Tasks synced: +{pulled} new · pushed {pushed} · updated {updated}',
   'tasks.gError': 'Google Tasks sync failed: {msg}',
   'settings.conflicts': 'Sync conflicts',

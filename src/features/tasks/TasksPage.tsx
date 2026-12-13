@@ -139,7 +139,15 @@ export function TasksPage(): React.JSX.Element {
       }
       load();
     } catch (err) {
-      setGStatus({ kind: 'err', text: t('tasks.gError', { msg: err instanceof Error ? err.message : String(err) }) });
+      const raw = err instanceof Error ? err.message : String(err);
+      // LOG #043b: 403 phân loại — API chưa bật (Console) vs thiếu quyền (xin consent)
+      if (raw.startsWith('tasks_api_disabled')) {
+        setGStatus({ kind: 'err', text: t('tasks.gErrorApiDisabled') });
+      } else if (raw.startsWith('tasks_insufficient_scope')) {
+        setGStatus({ kind: 'err', text: t('tasks.gErrorScope') });
+      } else {
+        setGStatus({ kind: 'err', text: t('tasks.gError', { msg: raw }) });
+      }
     } finally {
       setGSyncing(false);
     }

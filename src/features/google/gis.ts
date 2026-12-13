@@ -11,6 +11,7 @@ export const GOOGLE_SCOPES =
 const GSI_SRC = 'https://accounts.google.com/gsi/client';
 const SS_TOKEN_KEY = 'lvp.gis.token';
 const SS_EXPIRES_KEY = 'lvp.gis.expiresAt';
+const SS_SCOPE_KEY = 'lvp.gis.scope';
 
 interface TokenResponse {
   access_token: string;
@@ -91,10 +92,20 @@ export function getCachedToken(): string | null {
   return null;
 }
 
+/** Scope của token cache (GIS trả về trong response.scope) — null nếu không biết. */
+export function getCachedTokenScopes(): string | null {
+  try {
+    return sessionStorage.getItem(SS_SCOPE_KEY);
+  } catch {
+    return null;
+  }
+}
+
 export function clearCachedToken(): void {
   try {
     sessionStorage.removeItem(SS_TOKEN_KEY);
     sessionStorage.removeItem(SS_EXPIRES_KEY);
+    sessionStorage.removeItem(SS_SCOPE_KEY);
   } catch {
     // ignore
   }
@@ -111,6 +122,12 @@ export async function initTokenClient(clientId: string, hint?: string | null): P
     callback: (response) => {
       const expiresAt = Date.now() + Math.max(60, (response.expires_in ?? 3600) - 60) * 1000;
       storeSessionToken(response.access_token, expiresAt);
+      try {
+        if (response.scope) sessionStorage.setItem(SS_SCOPE_KEY, response.scope);
+        else sessionStorage.removeItem(SS_SCOPE_KEY);
+      } catch {
+        // sessionStorage không khả dụng — bỏ qua
+      }
       pendingRequest?.(response);
       pendingRequest = null;
       pendingError = null;

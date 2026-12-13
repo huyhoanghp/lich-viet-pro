@@ -6,6 +6,51 @@
 
 const TASKS_BASE = 'https://tasks.googleapis.com/tasks/v1/users/@me/lists';
 
+/**
+ * Phân loại lỗi Google Tasks (LOG #043b): body JSON của Google có
+ * error.message/errors — phân biệt API CHƯA BẬT (ND cần bật trong Cloud
+ * Console) với thiếu quyền scope (app tự xin lại token) với lỗi khác.
+ */
+export type TasksApiErrorKind = 'api_disabled' | 'insufficient_scope' | 'other';
+
+export function classifyTasksError(status: number, bodyText: string): TasksApiErrorKind {
+  const lower = bodyText.toLowerCase();
+  if (status === 403 || status === 404) {
+    if (
+      lower.includes('has not been used') ||
+      lower.includes('disabled') ||
+      lower.includes('api not enabled') ||
+      lower.includes('servicedisabled') ||
+      lower.includes('tasks api has not')
+    ) {
+      return 'api_disabled';
+    }
+    if (lower.includes('insufficient') || lower.includes('not authorized') || lower.includes('permission')) {
+      return 'insufficient_scope';
+    }
+  }
+  if (status === 401 && lower.includes('insufficient')) return 'insufficient_scope';
+  return 'other';
+}
+
+/** Message lỗi thân thiện kèm lý do gốc của Google (nếu đọc được). */
+export async function tasksHttpError(res: Response): Promise<Error> {
+  let bodyText = '';
+  try {
+    bodyText = await res.text();
+  } catch {
+    // không đọc được body
+  }
+  const kind = classifyTasksError(res.status, bodyText);
+  if (kind === 'api_disabled') {
+    return new Error(`tasks_api_disabled:${res.status}:${bodyText.slice(0, 300)}`);
+  }
+  if (kind === 'insufficient_scope') {
+    return new Error(`tasks_insufficient_scope:${res.status}`);
+  }
+  return new Error(`Google Tasks HTTP ${res.status}`);
+}
+
 export interface GoogleTask {
   id: string;
   title?: string;
@@ -73,7 +118,7 @@ export function newerSide(localUpdatedAt: string | null | undefined, googleUpdat
 
 async function getJson<T>(url: string, token: string): Promise<T> {
   const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
-  if (!res.ok) throw new Error(`Google Tasks HTTP ${res.status}`);
+  if (!res.ok) throw await tasksHttpError(res);
   return (await res.json()) as T;
 }
 
@@ -103,7 +148,7 @@ export async function insertGoogleTask(token: string, listId: string, body: Reco
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`Google Tasks HTTP ${res.status}`);
+  if (!res.ok) throw await tasksHttpError(res);
   return (await res.json()) as GoogleTask;
 }
 
@@ -113,6 +158,6 @@ export async function patchGoogleTask(token: string, listId: string, taskId: str
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`Google Tasks HTTP ${res.status}`);
+  if (!res.ok) throw await tasksHttpError(res);
   return (await res.json()) as GoogleTask;
 }

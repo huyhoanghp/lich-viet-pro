@@ -21,7 +21,7 @@ import {
   patchGoogleTask,
   type GoogleTask,
 } from '../google/tasksApi';
-import { getCachedToken, clearCachedToken, initTokenClient, requestAccessToken, isGoogleConfigured } from '../google/gis';
+import { getCachedToken, getCachedTokenScopes, clearCachedToken, initTokenClient, requestAccessToken, isGoogleConfigured } from '../google/gis';
 import { getStoredAccountEmail, getStoredClientId } from './syncBridge';
 
 export interface TasksSyncResult {
@@ -31,10 +31,23 @@ export interface TasksSyncResult {
   errors: string[];
 }
 
-/** Xin token: cache → silent → (nếu force) popup. Throw khi không lấy được. */
-async function obtainToken(force: boolean): Promise<string> {
+const TASK_SCOPE = 'auth/tasks';
+
+/** Token cache còn hạn nhưng có thể cấp TRƯỚC khi app thêm scope tasks (0.13.0) → 403. */
+function cachedTokenHasTaskScope(): boolean {
   const cached = getCachedToken();
-  if (cached) return cached;
+  if (!cached) return false;
+  const scopes = getCachedTokenScopes();
+  return scopes === null ? false : scopes.includes(TASK_SCOPE);
+}
+
+/**
+ * Xin token: cache (đủ scope tasks) → silent → (nếu force) consent popup.
+ * LOG #043b: token cache KHÔNG rõ scope (cấp từ consent cũ) phải bỏ —
+ * Google trả 403 insufficientPermissions khi gọi Tasks API bằng nó.
+ */
+async function obtainToken(force: boolean): Promise<string> {
+  if (cachedTokenHasTaskScope()) return getCachedToken() as string;
   const clientId = await getStoredClientId();
   if (!isGoogleConfigured(clientId)) throw new Error('missing_client_id');
   const hint = await getStoredAccountEmail();
@@ -57,8 +70,21 @@ async function tokenWithRetry(force: boolean): Promise<string> {
 
 export async function syncGoogleTasks(force = false): Promise<TasksSyncResult> {
   const result: TasksSyncResult = { pulled: 0, pushed: 0, updated: 0, errors: [] };
-  const token = await tokenWithRetry(force);
-  const listId = await getFirstTaskListId(token);
+  let token = await tokenWithRetry(force);
+  let listId: string | null;
+  try {
+    listId = await getFirstTaskListId(token);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.startsWith('tasks_insufficient_scope')) {
+      // token thiếu quyền Tasks → xin lại với consent (popup 1 lần, ND chủ động bấm)
+      clearCachedToken();
+      token = await obtainToken(true);
+      listId = await getFirstTaskListId(token);
+    } else {
+      throw err;
+    }
+  }
   if (!listId) {
     result.errors.push('no_task_list');
     return result;

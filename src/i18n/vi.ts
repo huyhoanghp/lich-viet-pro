@@ -396,6 +396,8 @@ export const vi = {
   'event.naturalApply': 'Phát hiện thời gian — bấm để điền: {{detail}}',
   'tasks.gSync': 'Google',
   'tasks.gNeedClient': 'Google Tasks cần Client ID trên thiết bị này — vào Cài đặt ▸ Google ▸ Nâng cao để dán lại Client ID (1 lần).',
+  'tasks.gErrorApiDisabled': 'Google Tasks API chưa được bật cho Client ID này — bật "Google Tasks API" trong Google Cloud Console (APIs & Services ▸ Library) rồi bấm đồng bộ lại.',
+  'tasks.gErrorScope': 'Chưa cấp quyền Tasks cho ứng dụng — bấm lại nút Google để cấp quyền trong cửa sổ Google.',
   'tasks.gDone': 'Đã đồng bộ Google Tasks: +{pulled} mới · đẩy {pushed} · cập nhật {updated}',
   'tasks.gError': 'Đồng bộ Google Tasks lỗi: {msg}',
   'settings.conflicts': 'Xung đột đồng bộ',  'settings.conflictsHint': 'Cùng một sự kiện được sửa ở hai nơi. Chọn bản giữ lại.',

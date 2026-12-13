@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appTaskToGoogleBody, googleTaskToPatch, newerSide, type AppTaskLike } from './tasksApi';
+import { appTaskToGoogleBody, classifyTasksError, googleTaskToPatch, newerSide, type AppTaskLike } from './tasksApi';
 
 const appTask = (over: Partial<AppTaskLike> = {}): AppTaskLike => ({
   id: 't1',
@@ -61,5 +61,26 @@ describe('TASKS-8.1 mappers', () => {
     expect(newerSide('2026-12-12T01:00:00.000Z', '2026-12-12T03:00:00.000Z')).toBe('google');
     expect(newerSide('x', 'x')).toBe('equal');
     expect(newerSide(null, null)).toBe('equal');
+  });
+});
+
+describe('TASKS-8.1 classifyTasksError (LOG #043b — 403 phải phân biệt nguyên nhân)', () => {
+  it('TASK-API-06a: body "has not been used"/disabled → api_disabled', () => {
+    expect(
+      classifyTasksError(403, '{"error":{"message":"Google Tasks API has not been used in project 597092662200 before or it is disabled."}}'),
+    ).toBe('api_disabled');
+    expect(classifyTasksError(403, '{"error":{"status":"PERMISSION_DENIED","message":"API disabled"}}')).toBe('api_disabled');
+  });
+
+  it('TASK-API-06b: insufficientPermissions → insufficient_scope', () => {
+    expect(
+      classifyTasksError(403, '{"error":{"message":"Request had insufficient authentication scopes."}}'),
+    ).toBe('insufficient_scope');
+  });
+
+  it('TASK-API-06c: 403 nguyên nhân khác / 500 → other', () => {
+    expect(classifyTasksError(403, '{"error":{"message":"quota exceeded"}}')).toBe('other');
+    expect(classifyTasksError(500, 'boom')).toBe('other');
+    expect(classifyTasksError(403, '')).toBe('other');
   });
 });
