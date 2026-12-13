@@ -1,6 +1,7 @@
 import { useRef, useState, useEffect } from 'react';
 import { useI18n } from '../../i18n';
 import { useSettings } from './SettingsContext';
+import { normalizeWorkRange, hhmmToMin, minToHHmm } from '../calendar/workHours';
 import {
   PRIMARY_COLOR_OPTIONS,
   PRIMARY_COLOR_SWATCH,
@@ -323,6 +324,44 @@ export function SettingsPage(): React.JSX.Element {
           </span>
           <span className="settings-value">{settings.timezone}</span>
         </div>
+      </div>
+
+      {/* 10#6-C (LOG #053): giờ làm việc — Khối giờ tô mờ ngoài khoảng này */}
+      <div className="section-label">{t('settings.group.workHours')}</div>
+      <div className="card settings-card" data-testid="work-hours-card">
+        <div className="settings-row">
+          <span>{t('settings.workHours')}</span>
+          <span className="work-times">
+            <input
+              type="time"
+              className="input"
+              aria-label={t('settings.workStart')}
+              data-testid="work-start"
+              value={minToHHmm(settings.workStartMin)}
+              onChange={(e) => {
+                const r = normalizeWorkRange(hhmmToMin(e.target.value), settings.workEndMin);
+                void updateSettings({ workStartMin: r.start, workEndMin: r.end });
+              }}
+            />
+            <span>–</span>
+            <input
+              type="time"
+              className="input"
+              aria-label={t('settings.workEnd')}
+              data-testid="work-end"
+              value={minToHHmm(settings.workEndMin)}
+              onChange={(e) => {
+                const r = normalizeWorkRange(settings.workStartMin, hhmmToMin(e.target.value));
+                void updateSettings({ workStartMin: r.start, workEndMin: r.end });
+              }}
+            />
+          </span>
+        </div>
+        <ToggleRow
+          label={t('settings.dimOutsideWork')}
+          checked={settings.dimOutsideWork}
+          onChange={(v) => void updateSettings({ dimOutsideWork: v })}
+        />
       </div>
 
       <div className="section-label">{t('settings.group.categories')}</div>

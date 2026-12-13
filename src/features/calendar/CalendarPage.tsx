@@ -373,6 +373,7 @@ export function CalendarPage(): React.JSX.Element {
               date={selected}
               days={tgMode === 'week' ? tgWeekDays : undefined}
               events={tgMode === 'week' ? (events ?? []) : selectedEvents}
+              workRange={{ start: settings.workStartMin, end: settings.workEndMin, dim: settings.dimOutsideWork }}
               onEventClick={setDetail}
               onMove={(ev, start, end) => {
                 if (!ev.eventId) return;

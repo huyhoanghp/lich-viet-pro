@@ -29,6 +29,8 @@ interface TimeGridProps {
   /** 10#6 (LOG #051): nhiều ngày → chế độ TUẦN (mỗi ngày 1 cột). */
   days?: Date[];
   events: EventDisplay[];
+  /** 10#6-C (LOG #053): giờ làm việc — tô mờ ngoài khoảng này. */
+  workRange?: { start: number; end: number; dim: boolean };
   onMove: (ev: EventDisplay, start: string, end: string) => void;
   onEventClick: (ev: EventDisplay) => void;
   /** 10#6: chạm/kéo ô trống → mở editor tạo nhanh (ngày + khung phút). */
@@ -43,7 +45,7 @@ function dayKeyOf(d: Date): string {
   return `${d.getFullYear()}-${`${d.getMonth() + 1}`.padStart(2, '0')}-${`${d.getDate()}`.padStart(2, '0')}`;
 }
 
-export function TimeGrid({ date, days, events, onMove, onEventClick, onQuickCreate, onResize }: TimeGridProps): React.JSX.Element {
+export function TimeGrid({ date, days, events, workRange, onMove, onEventClick, onQuickCreate, onResize }: TimeGridProps): React.JSX.Element {
   const { t, language } = useI18n();
   const totalH = 24 * PX_PER_HOUR;
   const [dragId, setDragId] = useState<string | null>(null);
@@ -214,6 +216,20 @@ export function TimeGrid({ date, days, events, onMove, onEventClick, onQuickCrea
     </div>
   ));
 
+  /** 2 dải tô mờ ngoài giờ làm (10#6-C LOG #053) — pointer-events none. */
+  const outsideShading = (key: string): React.JSX.Element[] => {
+    if (!workRange?.dim) return [];
+    const px = (min: number): number => min * (PX_PER_HOUR / 60);
+    const els: React.JSX.Element[] = [];
+    if (workRange.start > 0) {
+      els.push(<div key={`${key}-a`} className="tg-outside" style={{ top: 0, height: px(workRange.start) }} />);
+    }
+    if (workRange.end < 1440) {
+      els.push(<div key={`${key}-b`} className="tg-outside" style={{ top: px(workRange.end), height: totalH - px(workRange.end) }} />);
+    }
+    return els;
+  };
+
   if (week) {
     // CHẾ ĐỘ TUẦN (LOG #051): cột nhãn giờ + 7 cột ngày
     return (
@@ -243,6 +259,7 @@ export function TimeGrid({ date, days, events, onMove, onEventClick, onQuickCrea
                 {dayKeyOf(d) === isTodayKey && (
                   <div className="tg-now" style={{ top: nowMin * (PX_PER_HOUR / 60) }} />
                 )}
+                {outsideShading(dayKeyOf(d))}
                 {renderBlocks(d)}
               </div>
             ))}
@@ -272,6 +289,7 @@ export function TimeGrid({ date, days, events, onMove, onEventClick, onQuickCrea
               }}
             />
           )}
+          {outsideShading('day')}
           {renderBlocks(date)}
         </div>
       </div>

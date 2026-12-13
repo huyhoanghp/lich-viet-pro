@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useI18n, type TranslationKey } from '../../i18n';
 import { useSettings } from '../settings/SettingsContext';
-import { nextMajorHoliday } from '../../engines/lunar';
+import { upcomingFestivals } from '../countdown/upcoming';
 import { lunarDayInfo } from '../calendar/lunarDisplay';
 import { Fab } from '../../components/Fab';
 import { EventEditor, type EditingTarget } from '../events/EventEditor';
@@ -11,8 +11,9 @@ import { useEventRange } from '../events/useEvents';
 import type { EventDisplay } from '../events/eventService';
 
 /**
- * Dashboard — Phase 3: hôm nay (dương + âm + Can Chi + tiết khí + lễ gần
- * nhất) + sự kiện hôm nay (tạo bằng FAB).
+ * Dashboard — Phase 3: hôm nay (dương + âm + Can Chi + tiết khí) + sự kiện
+ * hôm nay + đếm ngược lễ tiết Việt (10#6-C LOG #053 — P2: top 3 lễ sắp đến,
+ * chạm nhảy Lịch ngày đó).
  */
 export function DashboardPage(): React.JSX.Element {
   const { t, formatTime } = useI18n();
@@ -20,7 +21,7 @@ export function DashboardPage(): React.JSX.Element {
   const navigate = useNavigate();
   const now = useMemo(() => new Date(), []);
   const info = useMemo(() => lunarDayInfo(now, 7), [now]);
-  const upcoming = useMemo(() => nextMajorHoliday(now), [now]);
+  const festivals = useMemo(() => upcomingFestivals(now, 3), [now]);
   const todayEvents = useEventRange(now, now);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<EditingTarget | null>(null);
@@ -119,19 +120,29 @@ export function DashboardPage(): React.JSX.Element {
         )}
       </div>
 
-      {settings.showHolidays && upcoming && (
-        <div className="card">
-          <div className="section-label">{t('dashboard.nextHoliday')}</div>
-          <div className="page-sub">
-            <b>{t(upcoming.holiday.nameKey as TranslationKey)}</b>
-            <br />
-            {new Intl.DateTimeFormat(settings.language === 'vi' ? 'vi-VN' : 'en-US', {
-              weekday: 'long',
-              day: '2-digit',
-              month: '2-digit',
-              year: 'numeric',
-            }).format(upcoming.date)}
-          </div>
+      {settings.showHolidays && festivals.length > 0 && (
+        <div className="card" data-testid="upcoming-card">
+          <div className="section-label">{t('dashboard.upcoming')}</div>
+          {festivals.map((f) => {
+            const locale = settings.language === 'vi' ? 'vi-VN' : 'en-US';
+            const dTxt = new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit', year: 'numeric' }).format(f.date);
+            const left = f.daysLeft === 0 ? t('countdown.today') : f.daysLeft === 1 ? t('countdown.tomorrow') : t('countdown.inDays', { n: f.daysLeft });
+            return (
+              <button
+                key={f.nameKey}
+                type="button"
+                className="cd-item"
+                onClick={() => navigate(`/calendar?date=${f.date.getFullYear()}-${`${f.date.getMonth() + 1}`.padStart(2, '0')}-${`${f.date.getDate()}`.padStart(2, '0')}`)}
+              >
+                <span className="cd-icon">{f.isLunar ? '🌙' : '🎉'}</span>
+                <span className="cd-main">
+                  <span className="cd-name">{t(f.nameKey as TranslationKey)}</span>
+                  <span className="cd-date">{dTxt}{f.isLunar ? ' · ÂL' : ''}</span>
+                </span>
+                <span className={`cd-left${f.daysLeft <= 7 ? ' soon' : ''}`}>{left}</span>
+              </button>
+            );
+          })}
         </div>
       )}
 

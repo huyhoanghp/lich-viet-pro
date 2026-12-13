@@ -50,6 +50,10 @@ export interface AppSettings {
   googleClientId: string | null;
   /** Email tài khoản Google đã kết nối (LOG #039-2: GIS hint — không hỏi lại mỗi lần mở app) */
   googleAccountEmail: string | null;
+  /** Giờ làm việc cho Khối giờ (10#6-C, LOG #053): phút trong ngày từ/đến + tô mờ ngoài giờ */
+  workStartMin: number;
+  workEndMin: number;
+  dimOutsideWork: boolean;
   /** Firebase web config (JSON ND dán từ console) — Phase 5.1 LOG #037 */
   firebaseConfig: string | null;
   /** Tự động sao lưu đám mây sau thay đổi (mặc định bật) */

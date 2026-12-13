@@ -1765,3 +1765,16 @@ html[data-theme='dark'] .cal-day.lunar-fullmoon .lunar-sub {
 .tg-week-hours { position: relative; }
 .tg-col { position: relative; border-left: 1px solid var(--line, #eee); touch-action: pan-y; }
 .tg-col .tg-block { width: calc(100% - 6px); margin-left: 3px; }
+
+/* ===== 10#6-C (LOG #053): đếm ngược lễ tiết + giờ làm việc ===== */
+.cd-item { display: flex; align-items: center; gap: 0.65rem; width: 100%; padding: 0.55rem 0.2rem; background: none; border: 0; border-bottom: 1px solid var(--line, #eee); text-align: left; cursor: pointer; font: inherit; }
+.cd-item:last-child { border-bottom: 0; }
+.cd-icon { font-size: 1.15rem; flex: 0 0 auto; }
+.cd-main { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.cd-name { font-weight: 600; font-size: 0.92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cd-date { font-size: 0.78rem; color: var(--muted, #777); }
+.cd-left { flex: 0 0 auto; font-size: 0.8rem; font-weight: 700; color: var(--muted, #777); background: var(--surface-2, #f3f4f6); padding: 0.25rem 0.55rem; border-radius: 999px; }
+.cd-left.soon { color: #fff; background: #DC2626; }
+.tg-outside { position: absolute; left: 0; right: 0; background: repeating-linear-gradient(45deg, rgba(0,0,0,0.045), rgba(0,0,0,0.045) 6px, transparent 6px, transparent 12px); pointer-events: none; z-index: 0; }
+.work-times { display: inline-flex; align-items: center; gap: 0.35rem; }
+.work-times .input { width: 5.2rem; }
