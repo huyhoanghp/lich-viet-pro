@@ -47,9 +47,9 @@ function startOfDay(d: Date): Date {
 
 /** occurrence kế tiếp của lễ dương (năm này, hết thì năm sau). */
 function nextSolarOccurrence(day: number, month: number, from: Date): Date {
-  let y = from.getFullYear();
-  let date = new Date(y, month - 1, day);
-  if (date.getTime() < from.getTime()) date = new Date(++y, month - 1, day);
+  const y0 = from.getFullYear();
+  let date = new Date(y0, month - 1, day);
+  if (date.getTime() < from.getTime()) date = new Date(y0 + 1, month - 1, day);
   return date;
 }
 
