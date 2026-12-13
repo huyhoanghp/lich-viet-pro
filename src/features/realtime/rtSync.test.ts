@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { isNewer, rtSignatureOf, toRtDoc } from './rtSync';
+import { isNewer, mergeSettingsOnApply, rtSignatureOf, toRtDoc } from './rtSync';
 
 describe('RT-01 rtSignatureOf', () => {
   it('ưu tiên updatedAt, fallback createdAt', () => {
@@ -44,5 +44,34 @@ describe('RT-03 toRtDoc — payload + updatedAt + tombstone', () => {
       u: '2026-12-12T10:00:00.000Z',
       d: 1,
     });
+  });
+});
+
+describe('RT-04 mergeSettingsOnApply — bảo vệ googleClientId khỏi ghi đè null (LOG #043)', () => {
+  const localFull = {
+    googleClientId: '1234-abc.apps.googleusercontent.com',
+    googleAccountEmail: 'huyhoanghp@gmail.com',
+  };
+
+  it('remote null (thiết bị chưa nhập) → giữ giá trị local', () => {
+    const remote = { fontSize: 'lg', googleClientId: null, googleAccountEmail: null };
+    const merged = mergeSettingsOnApply(remote, localFull);
+    expect(merged.googleClientId).toBe(localFull.googleClientId);
+    expect(merged.googleAccountEmail).toBe(localFull.googleAccountEmail);
+    expect(merged.fontSize).toBe('lg');
+  });
+
+  it('remote có giá trị mới → nhận (ND nhập lại/đổi tài khoản lan máy khác)', () => {
+    const remote = { googleClientId: 'new-id.apps.googleusercontent.com', googleAccountEmail: 'other@gmail.com' };
+    const merged = mergeSettingsOnApply(remote, localFull);
+    expect(merged.googleClientId).toBe('new-id.apps.googleusercontent.com');
+    expect(merged.googleAccountEmail).toBe('other@gmail.com');
+  });
+
+  it('local trống + remote null → null (không chế tạo giá trị)', () => {
+    const remote = { googleClientId: null, googleAccountEmail: null };
+    const merged = mergeSettingsOnApply(remote, undefined);
+    expect(merged.googleClientId).toBeNull();
+    expect(merged.googleAccountEmail).toBeNull();
   });
 });

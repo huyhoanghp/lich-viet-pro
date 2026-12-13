@@ -10,6 +10,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useI18n, type TranslationKey, type Language } from '../../i18n';
 import { db } from '../../db/db';
 import type { CalendarSource, SyncConflict } from '../../db/types';
+import { isGoogleConfigured } from '../google/gis';
 import {
   connectFlow,
   disconnectFlow,
@@ -34,6 +35,7 @@ export function GoogleSyncSection(): React.JSX.Element {
   const [clientId, setClientId] = useState('');
   const [clientIdSaved, setClientIdSaved] = useState(false);
   const [connected, setConnected] = useState(false);
+  const [configured, setConfigured] = useState(true);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<GoogleMessage>(null);
   const [calendars, setCalendars] = useState<CalendarSource[]>([]);
@@ -54,6 +56,9 @@ export function GoogleSyncSection(): React.JSX.Element {
     setClientId(stored ?? '');
     setCalendars(sources);
     setConnected(sources.some((s) => s.visible));
+    // LOG #043: "Đã kết nối" phải kèm đủ Client ID — sources là dữ liệu
+    // device-local, không phản ánh việc Client ID có thể bị mất/mсутств.
+    setConfigured(isGoogleConfigured(stored));
     setLastSync(times[times.length - 1] ?? null);
     setConflicts(await openConflicts());
   }, []);
@@ -171,8 +176,12 @@ export function GoogleSyncSection(): React.JSX.Element {
               : t('settings.googleNever')}
           </small>
         </span>
-        <span className={`pill ${connected ? 'on' : 'off'}`}>
-          {connected ? t('settings.googleConnected') : t('settings.googleNotConnected')}
+        <span className={`pill ${connected && configured ? 'on' : 'off'}`}>
+          {connected && configured
+            ? t('settings.googleConnected')
+            : connected && !configured
+              ? t('settings.googleMissingId')
+              : t('settings.googleNotConnected')}
         </span>
       </div>
 
@@ -216,6 +225,12 @@ export function GoogleSyncSection(): React.JSX.Element {
           </>
         )}
       </div>
+
+      {connected && !configured && (
+        <p className="form-error" role="alert">
+          {t('settings.googleMissingIdHint')}
+        </p>
+      )}
 
       {msg && (
         <p className={`form-error ${msg.kind === 'ok' ? 'ok' : ''}`} role="status">

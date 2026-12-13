@@ -326,6 +326,8 @@ export const vi = {
   'settings.googleStatus': 'Trạng thái',
   'settings.googleNotConnected': 'Chưa kết nối',
   'settings.googleConnected': 'Đã kết nối',
+  'settings.googleMissingId': 'Thiếu Client ID',
+  'settings.googleMissingIdHint': 'Thiết bị này chưa có Google Client ID (có thể bị mất khi đồng bộ đa thiết bị). Mở "Nâng cao · Client ID" phía trên để dán lại Client ID một lần — dữ liệu lịch vẫn nguyên.',
   'settings.googleClientId': 'Google Client ID',
   'settings.googleClientIdHint':
     'Dán OAuth Client ID (loại Web) bạn tạo trong Google Cloud Console. Chỉ lưu trên thiết bị này.',
@@ -393,7 +395,7 @@ export const vi = {
   'event.splitSingle': 'Tách lần này thành sự kiện riêng',
   'event.naturalApply': 'Phát hiện thời gian — bấm để điền: {{detail}}',
   'tasks.gSync': 'Google',
-  'tasks.gNeedClient': 'Chưa cấu hình Google (thiếu Client ID) — vào Cài đặt để kết nối.',
+  'tasks.gNeedClient': 'Google Tasks cần Client ID trên thiết bị này — vào Cài đặt ▸ Google ▸ Nâng cao để dán lại Client ID (1 lần).',
   'tasks.gDone': 'Đã đồng bộ Google Tasks: +{pulled} mới · đẩy {pushed} · cập nhật {updated}',
   'tasks.gError': 'Đồng bộ Google Tasks lỗi: {msg}',
   'settings.conflicts': 'Xung đột đồng bộ',  'settings.conflictsHint': 'Cùng một sự kiện được sửa ở hai nơi. Chọn bản giữ lại.',

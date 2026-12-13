@@ -327,6 +327,8 @@ export const en: Record<keyof typeof vi, string> = {
   'settings.googleStatus': 'Status',
   'settings.googleNotConnected': 'Not connected',
   'settings.googleConnected': 'Connected',
+  'settings.googleMissingId': 'Missing Client ID',
+  'settings.googleMissingIdHint': 'This device has no Google Client ID (it may have been lost during multi-device sync). Open "Advanced · Client ID" above to paste it again once — your calendar data is untouched.',
   'settings.googleClientId': 'Google Client ID',
   'settings.googleClientIdHint':
     'Paste the OAuth Client ID (Web type) you created in Google Cloud Console. Stored on this device only.',
@@ -394,7 +396,7 @@ export const en: Record<keyof typeof vi, string> = {
   'event.splitSingle': 'Split this occurrence into its own event',
   'event.naturalApply': 'Time detected — tap to fill: {{detail}}',
   'tasks.gSync': 'Google',
-  'tasks.gNeedClient': 'Google not configured (missing Client ID) — connect in Settings.',
+  'tasks.gNeedClient': 'Google Tasks needs a Client ID on this device — go to Settings ▸ Google ▸ Advanced to paste it again (once).',
   'tasks.gDone': 'Google Tasks synced: +{pulled} new · pushed {pushed} · updated {updated}',
   'tasks.gError': 'Google Tasks sync failed: {msg}',
   'settings.conflicts': 'Sync conflicts',

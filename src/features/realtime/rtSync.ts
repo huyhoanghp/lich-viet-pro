@@ -101,6 +101,24 @@ export function isNewer(remoteU: string, knownSig: string | undefined): boolean 
   return remoteU > knownSig;
 }
 
+/**
+ * MERGE settings khi nhận từ RT/cloud (LOG #043): settings là 1 hàng duy nhất
+ * trộn cấu hình đa thiết bị (theme/font…) với dữ liệu THIẾT BỊ NHẬP —
+ * googleClientId / googleAccountEmail. Thiết bị chưa nhập có hàng
+ * googleClientId:null — put mù sẽ XÓA cấu hình Google của thiết bị đã cấu
+ * hình (báo cáo ND 13/12: Cài đặt "Đã kết nối" nhưng tab Việc báo thiếu
+ * Client ID). Remote null → giữ local; remote có giá trị → nhận.
+ */
+export function mergeSettingsOnApply<
+  T extends { googleClientId?: string | null; googleAccountEmail?: string | null },
+>(remote: T, local: Pick<T, 'googleClientId' | 'googleAccountEmail'> | undefined): T {
+  return {
+    ...remote,
+    googleClientId: remote.googleClientId ?? local?.googleClientId ?? null,
+    googleAccountEmail: remote.googleAccountEmail ?? local?.googleAccountEmail ?? null,
+  };
+}
+
 export function toRtDoc(record: unknown, u: string, deleted = false): RtDoc {
   return { p: record, u, d: deleted ? 1 : 0 };
 }
@@ -225,9 +243,13 @@ async function applyRecord(table: RtTable, id: string, d: RtDoc): Promise<void> 
       if (d.d === 1) await db.tasks.delete(id);
       else await db.tasks.put(d.p as Task);
       return;
-    case 'settings':
-      await db.settings.put(d.p as AppSettings);
+    case 'settings': {
+      const remote = d.p as AppSettings;
+      const local = await db.settings.get('app');
+      const merged = mergeSettingsOnApply(remote, local);
+      await db.settings.put(merged);
       return;
+    }
   }
 }
 

@@ -374,6 +374,56 @@ async function createEventUI(p, title) {
   await p.keyboard.press('Escape').catch(() => {});
   await sleep(300);
 
+  // ==== PRO-E2E-14 (LOG #043): RT settings không xóa googleClientId ====
+  // a) thiết bị có Client ID + calendarSources visible → remote settings null
+  //    apply → Client ID phải còn (kịch bản ND: Việc báo thiếu dù Cài đặt "Đã kết nối")
+  await p.goto(BASE, { waitUntil: 'load' });
+  await sleep(1500);
+  await p.evaluate(async () => {
+    const req = indexedDB.open('lich-viet-pro');
+    const db = await new Promise((res, rej) => { req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error); });
+    const s = await new Promise((res) => { const r = db.transaction('settings').objectStore('settings').get('app'); r.onsuccess = () => res(r.result); });
+    s.googleClientId = '1234-test-client-id.apps.googleusercontent.com';
+    s.googleAccountEmail = 'nd@test.vn';
+    await new Promise((res, rej) => { const tx = db.transaction('settings', 'readwrite'); tx.objectStore('settings').put(s); tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
+    // seed calendar source visible (kịch bản ND: đã kết nối lịch)
+    const tx2 = db.transaction('calendarSources', 'readwrite');
+    tx2.objectStore('calendarSources').put({
+      id: 'src-test', type: 'google', externalId: 'nd@test.vn', name: 'nd@test.vn',
+      color: '#3179ce', visible: true, sortOrder: 0, createdAt: new Date().toISOString(),
+    });
+    db.close();
+  });
+  await p.reload({ waitUntil: 'load' });
+  await sleep(1500);
+  // Kịch bản UI thật: mở Cài đặt — phải hiện "Đã kết nối" khi clientId đủ + sources visible
+  await p.goto(BASE + '#/settings', { waitUntil: 'load' });
+  await sleep(1500);
+  const pillText = await p.locator('.google-sync .pill').first().innerText().catch(() => 'none');
+  check('PRO-E2E-14a', 'Cài đặt: Client ID đủ + source visible → pill "Đã kết nối"', pillText.includes('Đã kết nối'), `pill=${pillText}`);
+  // b) xóa clientId trong DB (kịch bản bị ghi đè) + sources vẫn visible → pill phải "Thiếu Client ID" (UI trung thực)
+  await p.evaluate(async () => {
+    const req = indexedDB.open('lich-viet-pro');
+    const db = await new Promise((res, rej) => { req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error); });
+    const s = await new Promise((res) => { const r = db.transaction('settings').objectStore('settings').get('app'); r.onsuccess = () => res(r.result); });
+    s.googleClientId = null;
+    await new Promise((res, rej) => { const tx = db.transaction('settings', 'readwrite'); tx.objectStore('settings').put(s); tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
+    db.close();
+  });
+  await p.goto(BASE + '#/settings', { waitUntil: 'load' });
+  await p.reload({ waitUntil: 'load' });
+  await sleep(1800);
+  const pillText2 = await p.locator('.google-sync .pill').first().innerText().catch(() => 'none');
+  const hintShown = await p.locator('.google-sync [role="alert"]').count();
+  check('PRO-E2E-14b', 'Mất Client ID nhưng source visible → pill "Thiếu Client ID" + cảnh báo', pillText2.includes('Thiếu Client ID') && hintShown >= 1, `pill=${pillText2}`);
+  // c) tab Việc — banner mới hướng dẫn dán lại Client ID
+  await p.goto(BASE + '#/tasks', { waitUntil: 'load' });
+  await sleep(1500);
+  await p.locator('.gsync-btn').first().click();
+  await sleep(700);
+  const gStatusMsg = await p.locator('.gsync-status').first().innerText().catch(() => 'none');
+  check('PRO-E2E-14c', 'Tab Việc: banner hướng dẫn dán lại Client ID (không mơ hồ)', gStatusMsg.includes('Nâng cao'), gStatusMsg.slice(0, 60));
+
   await b.close();
   const pass = results.filter((r) => r.pass).length;
   console.log(`\n== P8 PRO-1 E2E: ${pass} pass, ${results.length - pass} fail ==`);

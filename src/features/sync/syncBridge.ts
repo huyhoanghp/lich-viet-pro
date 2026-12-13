@@ -15,6 +15,8 @@ import {
   revokeAccessToken,
 } from '../google/gis';
 import { connectGoogle, openConflicts, resolveConflict, setQueueChangedCallback, syncAll, type SyncAllResult } from './syncEngine';
+import { scheduleRtPush } from '../realtime/rtSync';
+import { scheduleCloudBackup } from '../cloud/cloudBackup';
 
 const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
 
@@ -33,6 +35,10 @@ export async function saveClientId(clientId: string): Promise<void> {
     updatedAt: new Date().toISOString(),
   });
   clearCachedToken();
+  // LOG #043: Client ID phải lên cloud/RT ngay — nếu không, thiết bị khác
+  // push settings (googleClientId:null) sẽ ghi đè mất cấu hình này.
+  scheduleRtPush();
+  scheduleCloudBackup();
 }
 
 /** Email tài khoản Google đã từng kết nối (hint cho GIS — LOG #039-2). */
