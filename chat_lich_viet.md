@@ -1320,6 +1320,21 @@ ND duyệt PA1 (Agent vận hành console qua CDP theo ủy quyền, Chrome prof
 
 **Lưu ý ND:** máy Android mở lại app (~2s PWA tự cập nhật) → bản sao đã nhân bản bị dọn tự động ở lần mở đầu tiên; kéo tiếp sẽ không sinh thêm bản sao nữa.
 
+### PHẢN HỒI ND 13/12 (LẦN 5) — VẪN CÒN NHÂN BẢN LẦN ĐẦU KÉO (LOG #049, v1.1.3)
+
+**ND báo:** 1.1.2 vẫn nhân bản lần move đầu. **Gốc sót 2 lớp (được CI bắt thêm):**
+
+1. **G-event LEGACY:** các Google event đã INSERT trước 1.1.2 KHÔNG có `appLocalId` → pull máy thiếu mapping vẫn rơi vào `createLocalFromGoogle` → tạo bản sao lần nữa. **Fix:** `findLocalDuplicateOf` — match nội dung (title + allDay + start + end) với row local chưa dirty, chưa có mapping → nối mapping thay vì tạo (SYNC-18). Không trùng gì → vẫn tạo như cũ (SYNC-19, không suy đoán).
+2. **sameMoment so getTime SAI MÚI GIỜ:** Google dateTime có offset RFC3339, local không có → máy khác múi giờ (CI UTC lệch 7h) không match → **vẫn tạo bản sao — chính là lỗi thật còn tồn tại trên máy ND**. **Fix:** so WALL-CLOCK (giờ địa phương ghi trong chuỗi G) — đúng mọi múi giờ (SYNC-18 pass cả TZ +07 và UTC).
+
+3. **dedupe cờ 1-lần bị set khi DB trống** → lần mở sau (khi có bản sao) bị skip (bắt bằng E2E pw-pro5 21a). **Fix:** chạy `dedupeGoogleCopies()` MỖI LẦN mở app (rẻ — 1 lượt quét nhóm; an toàn — chỉ xóa google-copy dirty=false synced trùng hệt title+start+end với bản local).
+
+**Kiểm thử mới (chứng minh không còn lỗi):**
+- **SYNC-18/19/20** (unit): legacy match nối mapping / không trùng vẫn tạo / **FULL-FLOW 2 thiết bị** (A kéo → INSERT → B pull không tạo bản sao, mapping trỏ đúng row RT).
+- **pw-pro5.cjs 2/2**: 21a dedupe tự dọn khi mở app (bản sao xóa mềm, bản dirty giữ nguyên); 21c kéo 3 lần liên tiếp → DB vẫn 1 row.
+- Unit **215/215** (28 files); E2E **182 PASS** (17 suite); tsc/lint (CI error unused params đã sửa) / build PASS **cả TZ +07 lẫn UTC**.
+- Deploy **#35** (`3e3dbf6`, + `4b380b8` lint) — live `index-BIM0sE6p.js` — lần này bundle 1.1.3 xác nhận lên live.
+
 ## 6. Nhật ký quyết định kỹ thuật (ADR)
 
 ### ADR-001 — Tech stack: React 19 + TypeScript + Vite + Dexie
@@ -1930,6 +1945,15 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | URL | https://huyhoanghp.github.io/lich-viet-pro/ |
 | Xác minh live | version 0.13.0 ✓ + bundle `index-LSjdHQOm.js` chứa đủ: conflict-banner, gsync-btn, Tách lần này, BEGIN:VCALENDAR, ?new, eventTemplates, Hoàn tác, CSV (9/9 probe) |
 
+### Deploy #35 — 2026-12-13 (LOG #049 fix nhân bản vòng 2 — v1.1.3)
+
+| Hạng mục | Giá trị |
+|---|---|
+| Commit | `3e3dbf6` — fix(LOG #049): sameMoment so wall-clock thay getTime + match G-event legacy + dedupe mỗi lần mở app (1.1.3) |
+| Run | ✓ success (2 lần fail trước: lint unused params; CI UTC bắt lỗi sameMoment) |
+| URL | https://huyhoanghp.github.io/lich-viet-pro/ |
+| Xác minh live | bundle `index-BIM0sE6p.js` |
+
 ### Deploy #34 — 2026-12-13 (LOG #048 fix nhân bản khi kéo — v1.1.2)
 
 | Hạng mục | Giá trị |
@@ -2034,6 +2058,7 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | 1.1.0 | Phase 10 #5 (Time Blocking + Focus Mode) | #32 | `86164d3` | 2026-12-13 | unit 208 + E2E 177 (PRO-3 8/8 mới, CI run 49085413212 ✓) — bundle B3gTS7aC |
 | 1.1.1 | Fix 2 lỗi ND (Khối giờ ‹ › + lệch cột số tuần) | #33 | `165029f` | 2026-12-13 | unit 208 + E2E 180 (PRO-4 3/3 mới) |
 | 1.1.2 | Fix nhân bản khi kéo (Google pull nối mapping + dedupe) | #34 | `f5404a4` | 2026-12-13 | unit 212 + E2E 183 (SYNC-14..17 mới) |
+| 1.1.3 | Fix nhân bản vòng 2 (legacy match + wall-clock + dedupe mỗi lần mở) | #35 | `3e3dbf6` | 2026-12-13 | unit 215 + E2E 182 (SYNC-18..20, pw-pro5) |
 
 ## 9. Known Issues
 
@@ -2056,7 +2081,7 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 
 ## 10. Working Checkpoint
 
-- **Phase hiện tại:** **v1.1.2 (deploy #34, LOG #048)** — fix nhân bản khi kéo khối (Google pull nối mapping + dedupe tự động). **Chờ ND: mở lại app trên máy Android (dọn bản sao tự động) + nghiệm thu kéo khối không còn nhân bản + chỉ thị bước kế.**
+- **Phase hiện tại:** **v1.1.3 (deploy #35, LOG #049)** — fix nhân bản vòng 2 (legacy match + wall-clock + dedupe mỗi lần mở). **Chờ ND: nghiệm thu kéo khối trên máy Android + CHỌN tính năng mới trong danh sách đề xuất (chạm-tạo-nhanh / resize mép block / undo toast / tìm kiếm toàn cục / Khối giờ tuần…).**
 - **Việc đã hoàn thành:** Phase 1–3.6 ACCEPTED; Phase 4 + LIVE TEST 9/9 (LOG #014); Phase 4.1–4.11; Phase 5.1–5.3 (LOG #037) + console + verify thật (LOG #038); Phase 6 (LOG #039) + 6.1 (LOG #040); Phase 7 realtime (LOG #041 duyệt, 0.12.0); **Phase 8 13/13 (LOG #042 duyệt, 0.14.0)**; fix phản hồi ND (LOG #043/#043b); audit sâu (LOG #044, 0.15.0); **Phase 9A (LOG #045 duyệt, 1.0.0 — Vạn niên + Category CRUD + In lịch + RT categories, unit 195 + E2E 169)**.
 - **Việc đang thực hiện:** (không) — checkpoint deploy #31 xong, docs cập nhật.
 - **Việc chưa thực hiện:** Phase 9 QA 1.0 — KI-007 nghiệm thu vuốt tháng lần cuối, KI-011 GIS popup timeout, performance audit (bundle/lighthouse), iOS Safari check, release notes 1.0.0; verify thật Google Tasks bằng tài khoản Google của ND (consent scope Tasks lần đầu — Trang Việc → nút Google); PWA install máy thật (KI-004).
@@ -2104,4 +2129,5 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | 1.1.0 | 2026-12-13 | **LOG #046 — Phase 10 #5 (ND duyệt):** (10.5a) **Khối giờ (Time Blocking)** — view thứ 5 Lịch: trục 0–24h 56px/h, block sự kiện có giờ kéo DỌC đổi giờ giữ thời lượng (Pointer Events + setPointerCapture + touch-action:none, ngưỡng 6px phân biệt kéo/click, snap 15′, clamp 0..1440, chạm đáy → end ngày kế T00:00); ghi qua updateEvent → dirty + RT/cloud/sync; **series hiển thị cố định** (kéo tác động toàn chuỗi — trung thực); utils thuần TG-01..05; (10.5b) **Focus Mode** — #/focus fullscreen: đang diễn ra + đếm ngược 1s + kế tiếp 48h, Wake Lock "Giữ màn hình sáng" (iOS không hỗ trợ → ẩn nút), Dashboard nút 🎯; E2E pw-pro3 8/8 (block dưới đáy viewport bị NAV ĐÈ — bài học elementsFromPoint); unit 208/208 + E2E 177 PASS; deploy #32 — bundle B3gTS7aC |
 | 1.1.1 | 2026-12-13 | **LOG #047 — fix 2 lỗi ND:** (1) **Khối giờ luôn hôm nay** — NNG: prev/next chỉ setAnchor trong khi TimeGrid/DayView render theo selected (bug view Ngày có sẵn từ Phase 3.5) → step ngày đồng bộ cả 2 state (PRO-E2E-20a/b); (2) **Lệch cột Thứ khi bật số tuần** — NNG: `.cal-row:has(.week-num)` không match ô `week-num-head` của hàng đầu → head 7 cột chứa 8 ô, nhãn Thứ trượt 1 cột → fix :has(.week-num-head) (PRO-E2E-20c dx=0px); ổn định pw-pro2 16b (nhấn Đồng bộ ngay). Unit 208 + E2E 180 PASS; deploy #33 |
 | 1.1.2 | 2026-12-13 | **LOG #048 — fix nhân bản khi kéo khối:** NNG — mappings device-local, RT không sync; máy A kéo → INSERT Google event (không mapping) → máy B pull → createLocalFromGoogle TẠO BẢN SAO → RT lan ngược (ảnh Agenda: Read ×3, PI ×3 trùng giờ, LG ×3). Fix: (1) push gắn extendedProperties {appId, appLocalId}; (2) pull branch !mapping → nối mapping theo appLocalId thay vì tạo mới; (3) dedupeGoogleCopies dọn 1 lần khi mở app (xóa mềm bản google-copy khi nhóm có bản local). Unit 212 (+4 SYNC-14..17) + E2E 183 PASS; deploy #34 |
+| 1.1.3 | 2026-12-13 | **LOG #049 — fix nhân bản vòng 2:** (1) G-event LEGACY (trước 1.1.2, không appLocalId) pull máy thiếu mapping vẫn tạo bản sao → `findLocalDuplicateOf` match title+start+end nối mapping; (2) `sameMoment` so getTime sai múi giờ (CI UTC bắt được — lệch 7h → không match → tạo bản sao — lỗi thật trên máy ND) → so WALL-CLOCK; (3) dedupe cờ 1-lần bị set khi DB trống → chạy MỖI lần mở app. SYNC-18/19/20 + pw-pro5 2/2; unit 215 + E2E 182 PASS; deploy #35 |
 | 0.9.10 | 2026-12-11 | **Phase 4.10 — fix 3 lỗi nghiệm thu + tài liệu deploy (LOG #035):** ND xác nhận Cài đặt nhận vuốt ✓. Fix: (S1) **`.vp-scroll > * { flex-shrink: 0 }`** — scroller flex column đang CO nội dung cao hơn viewport (Cài đặt nén còn 5-40px, "mục ẩn nhấn không mở"); (S2) **`.cal-swipe-zone` tách vùng** — swipe đổi tháng chỉ bọc lưới, panel Sự kiện độc lập hoàn toàn (theo yêu cầu ND); (S3) **padding-bottom +3rem** bù slack bị `.viewpager` overflow-y:hidden cắt (Agenda đáy bị che 14px); bổ sung Deploy #16/#17 + **bảng tổng hợp Version↔Deploy↔Commit**; TS-11 scrollIntoView + P41-01 đổi kỳ vọng theo ND; unit 96/96 + E2E 78/78; deploy #18 |
