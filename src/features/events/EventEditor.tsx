@@ -88,6 +88,8 @@ const REMINDER_OPTIONS: Array<{ minutes: number; labelKey: TranslationKey }> = [
   { minutes: 1440, labelKey: 'event.reminderDay1' },
   { minutes: 2880, labelKey: 'event.reminderDay2' },
   { minutes: 4320, labelKey: 'event.reminderDay3' },
+  // 9A (LOG #045): nhắc trước 1 tuần — hữu ích cho giỗ/đám cưới âm lịch
+  { minutes: 10080, labelKey: 'event.reminderWeek1' },
 ];
 
 type RepeatPreset = 'once' | 'daily' | 'weekdays' | 'weekly' | 'monthlyNth' | 'monthlyDate' | 'yearly' | 'custom';

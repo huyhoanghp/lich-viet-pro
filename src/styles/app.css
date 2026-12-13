@@ -715,8 +715,11 @@ body {
   font-weight: 700;
 }
 .cal-day.lunar-fullmoon .lunar-sub {
-  color: var(--text-2);
+  color: #c2410c;
   font-weight: 700;
+}
+html[data-theme='dark'] .cal-day.lunar-fullmoon .lunar-sub {
+  color: #fdba74;
 }
 .cal-day.other-month {
   background: transparent;
@@ -1483,3 +1486,99 @@ html[data-theme='dark'] .conflict-banner { color: #fdba74; }
   color: var(--danger-text, #b91c1c);
 }
 html[data-theme='dark'] .gsync-status.error { color: #fca5a5; }
+
+/* 9A Vạn niên (LOG #045) */
+.vn-summary { margin-top: 0.5rem; }
+.vn-line { margin: 0.15rem 0; font-size: 0.9rem; }
+.vn-line.main { font-weight: 600; font-size: 1rem; }
+.vn-line.muted { color: var(--text-2); font-size: 0.8rem; }
+.vn-truc {
+  margin-top: 0.6rem;
+  padding: 0.6rem;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.vn-truc-name { font-weight: 600; font-size: 0.9rem; }
+.vn-cols { display: flex; gap: 0.8rem; margin-top: 0.4rem; flex-wrap: wrap; }
+.vn-col { flex: 1 1 140px; font-size: 0.82rem; }
+.vn-col-title { font-weight: 600; margin-bottom: 0.2rem; }
+.vn-col.good .vn-col-title { color: var(--success-text, #15803d); }
+.vn-col.bad .vn-col-title { color: var(--danger-text, #b91c1c); }
+.vn-item { margin: 0.1rem 0; }
+.vn-hours { margin-top: 0.7rem; }
+.vn-hour-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+}
+.vn-hour {
+  padding: 0.35rem 0.3rem;
+  border-radius: 8px;
+  background: var(--surface-2);
+  text-align: center;
+  font-size: 0.78rem;
+}
+.vn-hour.golden { background: #fef3c7; outline: 1px solid #f59e0b; }
+html[data-theme='dark'] .vn-hour.golden { background: #78350f; outline-color: #fbbf24; }
+.vn-hour-cc { display: block; font-weight: 600; }
+.vn-hour-range { display: block; color: var(--text-2); }
+.vn-legend { margin-top: 0.4rem; font-size: 0.75rem; }
+
+/* 9A Categories (LOG #045) */
+.cat-row { gap: 0.5rem; }
+.cat-name { display: inline-flex; align-items: center; gap: 0.45rem; min-width: 0; flex: 1 1 auto; }
+.cat-dot { width: 0.8rem; height: 0.8rem; border-radius: 999px; flex: 0 0 auto; }
+.cat-actions { display: inline-flex; gap: 0.25rem; flex: 0 0 auto; }
+.cat-actions .btn { padding: 0.2rem 0.5rem; font-size: 0.8rem; }
+.cat-del { color: var(--danger-text, #b91c1c); }
+.cat-name-input { flex: 1 1 140px; min-width: 120px; }
+.cat-color-input { width: 2.4rem; height: 2.2rem; padding: 0; border: 1px solid var(--border); border-radius: 8px; background: transparent; }
+.settings-error { color: var(--danger-text, #b91c1c); font-size: 0.82rem; margin-top: 0.3rem; }
+.settings-note { font-size: 0.78rem; margin-top: 0.35rem; }
+
+/* 9A Print lịch tháng (LOG #045) */
+.vn-actions { margin-top: 0.5rem; }
+.print-page { padding: 1rem; }
+.print-toolbar { display: flex; gap: 0.7rem; align-items: center; margin-bottom: 0.8rem; }
+.print-sheet { background: #fff; color: #111; border: 1px solid #ddd; border-radius: 8px; padding: 0.8rem; }
+.print-title { font-size: 1.2rem; font-weight: 700; text-align: center; margin-bottom: 0.6rem; }
+.print-grid { display: grid; grid-template-columns: repeat(7, 1fr); border: 1px solid #ccc; }
+.print-head {
+  padding: 0.25rem;
+  text-align: center;
+  font-weight: 700;
+  font-size: 0.75rem;
+  background: #f1f1f1;
+  border: 0.5px solid #ccc;
+}
+.print-cell {
+  min-height: 72px;
+  border: 0.5px solid #ccc;
+  padding: 2px 3px;
+  font-size: 0.68rem;
+  overflow: hidden;
+}
+.print-cell.dim { background: #fafafa; color: #999; }
+.print-num { font-weight: 700; font-size: 0.8rem; }
+.print-lunar { font-weight: 400; font-size: 0.62rem; color: #666; }
+.print-holiday { color: #b91c1c; font-size: 0.6rem; }
+.print-event { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.print-event.more { color: #666; }
+@media print {
+  .no-print { display: none !important; }
+  .print-page { padding: 0; }
+  .print-sheet { border: none; border-radius: 0; padding: 0; }
+  .print-grid { page-break-inside: avoid; }
+  .print-cell { min-height: 18mm; }
+  body { background: #fff; }
+}
+
+/* 9A Rằm nổi bật hơn (LOG #045) — ghi đè lunar-fullmoon cũ ở trên */
+.cal-day.lunar-fullmoon .lunar-sub {
+  color: #c2410c;
+  font-weight: 700;
+}
+html[data-theme='dark'] .cal-day.lunar-fullmoon .lunar-sub {
+  color: #fdba74;
+}

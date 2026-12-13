@@ -51,8 +51,10 @@ function check(id, ok, detail = '') {
   await page.waitForTimeout(600);
   const detailOpen = await page.locator('.sheet, [role="dialog"]').last().isVisible().catch(() => false);
   check('AU-04 chi tiết event mở', detailOpen);
-  // Bấm Sửa nếu có
-  const editBtn = page.locator('button', { hasText: /Sửa|Edit/ }).last();
+  // Bấm Sửa nếu có — CHỐT: nút Sửa nằm trong sheet chi tiết (.sheet .btn.primary);
+  // locator toàn trang sẽ bắt nhầm nút "Sửa" của CategoriesSection (Settings ẩn
+  // trong pager ngang — 9A) gây timeout click (log #045).
+  const editBtn = page.locator('.sheet .btn.primary', { hasText: /Sửa|Edit/ }).first();
   if (await editBtn.isVisible().catch(() => false)) {
     await editBtn.click();
     await page.waitForTimeout(500);
@@ -66,7 +68,7 @@ function check(id, ok, detail = '') {
   // A5. Xóa event
   await page.locator('.event-item, .selected-day-panel .event-item').first().click();
   await page.waitForTimeout(500);
-  const delBtn = page.locator('button', { hasText: /Xóa|Delete/ }).last();
+  const delBtn = page.locator('.sheet button', { hasText: /Xóa|Delete/ }).last();
   if (await delBtn.isVisible().catch(() => false)) {
     await delBtn.click();
     await page.waitForTimeout(400);

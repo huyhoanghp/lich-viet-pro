@@ -14,18 +14,19 @@
  *   task (hard delete) → rtRecordDeleted() ghi tombstone lên cloud.
  * - Phạm vi sync (bằng chứng điều tra LOG #041): events, eventSeries
  *   (rule âm nằm trong series.rule), eventExceptions, tasks, settings.
- *   KHÔNG sync: lunarRules (bảng trống — chỉ seed), categories (chỉ seed
- *   mặc định giống nhau, chưa có CRUD), occurrences/jobs/mappings/queue
- *   (device-local, tạo lại từ engine).
+ *   LOG #045 (9A): thêm categories (Category CRUD đã có — last-write-wins
+ *   theo updatedAt, xóa → tombstone). KHÔNG sync: lunarRules (bảng trống —
+ *   chỉ seed), occurrences/jobs/mappings/queue (device-local, tạo lại từ
+ *   engine).
  * - Auto backup cloud (cloudBackup) KHÔNG đụng — hai hệ chạy song song.
  */
 
 import { db } from '../../db/db';
-import type { AppSettings, CalendarEvent, EventException, EventSeries, Task } from '../../db/types';
+import type { AppSettings, CalendarEvent, EventCategory, EventException, EventSeries, Task } from '../../db/types';
 import { getCloudAccount } from '../cloud/cloudAuth';
 import { getFirebaseRuntime } from '../cloud/firebase';
 
-export type RtTable = 'events' | 'series' | 'exceptions' | 'tasks' | 'settings';
+export type RtTable = 'events' | 'series' | 'exceptions' | 'tasks' | 'categories' | 'settings';
 export const RT_SETTINGS_ID = 'app';
 
 /**
@@ -151,17 +152,23 @@ export async function rtRecordDeleted(table: Exclude<RtTable, 'settings'>, id: s
   }
 }
 
-async function pushTableRecords(table: 'events' | 'series' | 'exceptions' | 'tasks'): Promise<void> {
+async function pushTableRecords(
+  table: 'events' | 'series' | 'exceptions' | 'tasks' | 'categories',
+): Promise<void> {
   const account = await getCloudAccount();
   if (!account) return;
   const { firestore } = await getFirebaseRuntime();
   const { doc, writeBatch } = await import('firebase/firestore');
 
-  const getRecords: Record<typeof table, () => Promise<Array<CalendarEvent | EventSeries | EventException | Task>>> = {
+  const getRecords: Record<
+    typeof table,
+    () => Promise<Array<CalendarEvent | EventSeries | EventException | Task | EventCategory>>
+  > = {
     events: () => db.events.toArray(),
     series: () => db.eventSeries.toArray(),
     exceptions: () => db.eventExceptions.toArray(),
     tasks: () => db.tasks.toArray(),
+    categories: () => db.eventCategories.toArray(),
   };
   const records = await getRecords[table]();
   const dirty = records.filter((r) => {
@@ -207,6 +214,7 @@ export async function pushNow(): Promise<void> {
     await pushTableRecords('series');
     await pushTableRecords('exceptions');
     await pushTableRecords('tasks');
+    await pushTableRecords('categories');
     await pushSettings();
     if (status.state === 'error' || status.state === 'connecting') setStatus({ state: 'on', error: null });
   } catch (err) {
@@ -243,6 +251,10 @@ async function applyRecord(table: RtTable, id: string, d: RtDoc): Promise<void> 
       if (d.d === 1) await db.tasks.delete(id);
       else await db.tasks.put(d.p as Task);
       return;
+    case 'categories':
+      if (d.d === 1) await db.eventCategories.delete(id);
+      else await db.eventCategories.put(d.p as EventCategory);
+      return;
     case 'settings': {
       const remote = d.p as AppSettings;
       const local = await db.settings.get('app');
@@ -273,7 +285,7 @@ async function openListeners(uid: string): Promise<void> {
   const { firestore } = await getFirebaseRuntime();
   const { collection, doc, onSnapshot } = await import('firebase/firestore');
 
-  const tables: Array<Exclude<RtTable, 'settings'>> = ['events', 'series', 'exceptions', 'tasks'];
+  const tables: Array<Exclude<RtTable, 'settings'>> = ['events', 'series', 'exceptions', 'tasks', 'categories'];
   for (const table of tables) {
     const colRef = collection(firestore as never, 'users', uid, rtCollectionName(table));
     const unsub = onSnapshot(colRef as never, (snap) => {

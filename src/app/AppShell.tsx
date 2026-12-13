@@ -6,6 +6,7 @@ import { ReloadPrompt } from '../components/ReloadPrompt';
 import { ReminderToasts } from '../components/ReminderToasts';
 import { startReminderScheduler } from '../features/reminders/reminderEngine';
 import { startRtSync } from '../features/realtime/rtSync';
+import { dedupeCategories } from '../features/categories/categoryService';
 import { installAutoSync, syncOnAppStart } from '../features/sync/syncBridge';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { CalendarPage } from '../features/calendar/CalendarPage';
@@ -108,6 +109,7 @@ export function AppShell(): React.JSX.Element {
     void startReminderScheduler().then((fn) => {
       stop = fn;
     });
+    void dedupeCategories().catch(() => {}); // 9A: gộp danh mục trùng tên (thiết bị cũ UUID + mới cat-*)
     return () => {
       stopWatchdog();
       stop?.();

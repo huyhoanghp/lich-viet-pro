@@ -202,6 +202,8 @@ export interface EventCategory {
   color: string;
   sortOrder: number;
   system: boolean;
+  /** LOG #045 (9A): dùng cho RT last-write-wins khi đồng bộ danh mục. */
+  updatedAt?: string;
 }
 
 /** 8.9 Mẫu sự kiện tự tạo (Phase 8, LOG #041 duyệt) — khởi tạo nhanh từ mẫu. */

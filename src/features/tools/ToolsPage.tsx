@@ -9,6 +9,8 @@ import { clampInt, parseIsoDate, safeFormatDate } from './convertUtils';
 import type { EventDisplay } from '../events/eventService';
 import type { TranslationKey } from '../../i18n';
 import { computeTimeReport, type TimeReport } from '../reports/timeReport';
+import { dayTruc, hoursOfDay, hourRangeLabel } from '../../engines/astro/vanNien';
+import { monthCanChi, yearCanChi, getTietKhi } from '../../engines/lunar';
 
 function pad2(n: number): string {
   return `${n}`.padStart(2, '0');
@@ -18,7 +20,7 @@ function isoOf(d: Date): string {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 }
 
-type ToolTab = 'search' | 'jump' | 'calc' | 'convert' | 'report';
+type ToolTab = 'search' | 'jump' | 'calc' | 'convert' | 'report' | 'vannien';
 
 /** Tìm kiếm & Tiện ích — yêu cầu ND: tìm sự kiện, đến ngày, tính ngày, đổi âm–dương. */
 export function ToolsPage(): React.JSX.Element {
@@ -32,6 +34,7 @@ export function ToolsPage(): React.JSX.Element {
     { key: 'calc', label: 'tools.tabCalc' },
     { key: 'convert', label: 'tools.tabConvert' },
     { key: 'report', label: 'tools.tabReport' },
+    { key: 'vannien', label: 'tools.tabVanNien' },
   ];
 
   return (
@@ -63,6 +66,7 @@ export function ToolsPage(): React.JSX.Element {
       {tab === 'calc' && <CalcTab />}
       {tab === 'convert' && <ConvertTab />}
       {tab === 'report' && <ReportTab />}
+      {tab === 'vannien' && <VanNienTab />}
     </>
   );
 }
@@ -527,6 +531,86 @@ function ConvertTab(): React.JSX.Element {
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+/** Tab Vạn niên — âm lịch, can chi, trực, giờ hoàng đạo (Phase 9A, nguồn đã đối chiếu). */
+function VanNienTab(): React.JSX.Element {
+  const { t, language } = useI18n();
+  const navigate = useNavigate();
+  const today = useMemo(() => new Date(), []);
+  const [date, setDate] = useState(isoOf(today));
+  const selected = useMemo(() => parseIsoDate(date) ?? today, [date, today]);
+  const locale = language === 'vi' ? 'vi-VN' : 'en-US';
+
+  const lunar = useMemo(
+    () => solar2Lunar(selected.getDate(), selected.getMonth() + 1, selected.getFullYear()),
+    [selected],
+  );
+  const jd = useMemo(
+    () => jdFromDate(selected.getDate(), selected.getMonth() + 1, selected.getFullYear()),
+    [selected],
+  );
+  const dChi = useMemo(() => dayCanChi(jd), [jd]);
+  const mChi = useMemo(() => monthCanChi(lunar.month, lunar.year), [lunar]);
+  const yChi = useMemo(() => yearCanChi(lunar.year), [lunar]);
+  const truc = useMemo(() => dayTruc(selected), [selected]);
+  const hours = useMemo(() => hoursOfDay(selected), [selected]);
+  const tietKhi = useMemo(() => getTietKhi(selected), [selected]);
+  const monthIso = `${selected.getFullYear()}-${pad2(selected.getMonth() + 1)}`;
+
+  return (
+    <div className="card tools-card" data-testid="vn-tab">
+      <div className="section-label">{t('tools.vnTitle')}</div>
+      <div className="field">
+        <label className="field-caption" htmlFor="vn-date">{t('tools.vnDate')}</label>
+        <input id="vn-date" className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+      </div>
+      <div className="vn-actions no-print">
+        <button type="button" className="btn secondary" onClick={() => navigate(`/print?ym=${monthIso}`)}>
+          {t('tools.vnPrint')}
+        </button>
+      </div>
+
+      <div className="vn-summary" data-testid="vn-summary">
+        <div className="vn-line main">{safeFormatDate(selected, locale, { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })}</div>
+        <div className="vn-line">
+          {t('tools.vnLunar', { day: lunar.day, month: lunar.month, year: lunar.year })}
+          {lunar.isLeapMonth ? ` (${t('event.lunarLeap')})` : ''}
+        </div>
+        <div className="vn-line">{t('tools.vnDayChi', { label: dChi.label })} · {t('tools.vnMonthChi', { label: mChi.label })} · {t('tools.vnYearChi', { label: yChi.label })}</div>
+        <div className="vn-line muted">{t('tools.vnTietKhi', { name: tietKhi.name })}</div>
+      </div>
+
+      <div className="vn-truc" data-testid="vn-truc">
+        <div className="vn-truc-name">
+          {t('tools.vnTruc', { name: truc.name })} — {truc.meaning}
+        </div>
+        <div className="vn-cols">
+          <div className="vn-col good">
+            <div className="vn-col-title">{t('tools.vnGoodFor')}</div>
+            {truc.goodFor.map((g) => <div key={g} className="vn-item">{g}</div>)}
+          </div>
+          <div className="vn-col bad">
+            <div className="vn-col-title">{t('tools.vnBadFor')}</div>
+            {truc.badFor.map((b) => <div key={b} className="vn-item">{b}</div>)}
+          </div>
+        </div>
+      </div>
+
+      <div className="vn-hours" data-testid="vn-hours">
+        <div className="vn-col-title">{t('tools.vnHoursTitle')}</div>
+        <div className="vn-hour-grid">
+          {hours.map((h) => (
+            <div key={h.hourStart} className={`vn-hour${h.isGolden ? ' golden' : ''}`}>
+              <span className="vn-hour-cc">{h.canChi}</span>
+              <span className="vn-hour-range">{hourRangeLabel(h.hourStart)}</span>
+            </div>
+          ))}
+        </div>
+        <div className="vn-legend muted">{t('tools.vnHoursLegend')}</div>
+      </div>
     </div>
   );
 }

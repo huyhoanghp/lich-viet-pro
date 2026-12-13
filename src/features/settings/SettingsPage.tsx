@@ -15,6 +15,7 @@ import {
 } from '../../db/backup';
 import { GoogleSyncSection } from './GoogleSyncSection';
 import { CloudBackupSection } from './CloudBackupSection';
+import { CategoriesSection } from './CategoriesSection';
 import { getEventsBetween, createEventsBulk, onEventsChanged } from '../events/eventService';
 import { buildIcs, parseIcsEvents, veventToEventInput } from '../ics/ics';
 import { parseCsvEvents } from '../ics/csvImport';
@@ -323,6 +324,9 @@ export function SettingsPage(): React.JSX.Element {
           <span className="settings-value">{settings.timezone}</span>
         </div>
       </div>
+
+      <div className="section-label">{t('settings.group.categories')}</div>
+      <CategoriesSection />
 
       <div className="section-label">{t('settings.group.lunar')}</div>
       <div className="card settings-card">

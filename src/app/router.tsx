@@ -3,6 +3,7 @@ import { AppShell } from './AppShell';
 import { AppErrorBoundary } from '../components/ErrorBoundary';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { CalendarPage } from '../features/calendar/CalendarPage';
+import { PrintPage } from '../features/calendar/PrintPage';
 import { TasksPage } from '../features/tasks/TasksPage';
 import { AgendaPage } from '../features/agenda/AgendaPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
@@ -17,6 +18,8 @@ export function AppRouter(): React.JSX.Element {
     <HashRouter>
       <AppErrorBoundary>
         <Routes>
+          {/* /print ngoài AppShell — trang in A4 không bottom nav (9A) */}
+          <Route path="/print" element={<PrintPage />} />
           <Route element={<AppShell />}>
             <Route path="/" element={<DashboardPage />} />
             <Route path="/calendar" element={<CalendarPage />} />

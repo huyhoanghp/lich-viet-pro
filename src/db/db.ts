@@ -47,12 +47,17 @@ export const DEFAULT_SETTINGS: Omit<AppSettings, 'id' | 'updatedAt'> = {
   cloudAutoBackup: true,
 };
 
-export const DEFAULT_CATEGORIES: Array<Omit<EventCategory, 'id'>> = [
-  { name: 'Việc', color: '#2563EB', sortOrder: 0, system: true },
-  { name: 'Cá nhân', color: '#059669', sortOrder: 1, system: true },
-  { name: 'Gia đình', color: '#EA580C', sortOrder: 2, system: true },
-  { name: 'Học tập', color: '#7C3AED', sortOrder: 3, system: true },
-  { name: 'Nghỉ ngơi', color: '#0D9488', sortOrder: 4, system: true },
+/**
+ * Seed danh mục mặc định — ID CỐ ĐỊNH (9A, LOG #045): hai thiết bị seed cùng
+ * bộ id để RT put last-write-wins gộp thành một bộ thay vì nhân đôi UUID.
+ * Migration dedupeCategories() xử lý thiết bị cũ đã seed UUID random.
+ */
+export const DEFAULT_CATEGORIES: Array<Omit<EventCategory, 'id'> & { seedId: string }> = [
+  { seedId: 'cat-viec', name: 'Việc', color: '#2563EB', sortOrder: 0, system: true },
+  { seedId: 'cat-ca-nhan', name: 'Cá nhân', color: '#059669', sortOrder: 1, system: true },
+  { seedId: 'cat-gia-dinh', name: 'Gia đình', color: '#EA580C', sortOrder: 2, system: true },
+  { seedId: 'cat-hoc-tap', name: 'Học tập', color: '#7C3AED', sortOrder: 3, system: true },
+  { seedId: 'cat-nghi-ngoi', name: 'Nghỉ ngơi', color: '#0D9488', sortOrder: 4, system: true },
 ];
 
 /**
@@ -132,7 +137,14 @@ db.on('populate', async (tx) => {
     updatedAt: now,
   } satisfies AppSettings);
   await tx.table('eventCategories').bulkAdd(
-    DEFAULT_CATEGORIES.map((c) => ({ ...c, id: crypto.randomUUID() })),
+    DEFAULT_CATEGORIES.map((c) => ({
+      id: c.seedId,
+      name: c.name,
+      color: c.color,
+      sortOrder: c.sortOrder,
+      system: c.system,
+      updatedAt: now,
+    })),
   );
   await tx.table('calendarSources').add({
     id: crypto.randomUUID(),
