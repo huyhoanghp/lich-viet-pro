@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useI18n, type TranslationKey } from '../../i18n';
 import { useSettings } from '../settings/SettingsContext';
 import { nextMajorHoliday } from '../../engines/lunar';
@@ -16,6 +17,7 @@ import type { EventDisplay } from '../events/eventService';
 export function DashboardPage(): React.JSX.Element {
   const { t, formatTime } = useI18n();
   const { settings } = useSettings();
+  const navigate = useNavigate();
   const now = useMemo(() => new Date(), []);
   const info = useMemo(() => lunarDayInfo(now, 7), [now]);
   const upcoming = useMemo(() => nextMajorHoliday(now), [now]);
@@ -57,6 +59,9 @@ export function DashboardPage(): React.JSX.Element {
             {info.dayChi.label} · {info.monthChi.label} · {info.yearChi.label}
           </div>
         </div>
+        <button type="button" className="btn secondary focus-entry" data-testid="focus-entry" onClick={() => navigate('/focus')}>
+          🎯 {t('focus.entry')}
+        </button>
       </div>
 
       {settings.showTietKhi && (

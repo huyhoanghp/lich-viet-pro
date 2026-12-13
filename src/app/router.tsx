@@ -4,6 +4,7 @@ import { AppErrorBoundary } from '../components/ErrorBoundary';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { CalendarPage } from '../features/calendar/CalendarPage';
 import { PrintPage } from '../features/calendar/PrintPage';
+import { FocusPage } from '../features/focus/FocusPage';
 import { TasksPage } from '../features/tasks/TasksPage';
 import { AgendaPage } from '../features/agenda/AgendaPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
@@ -20,6 +21,8 @@ export function AppRouter(): React.JSX.Element {
         <Routes>
           {/* /print ngoài AppShell — trang in A4 không bottom nav (9A) */}
           <Route path="/print" element={<PrintPage />} />
+          {/* /focus ngoài AppShell — chế độ tập trung fullscreen (10#5) */}
+          <Route path="/focus" element={<FocusPage />} />
           <Route element={<AppShell />}>
             <Route path="/" element={<DashboardPage />} />
             <Route path="/calendar" element={<CalendarPage />} />

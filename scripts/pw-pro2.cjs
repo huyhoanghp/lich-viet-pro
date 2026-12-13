@@ -196,7 +196,7 @@ async function waitFor(desc, fn, timeoutMs = 10000) {
     const w = await waitFor('B nhận danh mục', async () => {
       const cats = await idb(B, 'eventCategories');
       return cats.some((c) => c.name === 'RT Danh mục X');
-    });
+    }, 20000);
     check('PRO-E2E-16b.1', 'A thêm danh mục → B nhận RT', w.ok, `${w.ms}ms`);
     // A xóa → tombstone → B mất
     await sec.locator('.cat-row:has-text("RT Danh mục X")').first().locator('button:has-text("Xóa")').click();

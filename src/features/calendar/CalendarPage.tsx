@@ -6,16 +6,18 @@ import { MonthView, type MonthMode } from './MonthView';
 import { DayView } from './DayView';
 import { WeekView } from './WeekView';
 import { YearView } from './YearView';
+import { TimeGrid } from './TimeGrid';
 import { Fab } from '../../components/Fab';
 import { EventEditor, type EditingTarget } from '../events/EventEditor';
 import { EventDetailSheet } from '../events/EventDetailSheet';
 import { groupEventsByDate, useEventRange } from '../events/useEvents';
+import { updateEvent } from '../events/eventService';
 import { lunarDayInfo } from './lunarDisplay';
 import { useSwipe } from './useSwipe';
 import type { EventDisplay } from '../events/eventService';
 import type { TranslationKey } from '../../i18n';
 
-type View = 'day' | 'week' | 'month' | 'year';
+type View = 'day' | 'week' | 'month' | 'year' | 'timegrid';
 
 function addDays(d: Date, n: number): Date {
   const out = new Date(d);
@@ -81,6 +83,7 @@ export function CalendarPage(): React.JSX.Element {
   const range = useMemo((): [Date, Date] => {
     switch (view) {
       case 'day':
+      case 'timegrid':
         return [selected, selected];
       case 'week': {
         const s = startOfWeek(anchor, settings.weekStart);
@@ -111,6 +114,7 @@ export function CalendarPage(): React.JSX.Element {
   const prev = useMemo(() => {
     switch (view) {
       case 'day':
+      case 'timegrid':
         return () => setAnchor((a) => addDays(a, -1));
       case 'week':
         return () => setAnchor((a) => addDays(a, -7));
@@ -124,6 +128,7 @@ export function CalendarPage(): React.JSX.Element {
   const next = useMemo(() => {
     switch (view) {
       case 'day':
+      case 'timegrid':
         return () => setAnchor((a) => addDays(a, 1));
       case 'week':
         return () => setAnchor((a) => addDays(a, 7));
@@ -138,6 +143,7 @@ export function CalendarPage(): React.JSX.Element {
     const locale = settings.language === 'vi' ? 'vi-VN' : 'en-US';
     switch (view) {
       case 'day':
+      case 'timegrid':
         return formatDateLong(anchor);
       case 'week': {
         const start = new Date(anchor);
@@ -159,6 +165,7 @@ export function CalendarPage(): React.JSX.Element {
     { key: 'week', label: 'calendar.view.week' },
     { key: 'month', label: 'calendar.view.month' },
     { key: 'year', label: 'calendar.view.year' },
+    { key: 'timegrid', label: 'calendar.view.timegrid' },
   ];
 
   /**
@@ -283,6 +290,24 @@ export function CalendarPage(): React.JSX.Element {
               onPrev={prev}
               onNext={next}
               eventsByDate={eventsByDate}
+            />
+          </div>
+        )}
+        {view === 'timegrid' && (
+          <div className="cal-swipe-zone tg-zone">
+            <TimeGrid
+              date={selected}
+              events={selectedEvents}
+              onEventClick={setDetail}
+              onMove={(ev, start, end) => {
+                if (!ev.eventId) return;
+                void updateEvent(ev.eventId, {
+                  startDate: start.slice(0, 10),
+                  startTime: start.slice(11, 16),
+                  endDate: end.slice(0, 10),
+                  endTime: end.slice(11, 16),
+                }).catch(() => {});
+              }}
             />
           </div>
         )}
