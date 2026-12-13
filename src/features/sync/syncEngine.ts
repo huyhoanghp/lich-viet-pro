@@ -225,6 +225,26 @@ export async function applyGoogleEvent(gEvent: GoogleEvent, calendarId: string):
     if (gEvent.originalStart !== undefined || (gEvent.recurrence === undefined && props.localSeriesId)) {
       return 'skipped';
     }
+    // LOG #048: Google event do chính app push (thiết bị khác) — mappings là
+    // device-local nên pull trên máy thiếu mapping trước đây TẠO BẢN SAO
+    // (ND báo: kéo block sinh thêm khối giống hệt). Row local đã về máy này
+    // qua RT → nối mapping theo appLocalId thay vì tạo mới (§7.4 đúng nghĩa).
+    if (props.appId === APP_ID && props.appLocalId) {
+      const local = await db.events.get(props.appLocalId);
+      if (local && !local.deleted) {
+        await upsertMapping({
+          localEventId: local.id,
+          googleCalendarId: calendarId,
+          googleEventId,
+          etag: gEvent.etag ?? null,
+          appId: APP_ID,
+          localSeriesId: props.localSeriesId ?? local.seriesId,
+          lunarOccurrenceKey: null,
+          ruleVersion: props.ruleVersion,
+        });
+        return 'applied';
+      }
+    }
     await createLocalFromGoogle(gEvent, calendarId);
     return 'applied';
   }
@@ -425,6 +445,40 @@ async function recordConflict(local: CalendarEvent, gEvent: GoogleEvent, calenda
   };
   await db.syncConflicts.add(conflict);
   await db.events.put({ ...local, syncStatus: 'conflict' });
+}
+
+/**
+ * LOG #048: dọn bản sao do pull tạo trước khi có fix (mappings device-local —
+ * thiết bị kia pull Google event của app → createLocalFromGoogle → RT lan
+ * ngược thành 2 khối giống hệt). An toàn: chỉ xóa mềm bản copy khi nhóm
+ * (title+start+end+allDay) có bản source='local' chính thống; bản copy nhận
+ * diện source='google' + dirty=false + synced. Trả số bản đã xóa mềm.
+ */
+export async function dedupeGoogleCopies(): Promise<number> {
+  const all = await db.events.filter((e) => !e.deleted && !!e.title).toArray();
+  const groups = new Map<string, CalendarEvent[]>();
+  for (const ev of all) {
+    const key = `${ev.title}\n${ev.allDay ? 'A' : 'T'}\n${ev.start}\n${ev.end}`;
+    const g = groups.get(key);
+    if (g) g.push(ev);
+    else groups.set(key, [ev]);
+  }
+  const now = nowIso();
+  let removed = 0;
+  for (const g of groups.values()) {
+    if (g.length < 2) continue;
+    const locals = g.filter((e) => e.source === 'local');
+    if (locals.length === 0) continue;
+    const copies = g.filter(
+      (e) => e.source === 'google' && e.dirty === false && e.syncStatus === 'synced',
+    );
+    for (const copy of copies) {
+      await db.events.update(copy.id, { deleted: true, dirty: true, updatedAt: now });
+      removed++;
+    }
+  }
+  if (removed > 0) notifyEventsChanged();
+  return removed;
 }
 
 /* ===================== PUSH QUEUE (§7.6) ===================== */
@@ -653,6 +707,14 @@ async function pushSolarSeries(
     start: anchor.allDay ? { date: anchor.start.slice(0, 10) } : { dateTime: toRfc3339(anchor.start) },
     end: anchor.allDay ? { date: anchor.end.slice(0, 10) } : { dateTime: toRfc3339(anchor.end) },
     recurrence: buildRrule(rule),
+    extendedProperties: {
+      private: {
+        appId: APP_ID,
+        appLocalId: anchor.id,
+        localSeriesId: series.id,
+        ruleVersion: String(series.ruleVersion),
+      },
+    },
   };
   if (mapping?.googleEventId) {
     const updated = await gPatch(token, calendarId, mapping.googleEventId, body);
@@ -703,6 +765,9 @@ function localToGoogleEvent(local: CalendarEvent): GoogleEvent {
     description: local.notes ?? undefined,
     start: local.allDay ? { date: local.start.slice(0, 10) } : { dateTime: toRfc3339(local.start) },
     end: local.allDay ? { date: local.end.slice(0, 10) } : { dateTime: toRfc3339(local.end) },
+    // LOG #048: metadata app để thiết bị khác pull nhận diện (nối mapping,
+    // không tạo bản sao — mappings device-local, row data đi qua RT).
+    extendedProperties: { private: { appId: APP_ID, appLocalId: local.id } },
   };
 }
 

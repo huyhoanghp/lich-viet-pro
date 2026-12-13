@@ -8,6 +8,8 @@ import { startReminderScheduler } from '../features/reminders/reminderEngine';
 import { startRtSync } from '../features/realtime/rtSync';
 import { dedupeCategories } from '../features/categories/categoryService';
 import { installAutoSync, syncOnAppStart } from '../features/sync/syncBridge';
+import { dedupeGoogleCopies } from '../features/sync/syncEngine';
+import { db } from '../db/db';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { CalendarPage } from '../features/calendar/CalendarPage';
 import { TasksPage } from '../features/tasks/TasksPage';
@@ -110,6 +112,18 @@ export function AppShell(): React.JSX.Element {
       stop = fn;
     });
     void dedupeCategories().catch(() => {}); // 9A: gộp danh mục trùng tên (thiết bị cũ UUID + mới cat-*)
+    // LOG #048: dọn MỘT LẦN bản sao sự kiện do Google pull tạo trước fix
+    void (async () => {
+      try {
+        const done = await db.appMetadata.get('dedupeGoogleCopies:v1');
+        if (!done) {
+          await dedupeGoogleCopies();
+          await db.appMetadata.put({ key: 'dedupeGoogleCopies:v1', value: true });
+        }
+      } catch {
+        /* im lặng — lần mở sau thử lại */
+      }
+    })();
     return () => {
       stopWatchdog();
       stop?.();

@@ -48,11 +48,12 @@ export async function findMappingByOccurrenceKey(
     .first();
 }
 
-/** Metadata chống trùng nhúng vào Google Event (§9.6). */
+/** Metadata chống trùng nhúng vào Google Event (§9.6 + LOG #048). */
 export function occurrenceExtendedProps(meta: {
   localSeriesId: string;
   occurrenceKey: string;
   ruleVersion: number;
+  localEventId?: string;
   lunar?: { day: number; month: number; leap: boolean } | null;
 }): { private: Record<string, string> } {
   const priv: Record<string, string> = {
@@ -61,6 +62,7 @@ export function occurrenceExtendedProps(meta: {
     occurrenceKey: meta.occurrenceKey,
     ruleVersion: String(meta.ruleVersion),
   };
+  if (meta.localEventId) priv.appLocalId = meta.localEventId;
   if (meta.lunar) {
     priv.lunarDay = String(meta.lunar.day);
     priv.lunarMonth = String(meta.lunar.month);
@@ -71,6 +73,7 @@ export function occurrenceExtendedProps(meta: {
 
 export function readOccurrenceProps(gEvent: { extendedProperties?: { private?: Record<string, string> } }): {
   appId: string | null;
+  appLocalId: string | null;
   localSeriesId: string | null;
   occurrenceKey: string | null;
   ruleVersion: number | null;
@@ -78,6 +81,7 @@ export function readOccurrenceProps(gEvent: { extendedProperties?: { private?: R
   const priv = gEvent.extendedProperties?.private ?? {};
   return {
     appId: priv.appId ?? null,
+    appLocalId: priv.appLocalId ?? null,
     localSeriesId: priv.localSeriesId ?? null,
     occurrenceKey: priv.occurrenceKey ?? null,
     ruleVersion: priv.ruleVersion ? Number(priv.ruleVersion) : null,

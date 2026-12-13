@@ -13,6 +13,7 @@ import { materializeSeries } from './materialize';
 import {
   applyGoogleEvent,
   connectGoogle,
+  dedupeGoogleCopies,
   drainQueue,
   enqueueEvent,
   openConflicts,
@@ -518,5 +519,93 @@ describe('Sync Engine (mock transport)', () => {
     expect(after?.syncStatus).toBe('synced');
     const queue = await db.syncQueue.count();
     expect(queue).toBe(0);
+  });
+
+  it('SYNC-14 (LOG #048): pull Google event có appLocalId → nối mapping vào row local RT-đã-đồng-bộ, KHÔNG tạo bản sao', async () => {
+    const local = await seedLocalEvent({ title: 'Read', start: '2026-12-23T02:30:00', end: '2026-12-23T03:30:00' });
+    const before = await db.events.count();
+    const r = await applyGoogleEvent(
+      {
+        id: 'g-remote-1',
+        summary: 'Read',
+        etag: 'e9',
+        start: { dateTime: '2026-12-23T02:30:00+07:00' },
+        end: { dateTime: '2026-12-23T03:30:00+07:00' },
+        extendedProperties: { private: { appId: 'lich-viet-pro', appLocalId: local.id } },
+      },
+      CAL,
+    );
+    expect(r).toBe('applied');
+    expect(await db.events.count()).toBe(before); // không tạo row mới
+    const map = await findMappingByGoogleEvent(CAL, 'g-remote-1');
+    expect(map?.localEventId).toBe(local.id); // nối mapping đúng row RT-đã-đồng-bộ
+  });
+
+  it('SYNC-15 (LOG #048): pull Google event appLocalId nhưng local chưa có row → fallback tạo mới', async () => {
+    const r = await applyGoogleEvent(
+      {
+        id: 'g-remote-2',
+        summary: 'Chưa về local',
+        etag: 'e10',
+        start: { dateTime: '2026-12-24T09:00:00+07:00' },
+        end: { dateTime: '2026-12-24T10:00:00+07:00' },
+        extendedProperties: { private: { appId: 'lich-viet-pro', appLocalId: 'khong-ton-tai' } },
+      },
+      CAL,
+    );
+    expect(r).toBe('applied');
+    const rows = await db.events.filter((e) => !e.deleted).toArray();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].source).toBe('google');
+  });
+
+  it('SYNC-16 (LOG #048): dedupeGoogleCopies xóa mềm bản google-copy, giữ bản local cùng title+start+end', async () => {
+    const local = await seedLocalEvent({ title: 'PI', start: '2026-12-23T09:00:00', end: '2026-12-23T12:00:00' });
+    await seedLocalEvent({
+      title: 'PI',
+      start: '2026-12-23T09:00:00',
+      end: '2026-12-23T12:00:00',
+      source: 'google',
+      syncStatus: 'synced',
+      dirty: false,
+    });
+    // bản google nhưng dirty (đang sửa) → KHÔNG được đụng
+    await seedLocalEvent({
+      title: 'PI',
+      start: '2026-12-23T15:00:00',
+      end: '2026-12-23T16:00:00',
+      source: 'google',
+      syncStatus: 'conflict',
+      dirty: true,
+    });
+    const removed = await dedupeGoogleCopies();
+    expect(removed).toBe(1);
+    const kept = await db.events.get(local.id);
+    expect(kept?.deleted).toBe(false);
+    const gCopies = await db.events.filter((e) => e.source === 'google').toArray();
+    const dupCopy = gCopies.find((e) => e.start === '2026-12-23T09:00:00');
+    const dirtyCopy = gCopies.find((e) => e.start === '2026-12-23T15:00:00');
+    expect(dupCopy?.deleted).toBe(true); // bản copy đã xóa mềm
+    expect(dirtyCopy?.deleted).toBe(false); // bản dirty giữ nguyên
+  });
+
+  it('SYNC-17 (LOG #048): push INSERT gắn extendedProperties appId + appLocalId để máy khác nối mapping', async () => {
+    const posts: MockEvent[] = [];
+    setApiTransport(
+      transportFrom({
+        calendarList: [{ id: CAL, summary: 'Lịch chính', primary: true }],
+        list: () => ({ status: 200, items: [], nextSyncToken: 'TOK' }),
+        insert: (_c, body) => {
+          posts.push(body);
+          return { id: `srv-${posts.length}`, etag: `e-${posts.length}` };
+        },
+      }),
+    );
+    await connectGoogle('tok');
+    const local = await seedLocalEvent();
+    await enqueueEvent('create', local.id, null);
+    await drainQueue('tok', CAL);
+    expect(posts[0]?.extendedProperties?.private?.appId).toBe('lich-viet-pro');
+    expect(posts[0]?.extendedProperties?.private?.appLocalId).toBe(local.id);
   });
 });
