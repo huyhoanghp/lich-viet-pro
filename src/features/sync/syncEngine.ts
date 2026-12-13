@@ -180,13 +180,17 @@ async function pullLoop(
 
 type ApplyResult = 'applied' | 'skipped';
 
-/** So 2 mốc giờ, dung sai < 1 phút (Google RFC3339 có giây/TZ, local "T02:30"). */
+/**
+ * So 2 mốc giờ theo WALL-CLOCK (giờ địa phương ghi trong chuỗi), KHÔNG so
+ * getTime — Google dateTime luôn có offset (RFC3339) còn local "T02:30" thì
+ * không: so getTime sai trên thiết bị khác múi giờ (CI UTC: lệch 7h → KHÔNG
+ * match → vẫn tạo bản sao — chính là lỗi còn sót của LOG #048).
+ */
 export function sameMoment(a: string | undefined, b: string): boolean {
   if (!a) return false;
-  const da = new Date(a).getTime();
-  const dbb = new Date(b.length === 10 ? `${b}T12:00:00` : b).getTime();
-  if (Number.isNaN(da) || Number.isNaN(dbb)) return false;
-  return Math.abs(da - dbb) < 60_000;
+  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(a);
+  if (!m) return false;
+  return m[1] === b.slice(0, 10) && m[2] === b.slice(11, 16);
 }
 
 /**
