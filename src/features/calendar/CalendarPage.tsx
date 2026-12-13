@@ -368,7 +368,7 @@ export function CalendarPage(): React.JSX.Element {
           </div>
         )}
         {view === 'timegrid' && (
-          <div className="cal-swipe-zone tg-zone">
+          <div className="cal-swipe-zone tg-zone" {...swipe}>
             <TimeGrid
               date={selected}
               days={tgMode === 'week' ? tgWeekDays : undefined}
