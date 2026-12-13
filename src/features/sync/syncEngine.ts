@@ -180,6 +180,43 @@ async function pullLoop(
 
 type ApplyResult = 'applied' | 'skipped';
 
+/** So 2 mốc giờ, dung sai < 1 phút (Google RFC3339 có giây/TZ, local "T02:30"). */
+export function sameMoment(a: string | undefined, b: string): boolean {
+  if (!a) return false;
+  const da = new Date(a).getTime();
+  const dbb = new Date(b.length === 10 ? `${b}T12:00:00` : b).getTime();
+  if (Number.isNaN(da) || Number.isNaN(dbb)) return false;
+  return Math.abs(da - dbb) < 60_000;
+}
+
+/**
+ * LOG #049: tìm row local trùng nội dung (title + allDay + start + end) với
+ * Google event LEGACY (không appLocalId). Chỉ ghép khi: row chưa dirty
+ * (không bẻ nhầm bản đang sửa) và chưa có mapping nào trỏ đi.
+ */
+export async function findLocalDuplicateOf(
+  gEvent: GoogleEvent,
+  calendarId: string,
+): Promise<CalendarEvent | undefined> {
+  const title = gEvent.summary;
+  if (!title) return undefined;
+  const allDay = Boolean(gEvent.start?.date);
+  const gs = allDay ? gEvent.start?.date : gEvent.start?.dateTime;
+  const ge = allDay ? gEvent.end?.date ?? gEvent.start?.date : gEvent.end?.dateTime ?? gEvent.start?.dateTime;
+  if (!gs) return undefined;
+  const rows = await db.events
+    .filter((e) => !e.deleted && !e.dirty && e.title === title && e.allDay === allDay)
+    .toArray();
+  for (const e of rows) {
+    if (allDay) {
+      if (e.start === gs && e.end === ge && !(await findMapping(e.id, calendarId))) return e;
+    } else if (sameMoment(gs, e.start) && sameMoment(ge, e.end) && !(await findMapping(e.id, calendarId))) {
+      return e;
+    }
+  }
+  return undefined;
+}
+
 /** Áp dụng 1 Google Event vào local — idempotent, chống vòng lặp (§7.4). */
 export async function applyGoogleEvent(gEvent: GoogleEvent, calendarId: string): Promise<ApplyResult> {
   const googleEventId = gEvent.id;
@@ -244,6 +281,24 @@ export async function applyGoogleEvent(gEvent: GoogleEvent, calendarId: string):
         });
         return 'applied';
       }
+    }
+    // LOG #049: G-event LEGACY (insert trước 1.1.2, không có appLocalId) vẫn
+    // rơi xuống đây trên máy thiếu mapping → tạo bản sao lần nữa. Match nội
+    // dung (title + start + end) với row local sẵn có, chưa dirty, chưa có
+    // mapping → nối mapping thay vì tạo (an toàn: chỉ ghép khi trùng cả 3).
+    const dup = await findLocalDuplicateOf(gEvent, calendarId);
+    if (dup) {
+      await upsertMapping({
+        localEventId: dup.id,
+        googleCalendarId: calendarId,
+        googleEventId,
+        etag: gEvent.etag ?? null,
+        appId: props.appId ?? APP_ID,
+        localSeriesId: dup.seriesId,
+        lunarOccurrenceKey: null,
+        ruleVersion: props.ruleVersion,
+      });
+      return 'applied';
     }
     await createLocalFromGoogle(gEvent, calendarId);
     return 'applied';

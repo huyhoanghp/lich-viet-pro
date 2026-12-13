@@ -608,4 +608,77 @@ describe('Sync Engine (mock transport)', () => {
     expect(posts[0]?.extendedProperties?.private?.appId).toBe('lich-viet-pro');
     expect(posts[0]?.extendedProperties?.private?.appLocalId).toBe(local.id);
   });
+
+  it('SYNC-18 (LOG #049): pull G-event LEGACY (không appLocalId) trùng title+start+end với row local → nối mapping, KHÔNG tạo bản sao', async () => {
+    const local = await seedLocalEvent({ title: 'Read', start: '2026-12-23T02:30:00', end: '2026-12-23T03:30:00' });
+    await db.events.update(local.id, { dirty: false, syncStatus: 'synced' });
+    const before = await db.events.count();
+    const r = await applyGoogleEvent(
+      {
+        id: 'g-legacy-1',
+        summary: 'Read',
+        etag: 'e20',
+        start: { dateTime: '2026-12-23T02:30:00+07:00' },
+        end: { dateTime: '2026-12-23T03:30:00+07:00' },
+      },
+      CAL,
+    );
+    expect(r).toBe('applied');
+    expect(await db.events.count()).toBe(before);
+    const map = await findMappingByGoogleEvent(CAL, 'g-legacy-1');
+    expect(map?.localEventId).toBe(local.id);
+  });
+
+  it('SYNC-19 (LOG #049): pull G-event LEGACY KHÔNG trùng nội dung nào → vẫn tạo mới (không suy đoán)', async () => {
+    const r = await applyGoogleEvent(
+      {
+        id: 'g-legacy-2',
+        summary: 'Khác hẳn',
+        etag: 'e21',
+        start: { dateTime: '2026-12-25T08:00:00+07:00' },
+        end: { dateTime: '2026-12-25T09:00:00+07:00' },
+      },
+      CAL,
+    );
+    expect(r).toBe('applied');
+    const rows = await db.events.filter((e) => !e.deleted).toArray();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].source).toBe('google');
+  });
+
+  it('SYNC-20 (LOG #049): FULL-FLOW lần đầu kéo 2 thiết bị — A kéo → INSERT Google; B pull KHÔNG tạo bản sao (match nội dung)', async () => {
+    let inserted: MockEvent | undefined;
+    setApiTransport(
+      transportFrom({
+        calendarList: [{ id: CAL, summary: 'Lịch chính', primary: true }],
+        list: (params) => ({
+          status: 200,
+          // lần pull đầu rỗng (trước khi A push); sau đó trả đúng event A vừa insert
+          items: inserted ? [inserted] : [],
+          nextSyncToken: 'TOK-B',
+        }),
+        insert: (_c, body) => {
+          inserted = { ...body, id: 'g-inserted', etag: 'eI' };
+          return inserted;
+        },
+      }),
+    );
+    await connectGoogle('tok');
+    // Máy A: sự kiện đã từng sync (mapping CÓ) — ND kéo đổi giờ → PATCH
+    const local = await seedLocalEvent({ title: 'PI', start: '2026-12-23T05:00:00', end: '2026-12-23T08:00:00' });
+    await enqueueEvent('create', local.id, null);
+    await drainQueue('tok', CAL);
+    expect(inserted).toBeTruthy();
+    // Máy B: row local đã về qua RT (cùng id, dirty=false) — pull nhận G-event
+    // (transport mock không gắn appLocalId vào INSERT → đúng HÌNH LEGACY 1.1.0)
+    await db.events.update(local.id, { dirty: false, syncStatus: 'synced' });
+    const before = await db.events.count();
+    await pullCalendar('tok', CAL);
+    // etag khớp lần sync trước → apply bỏ qua (§7.4) — quyết định: KHÔNG tạo bản sao
+    expect(await db.events.count()).toBe(before);
+    const map = await findMappingByGoogleEvent(CAL, 'g-inserted');
+    expect(map?.localEventId).toBe(local.id); // mapping trỏ đúng row RT (không có row source=google thừa)
+    const googleRows = await db.events.filter((e) => e.source === 'google').toArray();
+    expect(googleRows).toHaveLength(0);
+  });
 });
