@@ -651,7 +651,7 @@ describe('Sync Engine (mock transport)', () => {
     setApiTransport(
       transportFrom({
         calendarList: [{ id: CAL, summary: 'Lịch chính', primary: true }],
-        list: (params) => ({
+        list: () => ({
           status: 200,
           // lần pull đầu rỗng (trước khi A push); sau đó trả đúng event A vừa insert
           items: inserted ? [inserted] : [],
