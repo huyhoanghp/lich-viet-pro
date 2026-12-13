@@ -1233,6 +1233,16 @@ ND duyệt PA1 (Agent vận hành console qua CDP theo ủy quyền, Chrome prof
 
 **Kiểm chứng:** unit **179/179** (+3 TASK-API-06); tsc/lint/i18n/build PASS; deploy #29 (CI run 49053210298 ✓) — live bundle `index-BAdyGyYv.js`. **Chờ ND nghiệm thu:** Tab Việc → bấm "⟳ Google" → (consent Tasks 1 lần nếu hỏi) → "Đã đồng bộ Google Tasks" + task F1 lên Google Tasks.
 
+### AUDIT SÂU TỰ ĐỘNG (LOG #044, v0.15.0 — ND chỉ thị "audit tự phát hiện lỗi ẩn sâu")
+
+**Phương pháp:** (1) code review pattern nguy cơ toàn src/ (JSON.parse không guard, dangerouslySetInnerHTML, non-null assert ngoài test, Date không guard, Intl locale); (2) **E2E biên mới `pw-audit-deep.cjs` 8 kịch bản** (chuỗi độc natural input — emoji/500 ký tự/99:99/15/25/thứ 9; dữ liệu biên báo cáo — đảo giờ/allDay/category mất; **offline roundtrip** — tạo event/task khi offline → online; **import file rác** — ICS HTML/CSV rác; **thao tác nhanh** — 8 lần tạo liên tiếp; **jump 31/12/9999**); (3) unit mock Google transport.
+
+**Lỗi ẩn phát hiện & khắc phục (1 lỗi thật):**
+- **A-1 `googleApi.ts:89` — `JSON.parse(text)` không guard trong `call()`:** Google trả 200 với body KHÔNG phải JSON (HTML captive portal/proxy) → SyntaxError thô văng qua mọi luồng sync/undo (syncNowSilent chỉ bắt GoogleApiError). **Fix:** body rỗng → `{}`; parse lỗi → `GoogleApiError(status, 'Phản hồi Google không đúng định dạng JSON')` — các đường sync bắt status xử lý được. AUD-01..03 (googleApi.test.ts mới).
+- Các vùng kiểm tra ĐÃ an toàn (bằng chứng): parseSolarRule/parseLunarRule try+clamp; backup validateBackupFile try + validate schema; firebase tolerantParseObject; tasksApi classifyTasksError (043b); timeReport guard NaN + allDay; naturalInput regex O(n) không catastrophic backtracking; csvImport guard dòng rỗng; reminderEngine Date.now() luôn hợp lệ; ErrorBoundary 3 lớp từ Phase 6.
+
+**Kết quả:** AUDIT DEEP **8/8 PASS**; unit **182/182** (25 files, +3 googleApi); regression đầy đủ 13 suite E2E **154 PASS** (PRO-1 34 + audit-deep 8 + cloud 12 + RT 7 + 93 chính); tsc/lint/i18n/build PASS; deploy #30 (CI run 49055615707 ✓) — live bundle `index-Ca50U-E0.js`.
+
 ## 6. Nhật ký quyết định kỹ thuật (ADR)
 
 ### ADR-001 — Tech stack: React 19 + TypeScript + Vite + Dexie
@@ -1843,6 +1853,15 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | URL | https://huyhoanghp.github.io/lich-viet-pro/ |
 | Xác minh live | version 0.13.0 ✓ + bundle `index-LSjdHQOm.js` chứa đủ: conflict-banner, gsync-btn, Tách lần này, BEGIN:VCALENDAR, ?new, eventTemplates, Hoàn tác, CSV (9/9 probe) |
 
+### Deploy #30 — 2026-12-13 (LOG #044 audit sâu — v0.15.0)
+
+| Hạng mục | Giá trị |
+|---|---|
+| Commit | `47a76a3` — audit(deep): guard googleApi non-JSON 200 body + pw-audit-deep 8 edge scenarios |
+| Run | https://github.com/huyhoanghp/lich-viet-pro/actions/runs/49055615707 — ✓ success |
+| URL | https://huyhoanghp.github.io/lich-viet-pro/ |
+| Xác minh live | bundle mới `index-Ca50U-E0.js` |
+
 ### Deploy #29 — 2026-12-13 (LOG #043b fix Google Tasks 403 — v0.14.2)
 
 | Hạng mục | Giá trị |
@@ -1897,6 +1916,7 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | 0.14.0 | Phase 8 nhóm 3 (8.12 + 8.13 — XONG 13/13) | #27 | `47076b4` | 2026-12-13 | unit 173 + E2E 143 (PRO-1 31/31, CI run 49044477888 ✓) — bundle DjNRj4pO; live: tab Báo cáo + natural hint |
 | 0.14.1 | Fix mất Client ID (LOG #043 phản hồi ND) | #28 | `eb92881` | 2026-12-13 | unit 176 + E2E 146 (PRO-1 34/34, CI run 49047880885 ✓) — bundle DZgsA480 |
 | 0.14.2 | Fix Google Tasks 403 (LOG #043b phản hồi ND) | #29 | `8c1ae45` | 2026-12-13 | unit 179 (CI run 49053210298 ✓) — bundle BAdyGyYv; Tasks API Enabled trên GCP project |
+| 0.15.0 | Audit sâu tự động (LOG #044) | #30 | `47a76a3` | 2026-12-13 | unit 182 + E2E 154 (audit-deep 8/8 mới, CI run 49055615707 ✓) — bundle Ca50U-E0 |
 
 ## 9. Known Issues
 
@@ -1918,7 +1938,7 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 
 ## 10. Working Checkpoint
 
-- **Phase hiện tại:** **PHASE 8 XONG 13/13 (v0.14.0) + LOG #043/#043b fix Google (v0.14.2, deploy #29)** — (043) RT settings merge bảo vệ googleClientId + saveClientId push RT/cloud + pill "Thiếu Client ID"; (043b) **Google Tasks API đã BẬT trên project lich-viet-pro-517123** (console CDP, Status: Enabled) + token scope-aware (bỏ cache thiếu scope tasks) + 403 phân loại api_disabled/insufficient_scope với banner hướng dẫn. Chờ ND nghiệm thu: Việc → "⟳ Google" (consent Tasks 1 lần).
+- **Phase hiện tại:** **AUDIT SÂU XONG (v0.15.0, deploy #30, LOG #044)** — fix A-1 googleApi non-JSON body + suite `pw-audit-deep.cjs` 8 kịch bản biên. Chờ ND duyệt lộ trình tính năng mới (báo cáo LOG #045 đề xuất trong chat): Phase 9A = 4 mục Cao (Vạn Niên/Giờ hoàng đạo, Web Push, Category CRUD, Mời người + Lịch gia đình) → 1.0.0; Phase 10 = Time Blocking kéo-thả + Focus, Câu tự nhiên v2 + giọng nói, PDF/In lịch.
 - **Việc đã hoàn thành:** Phase 1–3.6 ACCEPTED; Phase 4 + LIVE TEST 9/9 (LOG #014); Phase 4.1–4.11; Phase 5.1–5.3 (LOG #037) + console + verify thật (LOG #038); Phase 6 (LOG #039) + 6.1 (LOG #040); Phase 7 realtime (LOG #041 duyệt, 0.12.0); **Phase 8 13/13 (LOG #042 duyệt, 0.14.0, 173 unit + 143 E2E, PRO-1 31/31)**.
 - **Việc đang thực hiện:** (không) — checkpoint deploy #27 xong, docs cập nhật.
 - **Việc chưa thực hiện:** **Phase 9 QA 1.0** — KI-007 nghiệm thu vuốt tháng lần cuối, KI-011 GIS popup timeout, performance audit (bundle/lighthouse), iOS Safari check, release notes 1.0.0; verify thật Google Tasks bằng tài khoản Google của ND (consent scope Tasks lần đầu — Trang Việc → nút Google); PWA install máy thật (KI-004).
@@ -1961,4 +1981,5 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | 0.14.0 | 2026-12-13 | **Phase 8 nhóm 3 — XONG 13/13:** (8.12) **Báo cáo thời gian theo nhóm** — `computeTimeReport` thuần (giao khoảng, %, allDay đếm riêng, "Chưa phân loại"/"(đã xóa)") + tab "Báo cáo" trong Tools (Tuần/Tháng này-trước, thanh % màu category) RPT-01..05 + PRO-E2E-12; (8.13) **Câu tự nhiên offline** (không AI API §13.4) — `parseNaturalEvent` regex tiếng Việt (hôm nay/mai/mốt/tuần sau/thứ X/3/5 DD/MM/9h/9h30/14:30/3 giờ chiều/9h-11h) → pill "✨ Phát hiện thời gian" điền form khi tạo mới NAT-01..07 + PRO-E2E-13; fix CI flake ACT-05 — timestamp monotonic `nextStamp()` (Dexie orderBy không bảo toàn thứ tự chèn khi trùng ms); EVT35-LIVE-06 4→5 tab; unit 173/173 + E2E 143 PASS (PRO-1 31/31); deploy #27 — live bundle DjNRj4pO |
 | 0.14.1 | 2026-12-13 | **LOG #043 — fix "Tab Việc báo thiếu Client ID dù Cài đặt Đã kết nối":** root cause 3 lớp — `saveClientId` không push RT/cloud → Client ID kẹt thiết bị nhập; thiết bị khác push settings full-row `googleClientId:null` → RT apply put mù xóa Client ID; pill Cài đặt chỉ dựa calendarSources (device-local) nên dối trạng thái. Fix: `mergeSettingsOnApply` (RT apply merge — remote null giữ local, RT-04a/b/c); `saveClientId` → scheduleRtPush + scheduleCloudBackup; pill "Thiếu Client ID" + cảnh báo dán lại khi mất; banner Việc hướng dẫn rõ. ND dán lại Client ID 1 lần trên thiết bị bị mất. Unit 176/176 + E2E 146 PASS (PRO-1 34/34 + PRO-E2E-14a/b/c); deploy #28 — bundle DZgsA480 |
 | 0.14.2 | 2026-12-13 | **LOG #043b — fix "Google Tasks HTTP 403":** (1) **Google Tasks API chưa bật** trên project 597092662200 (lich-viet-pro-517123) — Agent bật qua Cloud Console CDP (profile gchrome-profile), xác minh "Status: Enabled"; (2) token cache không scope-aware — `obtainToken` trả cache cũ thiếu scope `auth/tasks` → 403 insufficientPermissions. Fix app: GIS lưu `response.scope` vào session (`getCachedTokenScopes`); obtainToken bỏ cache thiếu scope tasks; `tasks_insufficient_scope` → xin token lại với consent + retry; `classifyTasksError` parse body 403/404 (api_disabled / insufficient_scope / other — TASK-API-06a/b/c); banner: API chưa bật → hướng dẫn Console, thiếu quyền → bấm lại để consent. Unit 179/179; deploy #29 — bundle BAdyGyYv |
+| 0.15.0 | 2026-12-13 | **LOG #044 — audit sâu tự động:** code review pattern nguy cơ + E2E biên mới `pw-audit-deep.cjs` 8/8 (chuỗi độc natural input, dữ liệu biên báo cáo, offline roundtrip, import ICS/CSV rác, 8 lần tạo nhanh, jump 9999). Lỗi ẩn duy nhất: **A-1 `googleApi.call` JSON.parse không guard** — Google trả 200 body HTML (proxy) → SyntaxError văng luồng sync; fix gói GoogleApiError (AUD-01..03). Unit 182/182 + E2E 154 PASS; deploy #30 — bundle Ca50U-E0 |
 | 0.9.10 | 2026-12-11 | **Phase 4.10 — fix 3 lỗi nghiệm thu + tài liệu deploy (LOG #035):** ND xác nhận Cài đặt nhận vuốt ✓. Fix: (S1) **`.vp-scroll > * { flex-shrink: 0 }`** — scroller flex column đang CO nội dung cao hơn viewport (Cài đặt nén còn 5-40px, "mục ẩn nhấn không mở"); (S2) **`.cal-swipe-zone` tách vùng** — swipe đổi tháng chỉ bọc lưới, panel Sự kiện độc lập hoàn toàn (theo yêu cầu ND); (S3) **padding-bottom +3rem** bù slack bị `.viewpager` overflow-y:hidden cắt (Agenda đáy bị che 14px); bổ sung Deploy #16/#17 + **bảng tổng hợp Version↔Deploy↔Commit**; TS-11 scrollIntoView + P41-01 đổi kỳ vọng theo ND; unit 96/96 + E2E 78/78; deploy #18 |
