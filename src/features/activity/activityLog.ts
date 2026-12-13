@@ -11,13 +11,29 @@ import { rtRecordDeleted } from '../realtime/rtSync';
 
 const MAX_ENTRIES = 50;
 
+/**
+ * Timestamp ISO monotonic: trong cùng 1ms bổ sung seq 4 chữ số trước 'Z'
+ * để orderBy('createdAt') bảo toàn thứ tự chèn (CI chạy quá nhanh dễ trùng ms).
+ */
+let lastMs = -1;
+let seq = 0;
+function nextStamp(): string {
+  const t = Date.now();
+  if (t === lastMs) seq += 1;
+  else {
+    lastMs = t;
+    seq = 0;
+  }
+  return `${new Date(t).toISOString().slice(0, -1)}${String(seq).padStart(4, '0')}Z`;
+}
+
 export async function logActivity(
   kind: ActivityEntry['kind'],
   action: ActivityEntry['action'],
   label: string,
   undo: ActivityUndo | null,
 ): Promise<void> {
-  const now = new Date().toISOString();
+  const now = nextStamp();
   await db.activityLog.put({
     id: crypto.randomUUID(),
     kind,
@@ -44,7 +60,7 @@ export async function listRecentActivity(limit = 10): Promise<ActivityEntry[]> {
 export async function performUndo(entry: ActivityEntry): Promise<string | null> {
   const fresh = await db.activityLog.get(entry.id);
   if (!fresh || !fresh.undo || fresh.undoneAt) return null;
-  const now = new Date().toISOString();
+  const now = nextStamp();
   const u = fresh.undo;
   switch (u.type) {
     case 'restore_records': {
