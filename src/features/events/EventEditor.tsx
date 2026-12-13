@@ -15,6 +15,7 @@ import { parseLunarRule, expandLunarRule } from '../../engines/recurrence/lunar'
 import { parseSolarRule, type SolarRule } from '../../engines/recurrence/solar';
 import { solar2Lunar } from '../../engines/lunar';
 import { safeFormatDate } from '../tools/convertUtils';
+import { parseNaturalEvent } from '../natural/naturalInput';
 import { PickerSheet, PickerButton, type PickerOption } from '../../components/PickerSheet';
 
 export interface EditingTarget {
@@ -430,6 +431,28 @@ export function EventEditor({ open, initialDate, editing, onClose }: EventEditor
   const isLunar = form.calendarKind === 'lunar';
   const startDate = useMemo(() => new Date(`${form.startDate}T12:00:00`), [form.startDate]);
   const locale = useMemo(() => (language === 'vi' ? 'vi-VN' : 'en-US'), [language]);
+
+  /* 8.13 câu tự nhiên: chỉ gợi ý khi KHÔNG đang sửa sự kiện cũ (tránh ghi đè vô ý). */
+  const natural = useMemo(
+    (): ReturnType<typeof parseNaturalEvent> | null =>
+      !editing && form.title.trim().length >= 4 ? parseNaturalEvent(form.title) : null,
+    [editing, form.title],
+  );
+  const naturalDetail = natural
+    ? `${safeFormatDate(new Date(`${natural.startDate}T12:00:00`), locale, { day: '2-digit', month: '2-digit' })}${natural.allDay ? '' : ` · ${natural.startTime}${natural.startTime !== natural.endTime ? `–${natural.endTime}` : ''}`}`
+    : '';
+  const applyNatural = (): void => {
+    if (!natural?.matched) return;
+    patch({
+      title: natural.title,
+      startDate: natural.startDate,
+      endDate: natural.endDate,
+      startTime: natural.startTime,
+      endTime: natural.endTime,
+      allDay: natural.allDay,
+    });
+  };
+
   const weekdayName = useCallback(
     (dow: number): string => new Intl.DateTimeFormat(locale, { weekday: 'long' }).format(new Date(2024, 0, 7 + dow)),
     [locale],
@@ -700,6 +723,11 @@ export function EventEditor({ open, initialDate, editing, onClose }: EventEditor
               placeholder={t('event.titlePlaceholder')}
               onChange={(e) => patch({ title: e.target.value })}
             />
+            {natural?.matched && (
+              <button type="button" className="natural-hint" onClick={applyNatural}>
+                ✨ {t('event.naturalApply', { detail: naturalDetail })}
+              </button>
+            )}
           </div>
           <div className="field">
             <span className="field-caption">{t('event.calendarKind')}</span>

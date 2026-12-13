@@ -391,6 +391,7 @@ export const vi = {
   'event.conflictWith': 'Trùng lịch với: {items}. Bạn vẫn có thể lưu.',
   'tasks.toEvent': 'Chuyển thành sự kiện lịch',
   'event.splitSingle': 'Tách lần này thành sự kiện riêng',
+  'event.naturalApply': 'Phát hiện thời gian — bấm để điền: {{detail}}',
   'tasks.gSync': 'Google',
   'tasks.gNeedClient': 'Chưa cấu hình Google (thiếu Client ID) — vào Cài đặt để kết nối.',
   'tasks.gDone': 'Đã đồng bộ Google Tasks: +{pulled} mới · đẩy {pushed} · cập nhật {updated}',

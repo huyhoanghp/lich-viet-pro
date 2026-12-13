@@ -349,6 +349,31 @@ async function createEventUI(p, title) {
   const stillOk = await p.locator('.tools-card').count();
   check('PRO-E2E-12b', 'Đổi khoảng tháng trước → render ổn định', stillOk >= 1);
 
+  // ==== PRO-E2E-13 (8.13): Câu tự nhiên "Họp nhóm mai 9h" ====
+  await p.goto(BASE + '#/calendar?new=1', { waitUntil: 'load' });
+  await sleep(1200);
+  await p.locator('#ev-title').fill('Họp nhóm mai 9h');
+  await sleep(400);
+  const hintVisible = await p.locator('.natural-hint').isVisible().catch(() => false);
+  check('PRO-E2E-13a', 'Gợi ý "Phát hiện thời gian" hiện khi gõ câu tự nhiên', hintVisible);
+  if (hintVisible) {
+    await p.locator('.natural-hint').click();
+    await sleep(400);
+    const titleVal = await p.locator('#ev-title').inputValue();
+    const t1 = await p.locator('input[type="time"]').nth(0).inputValue();
+    const t2 = await p.locator('input[type="time"]').nth(1).inputValue();
+    const hintGone = !(await p.locator('.natural-hint').isVisible().catch(() => false));
+    check(
+      'PRO-E2E-13b',
+      'Bấm gợi ý → title "Họp nhóm" + 09:00–10:00 + gợi ý biến mất',
+      titleVal === 'Họp nhóm' && t1 === '09:00' && t2 === '10:00' && hintGone,
+      `title=${titleVal} time=${t1}-${t2}`,
+    );
+  }
+  // đóng editor không lưu
+  await p.keyboard.press('Escape').catch(() => {});
+  await sleep(300);
+
   await b.close();
   const pass = results.filter((r) => r.pass).length;
   console.log(`\n== P8 PRO-1 E2E: ${pass} pass, ${results.length - pass} fail ==`);

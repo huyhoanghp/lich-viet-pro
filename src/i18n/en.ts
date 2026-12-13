@@ -392,6 +392,7 @@ export const en: Record<keyof typeof vi, string> = {
   'event.conflictWith': 'Conflicts with: {items}. You can still save.',
   'tasks.toEvent': 'Turn into calendar event',
   'event.splitSingle': 'Split this occurrence into its own event',
+  'event.naturalApply': 'Time detected — tap to fill: {{detail}}',
   'tasks.gSync': 'Google',
   'tasks.gNeedClient': 'Google not configured (missing Client ID) — connect in Settings.',
   'tasks.gDone': 'Google Tasks synced: +{pulled} new · pushed {pushed} · updated {updated}',

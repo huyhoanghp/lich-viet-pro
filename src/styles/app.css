@@ -1131,6 +1131,19 @@ html[data-theme='dark'] .tpl-user .tpl-del { color: #9aa5b4; }
   overflow: hidden;
 }
 .report-bar { height: 100%; border-radius: 999px; min-width: 2px; }
+
+/* 8.13 câu tự nhiên */
+.natural-hint {
+  margin-top: 0.4rem;
+  align-self: flex-start;
+  font-size: 0.8rem;
+  color: var(--accent, #2563eb);
+  background: var(--accent-soft, rgba(37, 99, 235, 0.08));
+  border: 1px dashed var(--accent, #2563eb);
+  border-radius: 999px;
+  padding: 0.25rem 0.7rem;
+  cursor: pointer;
+}
 .tpl-row { display: flex; flex-direction: column; gap: 0.4rem; }
 .color-dot {
   width: 1.6rem; height: 1.6rem; border-radius: 50%;
