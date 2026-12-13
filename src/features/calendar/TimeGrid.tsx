@@ -118,12 +118,18 @@ export function TimeGrid({ date, days, events, onMove, onEventClick, onQuickCrea
     }
   };
 
-  /** ô trống — mouse: chọn khung; touch: tap 60′. day = ngày của cột. */
-  const blankDown = (day: Date) => (e: React.PointerEvent): void => {
+  /** ngày của vùng nhận sự kiện — đọc từ data-day (tránh closure tạo trong render). */
+  const dayFromTarget = (el: HTMLElement): Date => {
+    const key = el.dataset.day ?? dayKeyOf(date);
+    return new Date(`${key}T12:00:00`);
+  };
+
+  /** ô trống — mouse: chọn khung; touch: tap 60′. ngày = data-day của cột/lưới. */
+  const blankDown = (e: React.PointerEvent): void => {
     if ((e.target as HTMLElement).closest('.tg-block')) return;
     if (e.pointerType === 'mouse') {
       e.preventDefault(); // chặn text-selection auto-scroll
-      blankState.current = { startY: e.clientY, active: true, day };
+      blankState.current = { startY: e.clientY, active: true, day: dayFromTarget(e.currentTarget as HTMLElement) };
       const m0 = yToMin(e.clientY);
       setBlankSel({ start: m0, end: m0 });
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -134,8 +140,9 @@ export function TimeGrid({ date, days, events, onMove, onEventClick, onQuickCrea
     if (!st?.active) return;
     setBlankSel(blankRangeFrom(yToMin(st.startY), yToMin(e.clientY)));
   };
-  const blankUp = (day: Date) => (e: React.PointerEvent): void => {
+  const blankUp = (e: React.PointerEvent): void => {
     if ((e.target as HTMLElement).closest('.tg-block')) return;
+    const day = dayFromTarget(e.currentTarget as HTMLElement);
     if (e.pointerType === 'mouse') {
       const st = blankState.current;
       blankState.current = null;
@@ -229,9 +236,9 @@ export function TimeGrid({ date, days, events, onMove, onEventClick, onQuickCrea
                 key={dayKeyOf(d)}
                 className="tg-col"
                 data-day={dayKeyOf(d)}
-                onPointerDown={blankDown(d)}
+                onPointerDown={blankDown}
                 onPointerMove={blankMove}
-                onPointerUp={blankUp(d)}
+                onPointerUp={blankUp}
               >
                 {dayKeyOf(d) === isTodayKey && (
                   <div className="tg-now" style={{ top: nowMin * (PX_PER_HOUR / 60) }} />
@@ -250,7 +257,7 @@ export function TimeGrid({ date, days, events, onMove, onEventClick, onQuickCrea
     <div className="card tg-card" data-testid="timegrid">
       <div className="tg-note muted">{t('calendar.tgNote')}</div>
       <div className="tg-scroll">
-        <div className="tg-grid" style={{ height: totalH }} ref={gridRef} onPointerDown={blankDown(date)} onPointerMove={blankMove} onPointerUp={blankUp(date)}>
+        <div className="tg-grid" style={{ height: totalH }} ref={gridRef} data-day={dayKeyOf(date)} onPointerDown={blankDown} onPointerMove={blankMove} onPointerUp={blankUp}>
           {hourRows}
           {dayKeyOf(date) === isTodayKey && (
             <div className="tg-now" style={{ top: nowMin * (PX_PER_HOUR / 60) }} data-testid="tg-now" />
