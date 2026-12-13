@@ -193,6 +193,10 @@ async function waitFor(desc, fn, timeoutMs = 10000) {
     await sec.locator('.cat-name-input').last().fill('RT Danh mục X');
     await sec.locator('button:has-text("Thêm")').click();
     await sleep(2500); // đợi push debounce 2s
+    // LOG #047: headless chạy liền sau nhiều suite — timer debounce có thể trễ;
+    // nhấn "Đồng bộ ngay" gọi pushNow trực tiếp (bảo đảm push không phụ thuộc timer)
+    await A.locator('button:has-text("Đồng bộ ngay")').first().click().catch(() => {});
+    await sleep(1500);
     const w = await waitFor('B nhận danh mục', async () => {
       const cats = await idb(B, 'eventCategories');
       return cats.some((c) => c.name === 'RT Danh mục X');

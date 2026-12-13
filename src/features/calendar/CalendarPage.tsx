@@ -111,11 +111,20 @@ export function CalendarPage(): React.JSX.Element {
     setSelected(now);
   }, []);
 
+  /**
+   * LOG #047: view Ngày/Khối giờ render theo `selected` — prev/next chỉ
+   * setAnchor khiến lưới đứng yên (ND: "Khối giờ luôn hiển thị hôm nay").
+   * Bước ngày phải đồng bộ CẢ anchor (title/‹›) và selected (lưới).
+   */
   const prev = useMemo(() => {
     switch (view) {
       case 'day':
       case 'timegrid':
-        return () => setAnchor((a) => addDays(a, -1));
+        return () => {
+          const d = addDays(anchor, -1);
+          setAnchor(d);
+          setSelected(d);
+        };
       case 'week':
         return () => setAnchor((a) => addDays(a, -7));
       case 'month':
@@ -123,13 +132,17 @@ export function CalendarPage(): React.JSX.Element {
       case 'year':
         return () => setAnchor((a) => new Date(a.getFullYear() - 1, a.getMonth(), 1));
     }
-  }, [view]);
+  }, [view, anchor]);
 
   const next = useMemo(() => {
     switch (view) {
       case 'day':
       case 'timegrid':
-        return () => setAnchor((a) => addDays(a, 1));
+        return () => {
+          const d = addDays(anchor, 1);
+          setAnchor(d);
+          setSelected(d);
+        };
       case 'week':
         return () => setAnchor((a) => addDays(a, 7));
       case 'month':
@@ -137,7 +150,7 @@ export function CalendarPage(): React.JSX.Element {
       case 'year':
         return () => setAnchor((a) => new Date(a.getFullYear() + 1, a.getMonth(), 1));
     }
-  }, [view]);
+  }, [view, anchor]);
 
   const periodTitle = useMemo(() => {
     const locale = settings.language === 'vi' ? 'vi-VN' : 'en-US';

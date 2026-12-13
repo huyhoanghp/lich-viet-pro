@@ -657,7 +657,10 @@ body {
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 2px;
 }
-.cal-row:has(.week-num) {
+/* 8 cột khi có ô số tuần (cả head + hàng ngày — LOG #047: week-num-head
+   không match :has(.week-num) → head 7 cột chứa 8 ô → nhãn Thứ lệch 1 cột). */
+.cal-row:has(.week-num),
+.cal-row:has(.week-num-head) {
   grid-template-columns: minmax(1.1rem, 1.4rem) repeat(7, minmax(0, 1fr));
 }
 .cal-head-cell {
