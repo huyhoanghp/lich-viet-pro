@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { blockGeometry, isoMinutes, minutesToHHmm, shiftTimes, snapMinutes } from './timeGridUtils';
+import {
+  blankRangeFrom,
+  blankSlotISO,
+  blockGeometry,
+  isoMinutes,
+  minutesToHHmm,
+  resizeRange,
+  shiftTimes,
+  snapMinutes,
+} from './timeGridUtils';
 
 describe('TG-01 blockGeometry', () => {
   it('9h–10h với 56px/h → top 504, height 56', () => {
@@ -86,5 +95,69 @@ describe('TG-05 allDay/ISO chỉ ngày → không đổi', () => {
     const r = shiftTimes('2026-12-14', '2026-12-15', 30);
     expect(r.changed).toBe(false);
     expect(r.start).toBe('2026-12-14');
+  });
+});
+
+describe('TG-06 blankRangeFrom — selection lưới trống (10#6)', () => {
+  it('tap 600..600 → 60 phút (600..660)', () => {
+    expect(blankRangeFrom(600, 600)).toEqual({ start: 600, end: 660 });
+  });
+
+  it('kéo 10h → 12h snap 15′', () => {
+    expect(blankRangeFrom(600, 722)).toEqual({ start: 600, end: 720 });
+  });
+
+  it('kéo ngược (dưới→trên) → tự đảo', () => {
+    expect(blankRangeFrom(720, 600)).toEqual({ start: 600, end: 720 });
+  });
+
+  it('chạm sát đáy 23:55 → clamp 1440', () => {
+    const r = blankRangeFrom(1430, 1445);
+    expect(r.end).toBeLessThanOrEqual(1440);
+  });
+});
+
+describe('TG-07 resizeRange — kéo mép block (10#6)', () => {
+  it('kéo mép dưới +30′: 9h–10h → 9h–10h30 (mép trên giữ)', () => {
+    const r = resizeRange(540, 600, 'resize-end', 30);
+    expect(r.start).toBe(540);
+    expect(r.end).toBe(630);
+    expect(r.changed).toBe(true);
+  });
+
+  it('kéo mép trên -30′: 9h–10h → 8h30–10h (mép dưới giữ)', () => {
+    const r = resizeRange(540, 600, 'resize-start', -30);
+    expect(r.start).toBe(510);
+    expect(r.end).toBe(600);
+  });
+
+  it('resize tối thiểu 30′ (mép trên chạm mép dưới)', () => {
+    const r = resizeRange(540, 600, 'resize-start', 120);
+    expect(r.end - r.start).toBe(30);
+  });
+
+  it('resize-end vượt 1440 → clamp', () => {
+    const r = resizeRange(1380, 1410, 'resize-end', 120);
+    expect(r.end).toBe(1440);
+  });
+
+  it('delta 0 → không đổi', () => {
+    expect(resizeRange(540, 600, 'resize-end', 0).changed).toBe(false);
+  });
+});
+
+describe('TG-08 blankSlotISO — slot ISO cho editor tạo nhanh (10#6)', () => {
+  it('10h–11h cùng ngày', () => {
+    expect(blankSlotISO('2026-12-23', 600, 660)).toEqual({ start: '2026-12-23T10:00', end: '2026-12-23T11:00' });
+  });
+
+  it('chọn tới đáy 1440 → end 00:00 hôm sau', () => {
+    expect(blankSlotISO('2026-12-23', 1380, 1440)).toEqual({ start: '2026-12-23T23:00', end: '2026-12-24T00:00' });
+  });
+});
+
+describe('TG-09 minutesToHHmm giờ đếm phút lẻ (guard 10#6)', () => {
+  it('snap trước khi format', () => {
+    expect(minutesToHHmm(snapMinutes(568))).toBe('09:30');
   });
 });

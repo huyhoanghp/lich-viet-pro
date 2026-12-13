@@ -84,3 +84,58 @@ export function shiftTimes(startISO: string, endISO: string, deltaMin: number): 
   const startBefore = `${day}T${minutesToHHmm(s0)}`;
   return { start, end, changed: start !== startBefore };
 }
+
+/* ---------- 10#6 (LOG #050): tạo nhanh + resize mép block ---------- */
+
+/** Khoảng phút trong ngày của selection trên lưới trống (snap 15′, ≤1440).
+ * Tap (start===end) → 60′; kéo → tối thiểu 15′. */
+export function blankRangeFrom(yStartMin: number, yEndMin: number): { start: number; end: number } {
+  const a = snapMinutes(Math.max(0, Math.min(1440, yStartMin)));
+  const b = snapMinutes(Math.max(0, Math.min(1440, yEndMin)));
+  if (a === b) {
+    // tap 1 điểm → khung 60 phút mặc định, chạm đáy thì co lại
+    return { start: a, end: Math.min(1440, a + 60) };
+  }
+  return a < b
+    ? { start: a, end: Math.min(1440, Math.max(a + SLOT_MIN, b)) }
+    : { start: b, end: Math.min(1440, Math.max(b + SLOT_MIN, a)) };
+}
+
+export type ResizeMode = 'resize-start' | 'resize-end';
+
+/**
+ * Đổi mép block (kéo handle trên/dưới): giữ mép kia, snap 15′, tối thiểu
+ * SLOT_MIN (30′), clamp 0..1440. Trả khoảng phút mới + cờ có thay đổi.
+ */
+export function resizeRange(
+  startMin: number,
+  endMin: number,
+  mode: ResizeMode,
+  deltaMin: number,
+): { start: number; end: number; changed: boolean } {
+  if (mode === 'resize-start') {
+    // kéo mép trên: mép dưới giữ nguyên (đổi thời lượng theo start)
+    const s = Math.max(0, Math.min(endMin - SLOT_MIN, snapMinutes(startMin + deltaMin)));
+    return { start: s, end: endMin, changed: s !== startMin };
+  }
+  // kéo mép dưới: mép trên giữ nguyên
+  const e = Math.max(startMin + SLOT_MIN, Math.min(1440, snapMinutes(endMin + deltaMin)));
+  return { start: startMin, end: e, changed: e !== endMin };
+}
+
+/**
+ * Khoảng giờ ISO từ selection lưới trống cho NGÀY đã chọn — dùng khi mở
+ * editor tạo nhanh (tap → 60′, kéo-chọn → theo khung).
+ */
+export function blankSlotISO(
+  dayISO: string,
+  startMin: number,
+  endMin: number,
+): { start: string; end: string } {
+  const endOfs = endMin >= 1440 ? nextDayISO(dayISO) : dayISO;
+  const endMinN = endMin >= 1440 ? 0 : endMin;
+  return {
+    start: `${dayISO}T${minutesToHHmm(startMin)}`,
+    end: `${endOfs}T${minutesToHHmm(endMinN)}`,
+  };
+}

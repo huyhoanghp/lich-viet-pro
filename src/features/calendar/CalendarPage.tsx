@@ -50,6 +50,10 @@ export function CalendarPage(): React.JSX.Element {
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<EditingTarget | null>(null);
   const [detail, setDetail] = useState<EventDisplay | null>(null);
+  /** 10#6 (LOG #050): khung giờ truyền vào editor khi tạo nhanh từ lưới trống. */
+  const [quickSlot, setQuickSlot] = useState<{ start: string; end: string } | null>(null);
+  /** 10#6: toast hoàn tác sau khi kéo/resize — restore = ghi lại giờ cũ. */
+  const [undoInfo, setUndoInfo] = useState<{ label: string; ev: EventDisplay; start: string; end: string } | null>(null);
 
   // ToolsPage "Đến ngày" điều hướng về /calendar?date=YYYY-MM-DD
   const [searchParams, setSearchParams] = useSearchParams();
@@ -78,6 +82,13 @@ export function CalendarPage(): React.JSX.Element {
   useEffect(() => {
     if (newParam === '1') setSearchParams({}, { replace: true });
   }, [newParam, setSearchParams]);
+
+  // 10#6: toast hoàn tác tự ẩn sau 6s
+  useEffect(() => {
+    if (!undoInfo) return;
+    const timer = setTimeout(() => setUndoInfo(null), 6000);
+    return () => clearTimeout(timer);
+  }, [undoInfo]);
 
   // Khoảng nạp sự kiện theo view hiện hành (thêm biên ±7 ngày cho an toàn)
   const range = useMemo((): [Date, Date] => {
@@ -314,6 +325,23 @@ export function CalendarPage(): React.JSX.Element {
               onEventClick={setDetail}
               onMove={(ev, start, end) => {
                 if (!ev.eventId) return;
+                setUndoInfo({ label: ev.title, ev, start: ev.start, end: ev.end });
+                void updateEvent(ev.eventId, {
+                  startDate: start.slice(0, 10),
+                  startTime: start.slice(11, 16),
+                  endDate: end.slice(0, 10),
+                  endTime: end.slice(11, 16),
+                }).catch(() => {});
+              }}
+              onQuickCreate={(startMin, endMin) => {
+                const fmt = (m: number): string => `${`${Math.floor(m / 60)}`.padStart(2, '0')}:${`${m % 60}`.padStart(2, '0')}`;
+                setQuickSlot({ start: fmt(startMin), end: fmt(endMin) });
+                setEditing(null);
+                setEditorOpen(true);
+              }}
+              onResize={(ev, start, end) => {
+                if (!ev.eventId) return;
+                setUndoInfo({ label: ev.title, ev, start: ev.start, end: ev.end });
                 void updateEvent(ev.eventId, {
                   startDate: start.slice(0, 10),
                   startTime: start.slice(11, 16),
@@ -330,15 +358,41 @@ export function CalendarPage(): React.JSX.Element {
         }} />}
       </div>
 
+      {/* 10#6: toast hoàn tác sau khi kéo/resize block */}
+      {undoInfo && (
+        <div className="undo-toast" data-testid="undo-toast" role="status">
+          <span className="undo-toast-label">{t('calendar.movedToast', { title: undoInfo.label })}</span>
+          <button
+            type="button"
+            className="undo-toast-btn"
+            onClick={() => {
+              if (undoInfo.ev.eventId) {
+                void updateEvent(undoInfo.ev.eventId, {
+                  startDate: undoInfo.start.slice(0, 10),
+                  startTime: undoInfo.start.slice(11, 16),
+                  endDate: undoInfo.end.slice(0, 10),
+                  endTime: undoInfo.end.slice(11, 16),
+                }).catch(() => {});
+              }
+              setUndoInfo(null);
+            }}
+          >
+            {t('activity.undo')}
+          </button>
+        </div>
+      )}
+
       <Fab ariaLabel={t('event.editorTitleNew')} onClick={() => { setEditing(null); setEditorOpen(true); }} />
       <EventEditor
-        key={`editor-${editorOpen}-${editing?.eventId ?? 'new'}-${editing?.occurrenceDate ?? ''}`}
+        key={`editor-${editorOpen}-${editing?.eventId ?? 'new'}-${editing?.occurrenceDate ?? ''}-${quickSlot?.start ?? ''}`}
         open={editorOpen}
         initialDate={selected}
+        initialSlot={quickSlot}
         editing={editing}
         onClose={() => {
           setEditorOpen(false);
           setEditing(null);
+          setQuickSlot(null);
         }}
       />
       <EventDetailSheet

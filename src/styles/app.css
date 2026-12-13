@@ -1591,7 +1591,7 @@ html[data-theme='dark'] .cal-day.lunar-fullmoon .lunar-sub {
 .tg-card { display: flex; flex-direction: column; min-height: 0; flex: 1; overflow: hidden; }
 .tg-note { font-size: 0.75rem; margin-bottom: 0.4rem; }
 .tg-scroll { overflow-y: auto; flex: 1; min-height: 0; }
-.tg-grid { position: relative; width: 100%; }
+.tg-grid { position: relative; width: 100%; user-select: none; -webkit-user-select: none; }
 .tg-hour-row {
   position: absolute;
   left: 0;
@@ -1673,3 +1673,73 @@ html[data-theme='dark'] .cal-day.lunar-fullmoon .lunar-sub {
 .focus-wakelock { align-self: center; }
 .focus-wakelock.active { outline: 2px solid var(--primary); }
 .focus-entry { margin-top: 0.5rem; flex: 0 0 auto; }
+
+/* ---------- 10#6 (LOG #050): tạo nhanh + resize + undo toast ---------- */
+
+/* mép resize trên/dưới block (vùng chạm 12px, toàn bộ chiều ngang) */
+.tg-block .tg-handle {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 12px;
+  cursor: ns-resize;
+  touch-action: none;
+  background: transparent;
+  border: none;
+}
+.tg-handle-top { top: 0; }
+.tg-handle-bottom { bottom: 0; }
+
+/* báo hiệu block đang resize */
+.tg-block.resizing {
+  opacity: 0.92;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9) inset;
+  z-index: 3;
+}
+
+/* selection khung trống (chuột kéo) */
+.tg-blank-sel {
+  position: absolute;
+  left: 4px;
+  right: 8px;
+  background: rgba(37, 99, 235, 0.14);
+  border: 1.5px dashed rgba(37, 99, 235, 0.55);
+  border-radius: 8px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* toast hoàn tác sau kéo/resize — nổi trên bottom-nav */
+.undo-toast {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 72px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100% - 32px);
+  background: #1F2937;
+  color: #F9FAFB;
+  padding: 10px 14px;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  font-size: 0.9rem;
+  animation: undo-in 0.18s ease-out;
+}
+.undo-toast-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.undo-toast-btn {
+  background: transparent;
+  border: none;
+  color: #93C5FD;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 8px;
+}
+.undo-toast-btn:active { background: rgba(147, 197, 253, 0.15); }
+@keyframes undo-in {
+  from { opacity: 0; transform: translateX(-50%) translateY(8px); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
+}

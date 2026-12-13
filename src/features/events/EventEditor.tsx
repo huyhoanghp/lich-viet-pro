@@ -29,6 +29,8 @@ interface EventEditorProps {
   open: boolean;
   /** Ngày gợi ý khi tạo mới */
   initialDate: Date | null;
+  /** 10#6 (LOG #050): khung giờ khởi tạo khi tạo nhanh từ lưới trống */
+  initialSlot?: { start: string; end: string } | null;
   editing: EditingTarget | null;
   onClose: () => void;
 }
@@ -142,7 +144,7 @@ interface FormState {
   notes: string;
 }
 
-function initialForm(date: Date | null): FormState {
+function initialForm(date: Date | null, slot?: { start: string; end: string } | null): FormState {
   const d = date ?? new Date();
   const l = solar2Lunar(d.getDate(), d.getMonth() + 1, d.getFullYear());
   return {
@@ -150,9 +152,9 @@ function initialForm(date: Date | null): FormState {
     allDay: false,
     calendarKind: 'solar',
     startDate: isoOf(d),
-    startTime: '09:00',
+    startTime: slot?.start ?? '09:00',
     endDate: isoOf(d),
-    endTime: '10:00',
+    endTime: slot?.end ?? '10:00',
     /** LOG #039-3: ngày âm khởi tạo TỪ ngày dương đã chọn (không cứng 1/tháng dương). */
     lunarDay: l.day || 1,
     lunarMonth: l.month || d.getMonth() + 1,
@@ -208,9 +210,9 @@ function nthOfWeek(d: Date): number {
   return day + 7 > lastOfMonth ? 5 : 4;
 }
 
-export function EventEditor({ open, initialDate, editing, onClose }: EventEditorProps): React.JSX.Element | null {
+export function EventEditor({ open, initialDate, initialSlot, editing, onClose }: EventEditorProps): React.JSX.Element | null {
   const { t, language } = useI18n();
-  const [form, setForm] = useState<FormState>(() => initialForm(initialDate));
+  const [form, setForm] = useState<FormState>(() => initialForm(initialDate, initialSlot));
   const [categories, setCategories] = useState<EventCategory[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -304,7 +306,7 @@ export function EventEditor({ open, initialDate, editing, onClose }: EventEditor
     } else {
       // Reset form khi mở editor mới (effect "khi mở hộp thoại")
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setForm(initialForm(initialDate));
+      setForm(initialForm(initialDate, initialSlot));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, editing?.eventId]);
