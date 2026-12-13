@@ -51,7 +51,9 @@ export function CalendarPage(): React.JSX.Element {
   const [editing, setEditing] = useState<EditingTarget | null>(null);
   const [detail, setDetail] = useState<EventDisplay | null>(null);
   /** 10#6 (LOG #050): khung giờ truyền vào editor khi tạo nhanh từ lưới trống. */
-  const [quickSlot, setQuickSlot] = useState<{ start: string; end: string } | null>(null);
+  const [quickSlot, setQuickSlot] = useState<{ date: string; start: string; end: string } | null>(null);
+  /** 10#6 (LOG #051): Khối giờ — chế độ Ngày | Tuần. */
+  const [tgMode, setTgMode] = useState<'day' | 'week'>('day');
   /** 10#6: toast hoàn tác sau khi kéo/resize — restore = ghi lại giờ cũ. */
   const [undoInfo, setUndoInfo] = useState<{ label: string; ev: EventDisplay; start: string; end: string } | null>(null);
 
@@ -94,8 +96,14 @@ export function CalendarPage(): React.JSX.Element {
   const range = useMemo((): [Date, Date] => {
     switch (view) {
       case 'day':
-      case 'timegrid':
         return [selected, selected];
+      case 'timegrid': {
+        if (tgMode === 'week') {
+          const s = startOfWeek(anchor, settings.weekStart);
+          return [s, addDays(s, 6)];
+        }
+        return [selected, selected];
+      }
       case 'week': {
         const s = startOfWeek(anchor, settings.weekStart);
         return [s, addDays(s, 6)];
@@ -106,7 +114,7 @@ export function CalendarPage(): React.JSX.Element {
       default:
         return [addDays(new Date(anchor.getFullYear(), anchor.getMonth(), 1), -7), addDays(new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0), 7)];
     }
-  }, [view, anchor, selected, settings.weekStart]);
+  }, [view, anchor, selected, tgMode, settings.weekStart]);
 
   const events = useEventRange(range[0], range[1]);
   const eventsByDate = useMemo(() => groupEventsByDate(events), [events]);
@@ -115,6 +123,12 @@ export function CalendarPage(): React.JSX.Element {
 
   const selectedKey = `${selected.getFullYear()}-${`${selected.getMonth() + 1}`.padStart(2, '0')}-${`${selected.getDate()}`.padStart(2, '0')}`;
   const selectedEvents = eventsByDate.get(selectedKey) ?? [];
+
+  /** 10#6 (LOG #051): 7 ngày của tuần hiện hành cho Khối giờ chế độ Tuần. */
+  const tgWeekDays = useMemo(() => {
+    const s = startOfWeek(anchor, settings.weekStart);
+    return Array.from({ length: 7 }, (_, i) => addDays(s, i));
+  }, [anchor, settings.weekStart]);
 
   const goToday = useCallback(() => {
     const now = new Date();
@@ -126,13 +140,19 @@ export function CalendarPage(): React.JSX.Element {
    * LOG #047: view Ngày/Khối giờ render theo `selected` — prev/next chỉ
    * setAnchor khiến lưới đứng yên (ND: "Khối giờ luôn hiển thị hôm nay").
    * Bước ngày phải đồng bộ CẢ anchor (title/‹›) và selected (lưới).
+   * LOG #051: Khối giờ CHẾ ĐỘ TUẦN → bước ±7 ngày.
    */
   const prev = useMemo(() => {
     switch (view) {
       case 'day':
-      case 'timegrid':
         return () => {
           const d = addDays(anchor, -1);
+          setAnchor(d);
+          setSelected(d);
+        };
+      case 'timegrid':
+        return () => {
+          const d = addDays(anchor, tgMode === 'week' ? -7 : -1);
           setAnchor(d);
           setSelected(d);
         };
@@ -143,14 +163,19 @@ export function CalendarPage(): React.JSX.Element {
       case 'year':
         return () => setAnchor((a) => new Date(a.getFullYear() - 1, a.getMonth(), 1));
     }
-  }, [view, anchor]);
+  }, [view, anchor, tgMode]);
 
   const next = useMemo(() => {
     switch (view) {
       case 'day':
-      case 'timegrid':
         return () => {
           const d = addDays(anchor, 1);
+          setAnchor(d);
+          setSelected(d);
+        };
+      case 'timegrid':
+        return () => {
+          const d = addDays(anchor, tgMode === 'week' ? 7 : 1);
           setAnchor(d);
           setSelected(d);
         };
@@ -161,14 +186,22 @@ export function CalendarPage(): React.JSX.Element {
       case 'year':
         return () => setAnchor((a) => new Date(a.getFullYear() + 1, a.getMonth(), 1));
     }
-  }, [view, anchor]);
+  }, [view, anchor, tgMode]);
 
   const periodTitle = useMemo(() => {
     const locale = settings.language === 'vi' ? 'vi-VN' : 'en-US';
     switch (view) {
       case 'day':
-      case 'timegrid':
         return formatDateLong(anchor);
+      case 'timegrid': {
+        if (tgMode === 'week') {
+          const start = startOfWeek(anchor, settings.weekStart);
+          const end = addDays(start, 6);
+          const fmt = new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit' });
+          return `${fmt.format(start)} — ${fmt.format(end)}`;
+        }
+        return formatDateLong(anchor);
+      }
       case 'week': {
         const start = new Date(anchor);
         const order = settings.weekStart === 'monday' ? 1 : 0;
@@ -182,7 +215,7 @@ export function CalendarPage(): React.JSX.Element {
       case 'year':
         return String(anchor.getFullYear());
     }
-  }, [view, anchor, settings.language, settings.weekStart, formatDateLong]);
+  }, [view, anchor, tgMode, settings.language, settings.weekStart, formatDateLong]);
 
   const views: Array<{ key: View; label: TranslationKey }> = [
     { key: 'day', label: 'calendar.view.day' },
@@ -264,6 +297,23 @@ export function CalendarPage(): React.JSX.Element {
             </button>
           ))}
         </div>
+        {/* 10#6 (LOG #051): Khối giờ — chọn Ngày | Tuần */}
+        {view === 'timegrid' && (
+          <div className="seg tg-mode-switch" role="tablist" data-testid="tg-mode">
+            {(['day', 'week'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                role="tab"
+                aria-selected={tgMode === m}
+                className={`seg-item${tgMode === m ? ' active' : ''}`}
+                onClick={() => setTgMode(m)}
+              >
+                {t(m === 'day' ? 'calendar.tgDay' : 'calendar.tgWeek')}
+              </button>
+            ))}
+          </div>
+        )}
       </header>
 
       {/* p50-ND: swipe KHÔNG nằm trên .cal-body nữa — panel Sự kiện phải
@@ -321,7 +371,8 @@ export function CalendarPage(): React.JSX.Element {
           <div className="cal-swipe-zone tg-zone">
             <TimeGrid
               date={selected}
-              events={selectedEvents}
+              days={tgMode === 'week' ? tgWeekDays : undefined}
+              events={tgMode === 'week' ? (events ?? []) : selectedEvents}
               onEventClick={setDetail}
               onMove={(ev, start, end) => {
                 if (!ev.eventId) return;
@@ -333,9 +384,10 @@ export function CalendarPage(): React.JSX.Element {
                   endTime: end.slice(11, 16),
                 }).catch(() => {});
               }}
-              onQuickCreate={(startMin, endMin) => {
+              onQuickCreate={(day, startMin, endMin) => {
                 const fmt = (m: number): string => `${`${Math.floor(m / 60)}`.padStart(2, '0')}:${`${m % 60}`.padStart(2, '0')}`;
-                setQuickSlot({ start: fmt(startMin), end: fmt(endMin) });
+                const dayKey = `${day.getFullYear()}-${`${day.getMonth() + 1}`.padStart(2, '0')}-${`${day.getDate()}`.padStart(2, '0')}`;
+                setQuickSlot({ date: dayKey, start: fmt(startMin), end: fmt(endMin) });
                 setEditing(null);
                 setEditorOpen(true);
               }}
@@ -384,9 +436,9 @@ export function CalendarPage(): React.JSX.Element {
 
       <Fab ariaLabel={t('event.editorTitleNew')} onClick={() => { setEditing(null); setEditorOpen(true); }} />
       <EventEditor
-        key={`editor-${editorOpen}-${editing?.eventId ?? 'new'}-${editing?.occurrenceDate ?? ''}-${quickSlot?.start ?? ''}`}
+        key={`editor-${editorOpen}-${editing?.eventId ?? 'new'}-${editing?.occurrenceDate ?? ''}-${quickSlot?.date ?? ''}-${quickSlot?.start ?? ''}`}
         open={editorOpen}
-        initialDate={selected}
+        initialDate={quickSlot ? new Date(`${quickSlot.date}T12:00:00`) : selected}
         initialSlot={quickSlot}
         editing={editing}
         onClose={() => {

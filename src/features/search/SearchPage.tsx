@@ -1,0 +1,124 @@
+/**
+ * SearchPage — tìm kiếm toàn cục sự kiện + việc (10#6, LOG #050).
+ * Quét db.events + db.tasks theo từ khóa (title/notes/location), không
+ * phân biệt hoa/thường. Kết quả sự kiện → nhảy Lịch ngày đó (jumpDate),
+ * việc → tab Việc. Route #/search ngoài pager (nút 🔍 trên Dashboard).
+ */
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { db } from '../../db/db';
+import { useI18n } from '../../i18n';
+import type { CalendarEvent, Task } from '../../db/types';
+
+export function SearchPage(): React.JSX.Element {
+  const { t, language } = useI18n();
+  const navigate = useNavigate();
+  const [q, setQ] = useState('');
+  const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [tasks, setTasks] = useState<Task[]>([]);
+
+  // nạp dữ liệu thô một lần (DB cục bộ) — lọc theo query client-side
+  useEffect(() => {
+    void (async () => {
+      const evs = await db.events.filter((e) => !e.deleted).toArray();
+      const tsks = await db.tasks.toArray();
+      setEvents(evs.sort((a, b) => (a.start < b.start ? -1 : 1)));
+      setTasks(tsks);
+    })();
+  }, []);
+
+  const norm = (s: string): string => s.toLowerCase().trim();
+  const query = norm(q);
+
+  const evHits = useMemo(() => {
+    if (!query) return [];
+    return events
+      .filter((e) => `${e.title}\n${e.notes ?? ''}\n${e.location ?? ''}`.toLowerCase().includes(query))
+      .slice(0, 20);
+  }, [events, query]);
+
+  const taskHits = useMemo(() => {
+    if (!query) return [];
+    return tasks
+      .filter((task) => `${task.title}\n${task.notes ?? ''}`.toLowerCase().includes(query))
+      .slice(0, 20);
+  }, [tasks, query]);
+
+  const fmtDay = (iso: string): string => {
+    const locale = language === 'vi' ? 'vi-VN' : 'en-US';
+    const d = new Date(iso.length === 10 ? `${iso}T12:00:00` : iso);
+    return Number.isNaN(d.getTime()) ? iso : new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(d);
+  };
+
+  return (
+    <div className="search-page">
+      <header className="app-header">
+        <div className="app-header-row">
+          <button type="button" className="icon-btn" aria-label="←" onClick={() => navigate(-1)}>
+            ‹
+          </button>
+          <div className="page-title">{t('search.title')}</div>
+        </div>
+      </header>
+
+      <div className="search-bar">
+        <input
+          type="search"
+          className="input search-input"
+          placeholder={t('search.placeholder')}
+          value={q}
+          autoFocus
+          onChange={(e) => setQ(e.target.value)}
+          data-testid="search-input"
+        />
+      </div>
+
+      {query && evHits.length === 0 && taskHits.length === 0 && (
+        <div className="search-empty muted">{t('search.noResults')}</div>
+      )}
+
+      {evHits.length > 0 && (
+        <>
+          <div className="section-label">{t('search.events', { n: evHits.length })}</div>
+          <div className="card search-card" data-testid="search-events">
+            {evHits.map((e) => (
+              <button
+                key={e.id}
+                type="button"
+                className="search-hit"
+                onClick={() => navigate(`/calendar?date=${e.start.slice(0, 10)}`)}
+              >
+                <span className="event-bar" style={{ background: e.color ?? '#2563EB' }} />
+                <span className="search-hit-main">
+                  <span className="search-hit-title">{e.title}</span>
+                  <span className="search-hit-sub">
+                    {fmtDay(e.start)}
+                    {e.start.length > 10 ? ` · ${e.start.slice(11, 16)}` : ''}
+                    {e.location ? ` · ${e.location}` : ''}
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+
+      {taskHits.length > 0 && (
+        <>
+          <div className="section-label">{t('search.tasks', { n: taskHits.length })}</div>
+          <div className="card search-card" data-testid="search-tasks">
+            {taskHits.map((task) => (
+              <button key={task.id} type="button" className="search-hit" onClick={() => navigate('/tasks')}>
+                <span className="event-bar" style={{ background: '#0D9488' }} />
+                <span className="search-hit-main">
+                  <span className="search-hit-title">{task.title}</span>
+                  {task.dueAt && <span className="search-hit-sub">{fmtDay(task.dueAt)}</span>}
+                </span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

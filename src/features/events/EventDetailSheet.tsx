@@ -156,7 +156,20 @@ export function EventDetailSheet({ event, onClose, onEdit }: EventDetailSheetPro
                 </span>
               )}
             </div>
-            {event.location && <div className="detail-line">📍 {event.location}</div>}
+            {event.location && (
+              <div className="detail-line detail-loc">
+                <span>📍 {event.location}</span>
+                {/* 10#6 (LOG #050): mở Google Maps từ địa điểm */}
+                <a
+                  className="btn-map"
+                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.location)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  🗺 {t('event.openMap')}
+                </a>
+              </div>
+            )}
             {event.notes && <div className="detail-line">📝 {event.notes}</div>}
             {event.reminders.length > 0 && (
               <div className="detail-line">🔔 {event.reminders.map((r) => `${r}′`).join(', ')}</div>

@@ -1743,3 +1743,25 @@ html[data-theme='dark'] .cal-day.lunar-fullmoon .lunar-sub {
   from { opacity: 0; transform: translateX(-50%) translateY(8px); }
   to { opacity: 1; transform: translateX(-50%) translateY(0); }
 }
+
+/* ===== 10#6 (LOG #051): tìm kiếm toàn cục + Khối giờ TUẦN + mở Maps ===== */
+.search-bar { padding: 0.75rem 1rem 0.25rem; }
+.search-input { width: 100%; }
+.search-empty { padding: 2rem 1rem; text-align: center; }
+.search-card { display: flex; flex-direction: column; padding: 0.25rem 0; margin: 0 1rem 1rem; }
+.search-hit { display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.9rem; background: none; border: 0; border-bottom: 1px solid var(--line, #eee); text-align: left; cursor: pointer; font: inherit; }
+.search-hit:last-child { border-bottom: 0; }
+.search-hit-main { display: flex; flex-direction: column; min-width: 0; }
+.search-hit-title { font-weight: 600; font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.search-hit-sub { font-size: 0.8rem; color: var(--muted, #777); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.detail-loc { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
+.btn-map { font-size: 0.8rem; font-weight: 600; color: #2563EB; text-decoration: none; padding: 0.3rem 0.6rem; border: 1px solid #bfdbfe; border-radius: 8px; background: #eff6ff; white-space: nowrap; }
+.tg-mode-switch { margin: 0.25rem auto 0; width: fit-content; }
+.tg-week-head { display: grid; grid-template-columns: 44px repeat(7, 1fr); border-bottom: 1px solid var(--line, #eee); }
+.tg-week-head-cell { display: flex; flex-direction: column; align-items: center; padding: 0.3rem 0; font-size: 0.72rem; color: var(--muted, #777); }
+.tg-week-head-cell.today .tg-week-head-num { color: #2563EB; }
+.tg-week-head-num { font-size: 0.95rem; color: var(--text, #111); }
+.tg-grid-week { display: grid; grid-template-columns: 44px repeat(7, 1fr); }
+.tg-week-hours { position: relative; }
+.tg-col { position: relative; border-left: 1px solid var(--line, #eee); touch-action: none; }
+.tg-col .tg-block { width: calc(100% - 6px); margin-left: 3px; }

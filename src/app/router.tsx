@@ -9,6 +9,7 @@ import { TasksPage } from '../features/tasks/TasksPage';
 import { AgendaPage } from '../features/agenda/AgendaPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { ToolsPage } from '../features/tools/ToolsPage';
+import { SearchPage } from '../features/search/SearchPage';
 
 /**
  * Hash Router — phù hợp GitHub Pages project site (ADR-004):
@@ -23,7 +24,9 @@ export function AppRouter(): React.JSX.Element {
           <Route path="/print" element={<PrintPage />} />
           {/* /focus ngoài AppShell — chế độ tập trung fullscreen (10#5) */}
           <Route path="/focus" element={<FocusPage />} />
+          {/* /search trong AppShell — tìm kiếm toàn cục (10#6, không tab pager) */}
           <Route element={<AppShell />}>
+            <Route path="/search" element={<SearchPage />} />
             <Route path="/" element={<DashboardPage />} />
             <Route path="/calendar" element={<CalendarPage />} />
             <Route path="/tasks" element={<TasksPage />} />

@@ -38,6 +38,16 @@ export function DashboardPage(): React.JSX.Element {
               }).format(now)}
             </div>
           </div>
+          {/* 10#6 (LOG #050): tìm kiếm toàn cục */}
+          <button
+            type="button"
+            className="icon-btn search-entry"
+            data-testid="search-entry"
+            aria-label={t('search.title')}
+            onClick={() => navigate('/search')}
+          >
+            🔍
+          </button>
         </div>
       </header>
 
