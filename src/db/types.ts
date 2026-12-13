@@ -54,6 +54,10 @@ export interface AppSettings {
   workStartMin: number;
   workEndMin: number;
   dimOutsideWork: boolean;
+  /** Pomodoro (10#6-D, LOG #054): phút phiên làm/nghỉ + tự tạo sự kiện "Tập trung" khi hoàn tất phiên */
+  pomodoroWorkMin: number;
+  pomodoroBreakMin: number;
+  pomodoroAutoEvent: boolean;
   /** Firebase web config (JSON ND dán từ console) — Phase 5.1 LOG #037 */
   firebaseConfig: string | null;
   /** Tự động sao lưu đám mây sau thay đổi (mặc định bật) */

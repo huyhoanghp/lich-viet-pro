@@ -58,8 +58,10 @@ export function CalendarPage(): React.JSX.Element {
   const [undoInfo, setUndoInfo] = useState<{ label: string; ev: EventDisplay; start: string; end: string } | null>(null);
 
   // ToolsPage "Đến ngày" điều hướng về /calendar?date=YYYY-MM-DD
+  // 10#6-D (LOG #054): &slot=HH:mm-HH:mm từ tab "Lịch rảnh" → mở editor tạo nhanh khung đó
   const [searchParams, setSearchParams] = useSearchParams();
   const jumpDate = searchParams.get('date');
+  const slotParam = searchParams.get('slot');
   const [appliedJump, setAppliedJump] = useState<string | null>(null);
   if (jumpDate && jumpDate !== appliedJump) {
     const d = new Date(`${jumpDate}T12:00:00`);
@@ -67,6 +69,12 @@ export function CalendarPage(): React.JSX.Element {
     if (!Number.isNaN(d.getTime())) {
       setAnchor(d);
       setSelected(d);
+      if (slotParam && /^\d{2}:\d{2}-\d{2}:\d{2}$/.test(slotParam)) {
+        const [s, e] = slotParam.split('-');
+        setQuickSlot({ date: jumpDate, start: s, end: e });
+        setEditing(null);
+        setEditorOpen(true);
+      }
     }
   }
   useEffect(() => {

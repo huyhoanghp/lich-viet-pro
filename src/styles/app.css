@@ -1778,3 +1778,24 @@ html[data-theme='dark'] .cal-day.lunar-fullmoon .lunar-sub {
 .tg-outside { position: absolute; left: 0; right: 0; background: repeating-linear-gradient(45deg, rgba(0,0,0,0.045), rgba(0,0,0,0.045) 6px, transparent 6px, transparent 12px); pointer-events: none; z-index: 0; }
 .work-times { display: inline-flex; align-items: center; gap: 0.35rem; }
 .work-times .input { width: 5.2rem; }
+
+/* ===== 10#6-D (LOG #054): Lịch rảnh + Data Doctor + Pomodoro ===== */
+.fs-window { font-size: 0.78rem; margin: 0.3rem 0 0.6rem; }
+.fs-list { list-style: none; margin: 0; padding: 0; }
+.fs-slot { display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 0.2rem; border-bottom: 1px solid var(--line, #eee); }
+.fs-slot:last-child { border-bottom: 0; }
+.fs-range { font-weight: 700; font-size: 0.95rem; }
+.fs-len { flex: 1; font-size: 0.78rem; }
+.fs-use { padding: 0.35rem 0.7rem; font-size: 0.8rem; }
+.doctor-report .settings-row small { display: block; color: var(--muted, #777); font-size: 0.78rem; }
+.pomo-seg { display: inline-flex; gap: 0; border: 1px solid var(--line, #ddd); border-radius: 999px; padding: 2px; margin-bottom: 0.8rem; }
+.pomo-seg .seg-item { border: 0; background: none; padding: 0.35rem 0.9rem; border-radius: 999px; font: inherit; font-size: 0.85rem; cursor: pointer; }
+.pomo-seg .seg-item.active { background: #DC2626; color: #fff; font-weight: 700; }
+.pomo-clock { font-variant-numeric: tabular-nums; font-size: 3rem; font-weight: 800; letter-spacing: 1px; }
+.pomo-clock.work { color: #DC2626; }
+.pomo-clock.break { color: #0D9488; }
+.pomo-phase { font-size: 0.85rem; color: var(--muted, #777); margin-bottom: 0.5rem; }
+.pomo-flash { background: #FEF2F2; color: #B91C1C; border-radius: 10px; padding: 0.4rem 0.7rem; font-size: 0.85rem; margin: 0.4rem 0; }
+.pomo-controls { display: flex; gap: 0.5rem; justify-content: center; margin: 0.6rem 0; }
+.pomo-today { font-size: 0.82rem; color: var(--muted, #777); }
+.focus-card.pomo { display: flex; flex-direction: column; align-items: center; }

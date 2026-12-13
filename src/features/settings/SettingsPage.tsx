@@ -21,6 +21,9 @@ import { getEventsBetween, createEventsBulk, onEventsChanged } from '../events/e
 import { buildIcs, parseIcsEvents, veventToEventInput } from '../ics/ics';
 import { parseCsvEvents } from '../ics/csvImport';
 import { listRecentActivity, performUndo } from '../activity/activityLog';
+import { db } from '../../db/db';
+import { scanDoctor, type DoctorReport } from '../doctor/dataDoctor';
+import { deleteEvent } from '../events/eventService';
 import type { ActivityEntry } from '../../db/types';
 
 type Toast = { kind: 'ok' | 'err'; text: string } | null;
@@ -498,6 +501,9 @@ export function SettingsPage(): React.JSX.Element {
         </div>
       </div>
 
+      {/* 10#6-D (LOG #054): Data Doctor — quét & dọn dữ liệu an toàn */}
+      <DoctorSection onDone={(msg) => setToast({ kind: 'ok', text: msg })} />
+
       <ActivityLogSection onUndo={(label) => setToast({ kind: 'ok', text: t('activity.undone', { label }) })} />
 
       <div className="section-label">{t('settings.group.about')}</div>
@@ -629,5 +635,87 @@ function ActivityLogSection({ onUndo }: { onUndo: (label: string) => void }): Re
         ))}
       </div>
     </>
+  );
+}
+
+/** 10#6-D (LOG #054): Data Doctor — quét & dọn dữ liệu an toàn. */
+function DoctorSection({ onDone }: { onDone: (msg: string) => void }): React.JSX.Element {
+  const { t } = useI18n();
+  const [scanning, setScanning] = useState(false);
+  const [report, setReport] = useState<DoctorReport | null>(null);
+
+  const scan = async (): Promise<void> => {
+    setScanning(true);
+    try {
+      const [events, exceptions] = await Promise.all([db.events.toArray(), db.eventExceptions.toArray()]);
+      setReport(scanDoctor(events, exceptions, new Date()));
+    } finally {
+      setScanning(false);
+    }
+  };
+
+  const dupCount = report?.duplicates.reduce((n, g) => n + g.removeIds.length, 0) ?? 0;
+  const orphanCount = report?.orphanExceptionIds.length ?? 0;
+  const stuckCount = report?.stuckDirtyIds.length ?? 0;
+
+  const fixDuplicates = async (): Promise<void> => {
+    if (!report) return;
+    for (const g of report.duplicates) {
+      for (const id of g.removeIds) {
+        await deleteEvent(id);
+      }
+    }
+    onDone(t('doctor.fixed'));
+    await scan();
+  };
+
+  const fixOrphans = async (): Promise<void> => {
+    if (!report) return;
+    await db.eventExceptions.bulkDelete(report.orphanExceptionIds);
+    onDone(t('doctor.fixed'));
+    await scan();
+  };
+
+  return (
+    <div className="card settings-card" data-testid="doctor-card">
+      <div className="settings-row">
+        <span>
+          {t('doctor.scan')}
+          <small>{t('doctor.note')}</small>
+        </span>
+        <button type="button" className="btn secondary" data-testid="doctor-scan" onClick={() => void scan()} disabled={scanning}>
+          {scanning ? t('doctor.scanning') : `🩺 ${t('doctor.scan')}`}
+        </button>
+      </div>
+      {report && (
+        <div className="doctor-report" data-testid="doctor-report">
+          {dupCount === 0 && orphanCount === 0 && stuckCount === 0 && (
+            <div className="settings-row"><span className="page-sub">✅ {t('doctor.clean')}</span></div>
+          )}
+          {dupCount > 0 && (
+            <div className="settings-row" data-testid="doctor-duplicates">
+              <span>
+                {t('doctor.duplicates', { n: report.duplicates.length })}
+                <small>{report.duplicates.slice(0, 3).map((g) => `${g.title} ×${g.removeIds.length + 1}`).join(' · ')}</small>
+              </span>
+              <button type="button" className="btn secondary" onClick={() => void fixDuplicates()}>
+                {t('doctor.fixDuplicates', { n: dupCount })}
+              </button>
+            </div>
+          )}
+          {orphanCount > 0 && (
+            <div className="settings-row" data-testid="doctor-orphans">
+              <span>{t('doctor.orphans', { n: orphanCount })}</span>
+              <button type="button" className="btn secondary" onClick={() => void fixOrphans()}>
+                {t('doctor.fixOrphans', { n: orphanCount })}
+              </button>
+            </div>
+          )}
+          {stuckCount > 0 && (
+            <div className="settings-row"><span className="page-sub">⏳ {t('doctor.stuck', { n: stuckCount })}</span></div>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

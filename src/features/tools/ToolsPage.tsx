@@ -11,6 +11,8 @@ import type { TranslationKey } from '../../i18n';
 import { computeTimeReport, type TimeReport } from '../reports/timeReport';
 import { dayTruc, hoursOfDay, hourRangeLabel } from '../../engines/astro/vanNien';
 import { monthCanChi, yearCanChi, getTietKhi } from '../../engines/lunar';
+import { findFreeSlots } from '../freeslot/freeSlot';
+import { useSettings } from '../settings/SettingsContext';
 
 function pad2(n: number): string {
   return `${n}`.padStart(2, '0');
@@ -20,7 +22,7 @@ function isoOf(d: Date): string {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 }
 
-type ToolTab = 'search' | 'jump' | 'calc' | 'convert' | 'report' | 'vannien';
+type ToolTab = 'search' | 'jump' | 'calc' | 'convert' | 'report' | 'vannien' | 'freeslot';
 
 /** Tìm kiếm & Tiện ích — yêu cầu ND: tìm sự kiện, đến ngày, tính ngày, đổi âm–dương. */
 export function ToolsPage(): React.JSX.Element {
@@ -35,6 +37,7 @@ export function ToolsPage(): React.JSX.Element {
     { key: 'convert', label: 'tools.tabConvert' },
     { key: 'report', label: 'tools.tabReport' },
     { key: 'vannien', label: 'tools.tabVanNien' },
+    { key: 'freeslot', label: 'tools.tabFreeSlot' },
   ];
 
   return (
@@ -67,6 +70,7 @@ export function ToolsPage(): React.JSX.Element {
       {tab === 'convert' && <ConvertTab />}
       {tab === 'report' && <ReportTab />}
       {tab === 'vannien' && <VanNienTab />}
+      {tab === 'freeslot' && <FreeSlotTab navigate={navigate} />}
     </>
   );
 }
@@ -611,6 +615,83 @@ function VanNienTab(): React.JSX.Element {
         </div>
         <div className="vn-legend muted">{t('tools.vnHoursLegend')}</div>
       </div>
+    </div>
+  );
+}
+
+/** Tab Lịch rảnh (10#6-D, LOG #054 — P1): tìm khung trống ≥ thời lượng
+ * trong giờ làm của ngày chọn; chạm "Dùng" → mở editor tạo nhanh khung đó. */
+function FreeSlotTab({ navigate }: { navigate: (to: string) => void }): React.JSX.Element {
+  const { t, formatTime } = useI18n();
+  const { settings } = useSettings();
+  const [dayISO, setDayISO] = useState<string>(() => isoOf(new Date()));
+  const [duration, setDuration] = useState<number>(60);
+  const day = useMemo(() => {
+    const d = parseIsoDate(dayISO);
+    return d ?? new Date();
+  }, [dayISO]);
+  const events = useEventRange(day, day);
+
+  const slots = useMemo(() => {
+    const evs = events ?? [];
+    const busy = evs
+      .filter((e) => !e.allDay)
+      .map((e) => {
+        const s = new Date(e.start);
+        const en = new Date(e.end);
+        if (Number.isNaN(s.getTime()) || Number.isNaN(en.getTime())) return null;
+        return {
+          start: s.getHours() * 60 + s.getMinutes(),
+          end: en.getHours() * 60 + en.getMinutes(),
+        };
+      })
+      .filter((iv): iv is { start: number; end: number } => iv !== null && iv.end > iv.start);
+    return findFreeSlots(busy, settings.workStartMin, settings.workEndMin, duration);
+  }, [events, settings.workStartMin, settings.workEndMin, duration]);
+
+  const fmtMin = (m: number): string => `${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`;
+
+  return (
+    <div className="fs-tab" data-testid="freeslot-tab">
+      <div className="field-row">
+        <input
+          type="date"
+          className="input"
+          value={dayISO}
+          aria-label={t('tools.tabJump')}
+          onChange={(e) => setDayISO(e.target.value)}
+        />
+        <select className="input" value={duration} aria-label={t('freeslot.duration')} onChange={(e) => setDuration(parseInt(e.target.value, 10))}>
+          {[15, 30, 60, 90, 120].map((d) => (
+            <option key={d} value={d}>{t('freeslot.durationMin', { n: d })}</option>
+          ))}
+        </select>
+      </div>
+      <div className="muted fs-window">
+        {t('freeslot.window', {
+          from: fmtMin(settings.workStartMin),
+          to: fmtMin(settings.workEndMin),
+        })}
+      </div>
+      {slots.length === 0 ? (
+        <div className="muted" data-testid="freeslot-empty">{t('freeslot.none')}</div>
+      ) : (
+        <ul className="fs-list" data-testid="freeslot-list">
+          {slots.map((s) => (
+            <li key={s.start} className="fs-slot">
+              <span className="fs-range">{formatTime(new Date(2000, 0, 1, Math.floor(s.start / 60), s.start % 60))} – {formatTime(new Date(2000, 0, 1, Math.floor(s.end / 60), s.end % 60))}</span>
+              <span className="fs-len muted">{t('freeslot.length', { n: s.length })}</span>
+              <button
+                type="button"
+                className="btn primary fs-use"
+                onClick={() => navigate(`/calendar?date=${dayISO}&slot=${fmtMin(s.start)}-${fmtMin(s.end)}`)}
+              >
+                {t('freeslot.use')}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

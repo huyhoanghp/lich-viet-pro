@@ -46,6 +46,9 @@ export const DEFAULT_SETTINGS: Omit<AppSettings, 'id' | 'updatedAt'> = {
   workStartMin: 480,
   workEndMin: 1020,
   dimOutsideWork: true,
+  pomodoroWorkMin: 25,
+  pomodoroBreakMin: 5,
+  pomodoroAutoEvent: false,
   firebaseConfig: null,
   cloudAutoBackup: true,
 };

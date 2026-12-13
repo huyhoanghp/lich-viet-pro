@@ -91,11 +91,11 @@ const { chromium } = require('C:/Users/NGUYEN HUY HOANG/AppData/Local/npm-cache/
   await page.locator('.icon-btn[aria-label="Đóng"]').click();
   await page.waitForTimeout(300);
 
-  // EVT35-LIVE-06: trang Tools có 6 tab (4 gốc + Báo cáo 8.12 + Vạn niên 9A)
+  // EVT35-LIVE-06: trang Tools có 7 tab (4 gốc + Báo cáo 8.12 + Vạn niên 9A + Lịch rảnh 10#6-D)
   await page.locator('.icon-btn[aria-label="Tìm kiếm & tiện ích"]').click();
   await page.waitForTimeout(600);
   const tabs = await page.locator('.seg.cal-switch .seg-item').count();
-  check('EVT35-LIVE-06', 'Tools có 6 tab', tabs === 6, `tabs=${tabs}`);
+  check('EVT35-LIVE-06', 'Tools có 7 tab', tabs === 7, `tabs=${tabs}`);
 
   // EVT35-LIVE-07: tìm kiếm sự kiện (ND #7a)
   await page.locator('.tools-card input.input').first().fill('Họp live 35');

@@ -87,7 +87,7 @@ async function waitFor(desc, fn, timeoutMs = 10000) {
     const truc = await p.locator('[data-testid="vn-truc"]').textContent();
     const golden = await p.locator('.vn-hour.golden').count();
     const goldenBranches = await p.locator('.vn-hour.golden .vn-hour-cc').allTextContents();
-    check('PRO-E2E-15a.1', '6 tab + tab Vạn niên mở', tabCount === 6 && vnTab, `tabs=${tabCount}`);
+    check('PRO-E2E-15a.1', '7 tab + tab Vạn niên mở', tabCount === 7 && vnTab, `tabs=${tabCount}`);
     check('PRO-E2E-15a.2', '16/12/2026 trực Kiến', truc.includes('Kiến'), truc?.slice(0, 60));
     check('PRO-E2E-15a.3', '6 giờ hoàng đạo đúng (Tý Sửu Mão Ngọ Thân Dậu)', golden === 6 && goldenBranches.join('|').includes('Tý') && goldenBranches.join('|').includes('Sửu') && goldenBranches.join('|').includes('Mão') && goldenBranches.join('|').includes('Ngọ') && goldenBranches.join('|').includes('Thân') && goldenBranches.join('|').includes('Dậu'), goldenBranches.join('/'));
     // 21/12/2026 (Kỷ Tỵ) → giờ Sửu Thìn Ngọ Mùi Tuất Hợi

@@ -1,14 +1,24 @@
 /**
- * FocusPage — chế độ tập trung (Phase 10 #5, LOG #046).
- * Route #/focus (ngoài AppShell — fullscreen, nút ✕ thoát). Hiển thị sự kiện
- * ĐANG diễn ra (đếm ngược) + sự kiện KẾ TIẾP trong 48h; nút "Giữ màn hình
- * sáng" dùng Screen Wake Lock API (nếu trình duyệt hỗ trợ — Chrome Android ✓,
- * iOS Safari không có → nút ẩn, trung thực).
+ * FocusPage — chế độ tập trung (Phase 10 #5, LOG #046; mở rộng 10#6-D
+ * LOG #054: Pomodoro — vòng phiên 25′/5′ tùy chỉnh, đếm phiên hôm nay,
+ * tùy chọn tự tạo sự kiện "Tập trung").
+ * Route #/focus (ngoài AppShell — fullscreen, nút ✕ thoát).
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useI18n } from '../../i18n';
 import { useEventRange } from '../events/useEvents';
+import { useSettings } from '../settings/SettingsContext';
+import { db } from '../../db/db';
+import {
+  initialPomo,
+  pomoDisplay,
+  pomoReset,
+  pomoTick,
+  pomoToggle,
+  type PomoPhase,
+} from './pomodoro';
+import { createEvent, notifyEventsChanged } from '../events/eventService';
 
 interface WakeLockSentinelLike {
   released: boolean;
@@ -24,8 +34,16 @@ function fmtCountdown(ms: number, language: 'vi' | 'en'): string {
   return language === 'vi' ? `${m} phút` : `${m} min`;
 }
 
+/** số phiên pomodoro hoàn tất hôm nay (db.appMetadata key `pomo:YYYY-MM-DD`). */
+async function readPomoToday(): Promise<number> {
+  const key = `pomo:${new Date().getFullYear()}-${`${new Date().getMonth() + 1}`.padStart(2, '0')}-${`${new Date().getDate()}`.padStart(2, '0')}`;
+  const row = await db.appMetadata.get(key);
+  return typeof row?.value === 'number' ? row.value : 0;
+}
+
 export function FocusPage(): React.JSX.Element {
   const { t, language } = useI18n();
+  const { settings } = useSettings();
   const navigate = useNavigate();
   const today = useMemo(() => new Date(), []);
   const tomorrow = useMemo(() => {
@@ -44,6 +62,71 @@ export function FocusPage(): React.JSX.Element {
 
   const wakeLockSupported = typeof navigator !== 'undefined' && 'wakeLock' in navigator;
   const [wakeLock, setWakeLock] = useState<WakeLockSentinelLike | null>(null);
+
+  // ===== Pomodoro (10#6-D, LOG #054) =====
+  const [pomoMode, setPomoMode] = useState(false);
+  const [pomo, setPomo] = useState(() => initialPomo(settings.pomodoroWorkMin, settings.pomodoroBreakMin));
+  const [pomoToday, setPomoToday] = useState(0);
+  const [pomoFlash, setPomoFlash] = useState<PomoPhase | null>(null);
+  const sessionStartRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    void readPomoToday().then(setPomoToday);
+  }, []);
+
+  useEffect(() => {
+    if (!pomo.running) return;
+    const id = setInterval(() => {
+      setPomo((st) => {
+        const r = pomoTick(st, settings.pomodoroWorkMin, settings.pomodoroBreakMin);
+        if (r.finished === 'work') {
+          void (async () => {
+            const key = `pomo:${new Date().getFullYear()}-${`${new Date().getMonth() + 1}`.padStart(2, '0')}-${`${new Date().getDate()}`.padStart(2, '0')}`;
+            const row = await db.appMetadata.get(key);
+            const cur = typeof row?.value === 'number' ? row.value : 0;
+            await db.appMetadata.put({ key, value: cur + 1 });
+            setPomoToday(cur + 1);
+            // tùy chọn: tạo sự kiện "🍅 Tập trung" đúng khung phiên vừa xong
+            if (settings.pomodoroAutoEvent && sessionStartRef.current) {
+              const started = new Date(sessionStartRef.current);
+              const ended = new Date();
+              const iso = (d: Date): string =>
+                `${d.getFullYear()}-${`${d.getMonth() + 1}`.padStart(2, '0')}-${`${d.getDate()}`.padStart(2, '0')}T${`${d.getHours()}`.padStart(2, '0')}:${`${d.getMinutes()}`.padStart(2, '0')}`;
+              void createEvent({
+                title: '🍅 Tập trung',
+                allDay: false,
+                calendarKind: 'solar',
+                startDate: iso(started).slice(0, 10),
+                startTime: iso(started).slice(11, 16),
+                endDate: iso(ended).slice(0, 10),
+                endTime: iso(ended).slice(11, 16),
+                reminders: [],
+                color: '#DC2626',
+                categoryId: null,
+                location: null,
+                notes: null,
+              }).then(() => notifyEventsChanged()).catch(() => {});
+            }
+          })();
+          setPomoFlash('work');
+          setTimeout(() => setPomoFlash(null), 5000);
+        } else if (r.finished === 'break') {
+          setPomoFlash('break');
+          setTimeout(() => setPomoFlash(null), 5000);
+        }
+        return r.state;
+      });
+    }, 1000);
+    return () => clearInterval(id);
+  }, [pomo.running, settings.pomodoroWorkMin, settings.pomodoroBreakMin, settings.pomodoroAutoEvent]);
+
+  const startPomo = (): void => {
+    if (!pomo.running && pomo.remainingSec === pomoDisplayStart()) {
+      sessionStartRef.current = now; // mốc bắt đầu phiên (now cập nhật mỗi giây)
+    }
+    setPomo(pomoToggle);
+  };
+  const pomoDisplayStart = (): number => (pomo.phase === 'work' ? settings.pomodoroWorkMin * 60 : settings.pomodoroBreakMin * 60);
 
   useEffect(() => {
     return () => {
@@ -127,6 +210,45 @@ export function FocusPage(): React.JSX.Element {
           <div className="focus-sub">{t('focus.noNext')}</div>
         </div>
       )}
+
+      {/* 10#6-D (LOG #054): Pomodoro */}
+      <div className="focus-card pomo" data-testid="pomo-card">
+        <div className="pomo-seg" role="tablist">
+          <button type="button" role="tab" aria-selected={!pomoMode} className={`seg-item${!pomoMode ? ' active' : ''}`} onClick={() => setPomoMode(false)}>
+            {t('focus.countdown')}
+          </button>
+          <button type="button" role="tab" aria-selected={pomoMode} className={`seg-item${pomoMode ? ' active' : ''}`} data-testid="pomo-mode" onClick={() => setPomoMode(true)}>
+            🍅 {t('focus.pomodoro')}
+          </button>
+        </div>
+        {pomoMode && (
+          <div className="pomo-body">
+            <div className={`pomo-clock ${pomo.phase}${pomo.running ? ' running' : ''}`} data-testid="pomo-clock">
+              {pomoDisplay(pomo.remainingSec)}
+            </div>
+            <div className="pomo-phase">{pomo.phase === 'work' ? t('focus.pomoWork') : t('focus.pomoBreak')}</div>
+            {pomoFlash === 'work' && <div className="pomo-flash" data-testid="pomo-flash">{t('focus.pomoDone', { n: settings.pomodoroBreakMin })}</div>}
+            {pomoFlash === 'break' && <div className="pomo-flash">{t('focus.pomoBreakDone')}</div>}
+            <div className="pomo-controls">
+              <button type="button" className="btn primary" data-testid="pomo-toggle" onClick={startPomo}>
+                {pomo.running ? t('focus.pomoPause') : t('focus.pomoStart')}
+              </button>
+              <button
+                type="button"
+                className="btn secondary"
+                data-testid="pomo-reset"
+                onClick={() => {
+                  sessionStartRef.current = null;
+                  setPomo(pomoReset(settings.pomodoroWorkMin, settings.pomodoroBreakMin));
+                }}
+              >
+                {t('focus.pomoReset')}
+              </button>
+            </div>
+            <div className="pomo-today" data-testid="pomo-today">{t('focus.pomoToday', { n: pomoToday })}</div>
+          </div>
+        )}
+      </div>
 
       {wakeLockSupported && (
         <button
