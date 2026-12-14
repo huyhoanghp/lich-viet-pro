@@ -57,4 +57,12 @@ describe('NAT-8.13 câu tự nhiên (cục bộ, offline)', () => {
     expect(r.endTime).toBe('11:00');
     expect(r.startDate).toBe('2026-12-13');
   });
+
+  it('NAT-08 (LOG #055): tham chiếu today truyền vào — KHÔNG dùng ngày hiện hành (regression audit)', () => {
+    const june = new Date(2026, 5, 1); // 01/06/2026 — khác hẳn ngày chạy test
+    const r1 = parseNaturalEvent('Họp mai 9h', june);
+    expect(r1.startDate).toBe('2026-06-02');
+    const r2 = parseNaturalEvent('Nộp tuần sau', june);
+    expect(r2.startDate).toBe('2026-06-08'); // thứ Hai tuần sau kể từ thứ Hai 01/06
+  });
 });

@@ -19,6 +19,12 @@ function check(id, desc, pass, detail = '') {
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** ISO hôm nay — LOG #055: tính động, KHÔNG hardcode ngày (trôi ngày làm suite sai). */
+const TODAY = (() => {
+  const d = new Date();
+  return `${d.getFullYear()}-${`${d.getMonth() + 1}`.padStart(2, '0')}-${`${d.getDate()}`.padStart(2, '0')}`;
+})();
+
 async function idbEvents(p) {
   return p.evaluate(async () => {
     const req = indexedDB.open('lich-viet-pro');
@@ -58,7 +64,7 @@ const minY = (grid, min) => grid.y + (min / 60) * 56;
     await sleep(800);
     const rows = await idbEvents(p);
     const ev = rows.find((r) => r.title === 'PRO6 Tap');
-    check('PRO-E2E-22a', 'chạm ô trống → editor 10:00–11:00 → lưu block 10:00', sheetOpen > 0 && startTime === '10:00' && endTime === '11:00' && ev?.start === '2026-12-13T10:00', `t=${startTime}-${endTime} ev=${ev?.start}`);
+    check('PRO-E2E-22a', 'chạm ô trống → editor 10:00–11:00 → lưu block 10:00', sheetOpen > 0 && startTime === '10:00' && endTime === '11:00' && ev?.start === `${TODAY}T10:00`, `t=${startTime}-${endTime} ev=${ev?.start}`);
     await p.context().close();
   }
 
@@ -87,7 +93,7 @@ const minY = (grid, min) => grid.y + (min / 60) * 56;
     await sleep(1500);
     let rows = await idbEvents(p);
     const afterB = rows.find((r) => r.title === 'PRO6 Resize');
-    check('PRO-E2E-22b', 'kéo mép dưới +1h → end 11:00', afterB?.end === '2026-12-13T11:00', `end=${afterB?.end}`);
+    check('PRO-E2E-22b', 'kéo mép dưới +1h → end 11:00', afterB?.end === `${TODAY}T11:00`, `end=${afterB?.end}`);
 
     // kéo mép TRÊN -1h: handle-top nằm ~8px dưới mép trên
     block = await p.locator('[data-testid="tg-block"]').first().boundingBox();
@@ -100,7 +106,7 @@ const minY = (grid, min) => grid.y + (min / 60) * 56;
     rows = await idbEvents(p);
     const afterC = rows.find((r) => r.title === 'PRO6 Resize');
     // sau 22b block 09:00–11:00; kéo mép trên -1h → 08:00–11:00 (mép dưới giữ)
-    check('PRO-E2E-22c', 'kéo mép trên -1h → start 08:00 (end 11:00 giữ)', afterC?.start === '2026-12-13T08:00' && afterC?.end === '2026-12-13T11:00', `s=${afterC?.start} e=${afterC?.end}`);
+    check('PRO-E2E-22c', 'kéo mép trên -1h → start 08:00 (end 11:00 giữ)', afterC?.start === `${TODAY}T08:00` && afterC?.end === `${TODAY}T11:00`, `s=${afterC?.start} e=${afterC?.end}`);
     await p.context().close();
   }
 
@@ -131,7 +137,7 @@ const minY = (grid, min) => grid.y + (min / 60) * 56;
     await sleep(1000);
     const rows2 = await idbEvents(p);
     const restored = rows2.find((r) => r.title === 'PRO6 Undo');
-    check('PRO-E2E-22d', 'kéo → toast hiện; Hoàn tác → về 09:00', toast > 0 && moved?.start === '2026-12-13T10:00' && restored?.start === '2026-12-13T09:00', `moved=${moved?.start} restored=${restored?.start}`);
+    check('PRO-E2E-22d', 'kéo → toast hiện; Hoàn tác → về 09:00', toast > 0 && moved?.start === `${TODAY}T10:00` && restored?.start === `${TODAY}T09:00`, `moved=${moved?.start} restored=${restored?.start}`);
     await p.context().close();
   }
 

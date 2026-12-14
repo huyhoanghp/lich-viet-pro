@@ -67,7 +67,8 @@ const D3_DDMM = D3.slice(8, 10) + '/' + D3.slice(5, 7);
     await p.locator('[data-testid="search-events"] .search-hit').first().click();
     await sleep(1000);
     const selDay = await p.locator('.cal-day.selected').getAttribute('aria-label').catch(() => 'x');
-    check('PRO-E2E-23b', `bấm kết quả → Lịch chọn ngày ${D3_DDMM}`, selDay?.includes('16/12/2026') === true, `sel=${selDay}`);
+    const D3_VI = D3.split('-').reverse().join('/');
+    check('PRO-E2E-23b', `bấm kết quả → Lịch chọn ngày ${D3_VI}`, selDay?.includes(D3_VI) === true, `sel=${selDay}`);
 
     await p.goto(BASE + '#/search', { waitUntil: 'load' });
     await sleep(800);
@@ -114,12 +115,19 @@ const D3_DDMM = D3.slice(8, 10) + '/' + D3.slice(5, 7);
     await p.locator('.sheet .sheet-close, .sheet-head button').first().click().catch(() => {});
     await sleep(400);
 
-    // prev/next bước ±7 ngày
+    // prev/next bước ±7 ngày — title tuần tính động (thứ 2 tuần này/này −7)
     const title1 = await p.locator('.cal-period-title').textContent();
     await p.locator('.icon-btn[aria-label="←"]').click(); // ‹
     await sleep(500);
     const title2 = await p.locator('.cal-period-title').textContent();
-    check('PRO-E2E-23f', `‹ Tuần bước -7 (${title1} → ${title2})`, /07-12/.test(title1 ?? '') && /30-11/.test(title2 ?? ''), `${title1}→${title2}`);
+    const weekTitle = (offset) => {
+      const now = new Date(TODAY + 'T12:00:00');
+      const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7) + offset * 7);
+      const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6);
+      const f = (d) => `${`${d.getDate()}`.padStart(2, '0')}-${`${d.getMonth() + 1}`.padStart(2, '0')}`;
+      return `${f(mon)} — ${f(sun)}`;
+    };
+    check('PRO-E2E-23f', `‹ Tuần bước -7 (${title1} → ${title2})`, (title1 ?? '').includes(weekTitle(0)) && (title2 ?? '').includes(weekTitle(-1)), `${title1}→${title2}`);
     await p.context().close();
   }
 

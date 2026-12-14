@@ -18,6 +18,15 @@ function check(id, desc, pass, detail = '') {
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** Title tuần (thứ 2 — CN) của offsetWeek so với tuần hiện tại — LOG #055: tính động, không hardcode ngày. */
+const weekTitle = (offset) => {
+  const now = new Date();
+  const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7) + offset * 7);
+  const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6);
+  const f = (d) => `${`${d.getDate()}`.padStart(2, '0')}-${`${d.getMonth() + 1}`.padStart(2, '0')}`;
+  return `${f(mon)} — ${f(sun)}`;
+};
+
 (async () => {
   const b = await chromium.launch();
   const p = await b.newContext({ viewport: { width: 390, height: 900 }, hasTouch: true, isMobile: true }).then((c) => c.newPage());
@@ -41,7 +50,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await sleep(900);
   const title2 = await p.locator('.cal-period-title').textContent();
-  check('PRO-E2E-24a', `vuốt ngang trái trên lưới tuần → tuần kế (${title1} → ${title2})`, /07-12/.test(title1 ?? '') && /14-12/.test(title2 ?? '') && title1 !== title2, `${title1}→${title2}`);
+  check('PRO-E2E-24a', `vuốt ngang trái trên lưới tuần → tuần kế (${title1} → ${title2})`, (title1 ?? '').includes(weekTitle(0)) && (title2 ?? '').includes(weekTitle(1)) && title1 !== title2, `${title1}→${title2}`);
 
   // ==== 24b: vuốt dọc trên cột → .tg-scroll cuộn được ====
   const before = await p.locator('.tg-scroll').evaluate((el) => el.scrollTop);
@@ -63,7 +72,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await sleep(900);
   const title3 = await p.locator('.cal-period-title').textContent();
-  check('PRO-E2E-24a-2', 'vuốt ngang phải → tuần trước (07-12)', /07-12/.test(title3 ?? '') && title3 !== title2, `${title2}→${title3}`);
+  check('PRO-E2E-24a-2', `vuốt ngang phải → về tuần hiện tại (${weekTitle(0)})`, (title3 ?? '').includes(weekTitle(0)) && title3 !== title2, `${title2}→${title3}`);
 
   // ==== 24c: chạm cột vẫn tạo nhanh được ====
   const grid = await p.locator('.tg-grid-week').boundingBox();

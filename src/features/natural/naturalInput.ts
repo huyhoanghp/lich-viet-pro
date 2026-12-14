@@ -28,8 +28,11 @@ function isoOf(d: Date): string {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 }
 
-function dateOfToday(offsetDays = 0): Date {
-  const d = new Date();
+/** Ngày chuẩn hóa từ mốc tham chiếu (midnight) + offset ngày. LOG #055: phải
+ * dùng `today` truyền vào — KHÔNG new Date() riêng (parser sai "mai/tuần sau"
+ * khi người gọi truyền mốc khác ngày hiện hành — bắt được ở Phase A audit). */
+function dateFrom(base: Date, offsetDays = 0): Date {
+  const d = new Date(base.getFullYear(), base.getMonth(), base.getDate());
   d.setDate(d.getDate() + offsetDays);
   return d;
 }
@@ -41,37 +44,35 @@ const WEEKDAY_WORDS: Record<string, number> = {
   'chủ nhật': 7, 'chunhat': 7, 'cn': 7,
 };
 
-function parseExplicitDate(text: string): { date: string | null; consumed: string | null } {
+function parseExplicitDate(text: string, ref: Date): { date: string | null; consumed: string | null } {
   // ngày 15/7 | 15/7 | 15-7 | 15-07-2026
   const m = /\bngày\s+(\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}))?\b/.exec(text)
     ?? /\b(\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}))?\b/.exec(text);
   if (m) {
     const day = +m[1];
     const month = +m[2];
-    const year = m[3] ? +m[3] : dateOfToday().getFullYear();
+    const year = m[3] ? +m[3] : dateFrom(ref).getFullYear();
     if (day >= 1 && day <= 31 && month >= 1 && month <= 12) {
       return { date: `${year}-${pad2(month)}-${pad2(day)}`, consumed: m[0] };
     }
   }
   const lower = ` ${text.toLowerCase()} `;
-  if (lower.includes(' hôm nay ')) return { date: isoOf(dateOfToday()), consumed: 'hôm nay' };
-  if (lower.includes(' ngày mai ') || lower.includes(' mai ')) return { date: isoOf(dateOfToday(1)), consumed: /ngày mai/.test(lower) ? 'ngày mai' : 'mai' };
-  if (lower.includes(' mốt ')) return { date: isoOf(dateOfToday(2)), consumed: 'mốt' };
+  if (lower.includes(' hôm nay ')) return { date: isoOf(dateFrom(ref)), consumed: 'hôm nay' };
+  if (lower.includes(' ngày mai ') || lower.includes(' mai ')) return { date: isoOf(dateFrom(ref, 1)), consumed: /ngày mai/.test(lower) ? 'ngày mai' : 'mai' };
+  if (lower.includes(' mốt ')) return { date: isoOf(dateFrom(ref, 2)), consumed: 'mốt' };
   if (lower.includes(' tuần sau ')) {
     // thứ Hai tuần sau
-    const now = new Date();
-    const day = (now.getDay() + 6) % 7;
-    return { date: isoOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - day + 7)), consumed: 'tuần sau' };
+    const day = (ref.getDay() + 6) % 7;
+    return { date: isoOf(new Date(ref.getFullYear(), ref.getMonth(), ref.getDate() - day + 7)), consumed: 'tuần sau' };
   }
   for (const [word, dow] of Object.entries(WEEKDAY_WORDS)) {
     // "thứ 2" (tuần này/này — nếu đã qua thì tuần sau)
     const re = new RegExp(`\\b${word}\\b`);
     if (re.test(lower)) {
-      const now = new Date();
-      const todayDow = (now.getDay() + 6) % 7 + 1; // 1..7
+      const todayDow = (ref.getDay() + 6) % 7 + 1; // 1..7
       let diff = dow - todayDow;
       if (diff < 0) diff += 7;
-      return { date: isoOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() + diff)), consumed: word };
+      return { date: isoOf(new Date(ref.getFullYear(), ref.getMonth(), ref.getDate() + diff)), consumed: word };
     }
   }
   return { date: null, consumed: null };
@@ -123,7 +124,7 @@ export function parseNaturalEvent(input: string, today = new Date()): NaturalPar
     return { title: text, startDate: isoOf(today), endDate: isoOf(today), startTime: '09:00', endTime: '10:00', allDay: false, matched: false };
   }
 
-  const { date, consumed: dateConsumed } = parseExplicitDate(text);
+  const { date, consumed: dateConsumed } = parseExplicitDate(text, today);
   const times = parseTimes(text);
   const consumed: Array<string | null> = [dateConsumed];
 
