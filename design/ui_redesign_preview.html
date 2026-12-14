@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lịch Việt Pro — Prototype UI/UX v2 (12 màn)</title>
+<style>
+  /* ============ DESIGN TOKENS v2 — Cobalt Blue + Neutral (Light) ============ */
+  :root, [data-theme="light"] {
+    --brand-1: #1a56db; --brand-2: #0b3fa8; --brand-soft: #e8f0fe;
+    --brand-grad: linear-gradient(135deg, #1a56db, #0b3fa8);
+    --bg-1: #f5f7fb; --bg-2: #ffffff;
+    --surface: #ffffff; --surface-2: #f1f4f9; --surface-3: #e7ecf3;
+    --text-1: #17233b; --text-2: #5b6b84; --text-3: #93a1b8;
+    --border: #dde4ee; --ring: rgba(26,86,219,.35);
+    --ok: #0e9f6e; --warn: #d97706; --danger: #dc2626; --lunar: #b45309;
+    --shadow-1: 0 1px 3px rgba(23,35,59,.08); --shadow-2: 0 8px 24px rgba(23,35,59,.12);
+    --r-s: 10px; --r-m: 14px; --r-l: 20px;
+  }
+  [data-theme="dark"] {
+    --brand-1: #6d9bff; --brand-2: #3b6ff0; --brand-soft: #1c2a4a;
+    --brand-grad: linear-gradient(135deg, #3b6ff0, #24489e);
+    --bg-1: #0d1320; --bg-2: #131b2c;
+    --surface: #161f33; --surface-2: #1d2942; --surface-3: #26334f;
+    --text-1: #e6ecf7; --text-2: #9db0cc; --text-3: #64789a;
+    --border: #2a3854; --ring: rgba(109,155,255,.4);
+    --ok: #34d399; --warn: #fbbf24; --danger: #f87171; --lunar: #f59e0b;
+    --shadow-1: 0 1px 3px rgba(0,0,0,.4); --shadow-2: 0 8px 24px rgba(0,0,0,.5);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { font-family:-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif; background:#0a0f1a; color:var(--text-1); display:flex; flex-direction:column; align-items:center; padding:16px; gap:12px; }
+  /* ===== Toolbar ===== */
+  .toolbar { width:100%; max-width:980px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:center; }
+  .toolbar .pill { padding:6px 12px; border-radius:999px; border:1px solid #2a3854; background:#131b2c; color:#9db0cc; font-size:12px; cursor:pointer; user-select:none; }
+  .toolbar .pill.active { background:var(--brand-grad); color:#fff; border-color:transparent; }
+  .toolbar .sep { width:1px; height:22px; background:#2a3854; margin:0 4px; }
+  /* ===== Phone frame ===== */
+  .phone { width:390px; height:844px; border-radius:36px; border:10px solid #1b2233; overflow:hidden; background:var(--bg-1); box-shadow:0 24px 60px rgba(0,0,0,.5); position:relative; }
+  .screen { display:none; height:100%; flex-direction:column; overflow:hidden; }
+  .screen.on { display:flex; }
+  /* ===== Common ===== */
+  .statusbar { height:34px; display:flex; justify-content:space-between; align-items:center; padding:0 18px; font-size:12px; color:var(--text-2); flex-shrink:0; }
+  .navbar { height:58px; flex-shrink:0; display:flex; border-top:1px solid var(--border); background:var(--surface); }
+  .navbar .tab { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; font-size:10px; color:var(--text-3); }
+  .navbar .tab.on { color:var(--brand-1); }
+  .navbar .tab .ic { font-size:20px; }
+  .body-scroll { flex:1; overflow-y:auto; padding:0 16px 96px; scrollbar-width:none; }
+  .body-scroll::-webkit-scrollbar { display:none; }
+  .fab-wrap { position:absolute; right:18px; bottom:76px; z-index:20; }
+  .fab { width:56px; height:56px; border-radius:18px; background:var(--brand-grad); color:#fff; border:none; font-size:26px; box-shadow:var(--shadow-2); cursor:pointer; }
+  .fab-menu { position:absolute; right:0; bottom:64px; display:none; flex-direction:column; gap:8px; background:var(--surface); border:1px solid var(--border); border-radius:var(--r-l); padding:10px; box-shadow:var(--shadow-2); }
+  .fab-wrap.open .fab-menu { display:flex; }
+  .fab-item { display:flex; align-items:center; gap:10px; padding:10px 14px; border-radius:var(--r-s); font-size:14px; background:var(--surface-2); border:none; color:var(--text-1); white-space:nowrap; cursor:pointer; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:var(--r-l); padding:14px; margin-top:12px; box-shadow:var(--shadow-1); }
+  .card h3 { font-size:13px; font-weight:700; color:var(--text-2); text-transform:uppercase; letter-spacing:.4px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; }
+  .row { display:flex; align-items:center; gap:10px; }
+  .btn { border:none; border-radius:var(--r-s); padding:10px 16px; font-size:14px; font-weight:600; cursor:pointer; }
+  .btn.primary { background:var(--brand-grad); color:#fff; }
+  .btn.ghost { background:var(--surface-2); color:var(--text-1); }
+  .btn.danger { background:var(--danger); color:#fff; }
+  .chip { display:inline-flex; align-items:center; gap:4px; padding:4px 10px; border-radius:999px; font-size:11px; font-weight:600; background:var(--surface-2); color:var(--text-2); }
+  .chip.brand { background:var(--brand-soft); color:var(--brand-1); }
+  .chip.ok { background:rgba(14,159,110,.12); color:var(--ok); }
+  .chip.warn { background:rgba(217,119,6,.14); color:var(--warn); }
+  .chip.danger { background:rgba(220,38,38,.12); color:var(--danger); }
+  .chip.lunar { background:rgba(180,83,9,.12); color:var(--lunar); }
+  /* ===== Dashboard ===== */
+  .greet { padding:18px 2px 4px; }
+  .greet h1 { font-size:22px; letter-spacing:-.3px; }
+  .greet .sub { color:var(--text-2); font-size:13px; margin-top:4px; }
+  .overview { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+  .ov { background:var(--surface); border:1px solid var(--border); border-radius:var(--r-m); padding:10px 6px; text-align:center; }
+  .ov .n { font-size:20px; font-weight:800; }
+  .ov .l { font-size:10px; color:var(--text-3); margin-top:2px; }
+  .next-event { background:var(--brand-grad); border-radius:var(--r-l); color:#fff; padding:16px; margin-top:12px; box-shadow:var(--shadow-2); }
+  .next-event .when { font-size:12px; opacity:.85; }
+  .next-event .what { font-size:17px; font-weight:700; margin-top:4px; }
+  .next-event .meta { font-size:12px; opacity:.9; margin-top:6px; display:flex; gap:12px; }
+  .next-event .countdown { margin-top:8px; font-size:13px; background:rgba(255,255,255,.18); display:inline-block; padding:4px 10px; border-radius:999px; }
+  .timeline { display:flex; flex-direction:column; gap:8px; }
+  .tl-item { display:flex; gap:10px; align-items:stretch; }
+  .tl-time { width:44px; font-size:11px; color:var(--text-3); font-weight:600; padding-top:2px; flex-shrink:0; }
+  .tl-bar { width:3px; border-radius:2px; flex-shrink:0; }
+  .tl-body { flex:1; background:var(--surface-2); border-radius:var(--r-s); padding:8px 10px; }
+  .tl-body .t { font-size:13px; font-weight:600; }
+  .tl-body .s { font-size:11px; color:var(--text-2); margin-top:2px; }
+  .qa-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+  .qa { display:flex; flex-direction:column; align-items:center; gap:6px; padding:12px 4px; background:var(--surface-2); border-radius:var(--r-m); font-size:11px; color:var(--text-2); }
+  .qa .ic { width:38px; height:38px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:18px; background:var(--brand-soft); color:var(--brand-1); }
+  .up-item { display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--border); font-size:13px; }
+  .up-item:last-child { border-bottom:none; }
+  .up-item .dot { width:34px; height:34px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:16px; flex-shrink:0; }
+  .up-item .txt { flex:1; } .up-item .txt .s { font-size:11px; color:var(--text-3); }
+  .up-item .d { font-size:11px; font-weight:700; color:var(--brand-1); }
+  /* ===== Calendar ===== */
+  .cal-head { display:flex; align-items:center; justify-content:space-between; padding:12px 2px 6px; }
+  .cal-head .title { font-size:17px; font-weight:800; }
+  .cal-head .acts { display:flex; gap:8px; }
+  .cal-head .acts .ib { width:34px; height:34px; border-radius:10px; background:var(--surface); border:1px solid var(--border); display:flex; align-items:center; justify-content:center; font-size:15px; color:var(--text-2); }
+  .week-days { display:grid; grid-template-columns:repeat(7,1fr); text-align:center; font-size:11px; color:var(--text-3); padding:6px 0; font-weight:600; }
+  .grid7 { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; }
+  .day-cell { aspect-ratio:1; border-radius:10px; display:flex; flex-direction:column; align-items:center; padding-top:5px; font-size:13px; background:var(--surface); border:1px solid transparent; position:relative; overflow:hidden; }
+  .day-cell.dim { color:var(--text-3); }
+  .day-cell.today { border-color:var(--brand-1); box-shadow:0 0 0 1px var(--brand-1) inset; }
+  .day-cell.sel { background:var(--brand-1); color:#fff; }
+  .day-cell .lun { font-size:8px; color:var(--lunar); margin-top:1px; }
+  .day-cell .ev { font-size:8px; background:var(--brand-soft); color:var(--brand-1); border-radius:4px; padding:1px 3px; margin-top:2px; max-width:94%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .day-panel { background:var(--surface); border-radius:var(--r-l) var(--r-l) 0 0; border:1px solid var(--border); border-bottom:none; padding:12px 14px; max-height:38%; display:flex; flex-direction:column; }
+  .day-panel .grab { width:36px; height:4px; border-radius:2px; background:var(--surface-3); margin:0 auto 8px; }
+  .ev-item { display:flex; gap:10px; padding:8px 10px; border-radius:var(--r-s); background:var(--surface-2); margin-bottom:6px; align-items:center; }
+  .ev-item .bar { width:4px; align-self:stretch; border-radius:2px; }
+  .ev-item .t { font-size:13px; font-weight:600; } .ev-item .s { font-size:11px; color:var(--text-2); }
+  /* ===== TimeGrid / Khối giờ ===== */
+  .tg { display:flex; height:100%; }
+  .tg-hours { width:40px; flex-shrink:0; text-align:right; padding-right:6px; color:var(--text-3); font-size:10px; padding-top:6px; }
+  .tg-hours div { height:56px; }
+  .tg-zone { flex:1; position:relative; }
+  .tg-outside { position:absolute; left:0; right:0; background:repeating-linear-gradient(45deg, var(--surface-3), var(--surface-3) 6px, transparent 6px, transparent 12px); opacity:.55; pointer-events:none; }
+  .tg-block { position:absolute; left:6px; right:6px; border-radius:8px; background:var(--brand-1); color:#fff; font-size:11px; font-weight:600; padding:4px 8px; overflow:hidden; box-shadow:var(--shadow-1); }
+  .tg-block.green { background:var(--ok); } .tg-block.amber { background:var(--warn); }
+  .tg-block .h { height:5px; cursor:ns-resize; }
+  /* ===== Editor ===== */
+  .sheet { background:var(--surface); border-radius:var(--r-l) var(--r-l) 0 0; border-top:1px solid var(--border); box-shadow:var(--shadow-2); padding:8px 16px 24px; max-height:92%; display:flex; flex-direction:column; overflow-y:auto; }
+  .field { margin-top:12px; }
+  .field label { font-size:11px; font-weight:700; color:var(--text-3); text-transform:uppercase; letter-spacing:.4px; }
+  .field .inp { width:100%; margin-top:6px; border:1px solid var(--border); background:var(--surface-2); border-radius:var(--r-s); padding:12px; font-size:15px; color:var(--text-1); }
+  .adv { margin-top:14px; border:1px dashed var(--border); border-radius:var(--r-m); overflow:hidden; }
+  .adv .head { display:flex; justify-content:space-between; align-items:center; padding:12px 14px; font-size:13px; font-weight:600; color:var(--text-2); }
+  .adv .body { display:none; padding:0 14px 6px; }
+  .adv.open .body { display:block; }
+  .seg { display:flex; background:var(--surface-2); border-radius:999px; padding:3px; gap:2px; }
+  .seg .si { flex:1; text-align:center; padding:7px 0; border-radius:999px; font-size:12px; font-weight:600; color:var(--text-2); }
+  .seg .si.on { background:var(--surface); color:var(--brand-1); box-shadow:var(--shadow-1); }
+  .ai-hint { margin-top:10px; background:rgba(109,155,255,.1); border:1px solid var(--ring); color:var(--brand-1); font-size:12px; padding:8px 12px; border-radius:var(--r-s); display:flex; gap:8px; align-items:center; }
+  /* ===== Planner ===== */
+  .plan-opt { border:1.5px solid var(--border); border-radius:var(--r-m); padding:12px; margin-top:10px; }
+  .plan-opt.rec { border-color:var(--brand-1); background:rgba(26,86,219,.05); }
+  .plan-opt .h { display:flex; justify-content:space-between; align-items:center; font-size:14px; font-weight:700; }
+  .plan-opt .why { font-size:12px; color:var(--text-2); margin-top:6px; line-height:1.5; }
+  .plan-slot { display:flex; align-items:center; gap:8px; font-size:12px; background:var(--surface-2); border-radius:8px; padding:7px 10px; margin-top:6px; }
+  /* ===== Notebook ===== */
+  .nb-row { display:flex; gap:10px; align-items:center; padding:11px 12px; background:var(--surface); border:1px solid var(--border); border-radius:var(--r-m); margin-top:8px; }
+  .nb-row .ic { width:38px; height:38px; border-radius:11px; background:var(--brand-soft); color:var(--brand-1); display:flex; align-items:center; justify-content:center; font-size:17px; flex-shrink:0; }
+  .nb-row .t { font-size:14px; font-weight:600; } .nb-row .s { font-size:11px; color:var(--text-3); margin-top:2px; }
+  .tagrow { display:flex; gap:6px; margin-top:8px; flex-wrap:wrap; }
+  /* ===== Document tracker ===== */
+  .doc-status { width:44px; text-align:center; font-size:9px; font-weight:800; padding:5px 0; border-radius:8px; flex-shrink:0; }
+  .st-ok { background:rgba(14,159,110,.12); color:var(--ok); } .st-warn { background:rgba(217,119,6,.14); color:var(--warn); } .st-danger { background:rgba(220,38,38,.14); color:var(--danger); }
+  .veh-card { border-left:4px solid var(--brand-1); }
+  .meters { display:flex; gap:6px; margin-top:8px; }
+  .meter { flex:1; background:var(--surface-2); border-radius:8px; padding:7px; text-align:center; font-size:11px; color:var(--text-2); }
+  .meter b { display:block; font-size:13px; color:var(--text-1); }
+  /* ===== Capture ===== */
+  .ocr-box { border:2px dashed var(--border); border-radius:var(--r-l); padding:26px; text-align:center; color:var(--text-3); font-size:13px; background:var(--surface-2); }
+  .ocr-result { background:var(--surface-2); border-radius:var(--r-m); padding:12px; font-size:12px; line-height:1.6; color:var(--text-2); }
+  .ocr-result b { color:var(--text-1); }
+  .suggest { display:flex; gap:8px; margin-top:10px; }
+  /* ===== Timeline ===== */
+  .life { position:relative; padding-left:26px; }
+  .life:before { content:''; position:absolute; left:8px; top:6px; bottom:6px; width:2px; background:var(--border); }
+  .life-item { position:relative; padding-bottom:16px; }
+  .life-item:before { content:''; position:absolute; left:-24px; top:4px; width:12px; height:12px; border-radius:50%; background:var(--brand-1); border:2.5px solid var(--surface); box-shadow:0 0 0 1.5px var(--brand-1); }
+  .life-item.gold:before { background:#f59e0b; box-shadow:0 0 0 1.5px #f59e0b; }
+  .life-item .d { font-size:11px; font-weight:700; color:var(--brand-1); }
+  .life-item.gold .d { color:#f59e0b; }
+  .life-item .t { font-size:14px; font-weight:700; margin-top:2px; }
+  .life-item .s { font-size:12px; color:var(--text-2); margin-top:2px; }
+  /* ===== Sync center ===== */
+  .sync-dev { display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--border); border-radius:var(--r-m); margin-top:8px; font-size:13px; }
+  .sync-dev .st { margin-left:auto; }
+  /* ===== Settings ===== */
+  .set-row { display:flex; align-items:center; gap:12px; padding:12px 2px; border-bottom:1px solid var(--border); font-size:14px; }
+  .set-row:last-child { border-bottom:none; }
+  .set-row .v { margin-left:auto; color:var(--text-3); font-size:13px; display:flex; align-items:center; gap:6px; }
+  .toggle { width:42px; height:24px; border-radius:999px; background:var(--surface-3); position:relative; flex-shrink:0; }
+  .toggle.on { background:var(--brand-1); }
+  .toggle:after { content:''; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#fff; transition:.2s; }
+  .toggle.on:after { left:21px; }
+  .capt { font-size:10px; color:var(--text-3); text-align:center; margin-top:6px; }
+</style>
+</head>
+<body>
+<div class="toolbar" id="nav"></div>
+<div class="toolbar">
+  <span class="pill" onclick="setTheme('light')">☀️ Light</span>
+  <span class="pill" onclick="setTheme('dark')">🌙 Dark</span>
+  <span class="sep"></span>
+  <span style="color:#9db0cc;font-size:12px">Prototype UI v2 — Cobalt Minimalist · 390×844 · Duyệt trước khi áp code</span>
+</div>
+
+<div class="phone" id="phone">
+
+<!-- ================= 1. DASHBOARD ================= -->
+<section class="screen on" id="s-dash">
+  <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+  <div class="body-scroll">
+    <div class="greet">
+      <h1>Chào buổi sáng, Hoàng 👋</h1>
+      <div class="sub">Thứ Hai, 14/12/2026 · <span style="color:var(--lunar)">26/11 năm Bính Ngọ</span> · Can Chi ngày: <b style="color:var(--lunar)">Giáp Tý</b></div>
+    </div>
+    <div class="overview card" style="padding:10px">
+      <div class="ov"><div class="n">4</div><div class="l">Sự kiện</div></div>
+      <div class="ov"><div class="n">3</div><div class="l">Việc cần làm</div></div>
+      <div class="ov"><div class="n">6h</div><div class="l">Đã xếp</div></div>
+      <div class="ov"><div class="n">2h</div><div class="l">Trống</div></div>
+    </div>
+    <div class="next-event">
+      <div class="when">09:30 – 10:30 · SẮP DIỄN RA</div>
+      <div class="what">Họp nhóm sản phẩm</div>
+      <div class="meta"><span>📍 Phòng họp B</span><span>🏷️ Công việc</span></div>
+      <div class="countdown">⏱ Còn 25 phút</div>
+    </div>
+    <div class="card">
+      <h3>Dòng thời gian hôm nay <span class="chip">4 sự kiện</span></h3>
+      <div class="timeline">
+        <div class="tl-item"><div class="tl-time">09:30</div><div class="tl-bar" style="background:var(--brand-1)"></div><div class="tl-body"><div class="t">Họp nhóm sản phẩm</div><div class="s">09:30–10:30 · Phòng họp B</div></div></div>
+        <div class="tl-item"><div class="tl-time">14:00</div><div class="tl-bar" style="background:var(--ok)"></div><div class="tl-body"><div class="t">Xem bệnh</div><div class="s">14:00–15:00 · Phòng khám</div></div></div>
+        <div class="tl-item"><div class="tl-time">19:00</div><div class="tl-bar" style="background:var(--warn)"></div><div class="tl-body"><div class="t">Đá cầu bộ phận</div><div class="s">19:00–21:00 · Sân liên phường</div></div></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Việc ưu tiên <span class="chip brand">3 việc</span></h3>
+      <div class="up-item"><div class="dot" style="background:rgba(220,38,38,.12)">❗</div><div class="txt">Nộp báo cáo tuần<div class="s">Đến hạn 17:00 hôm nay</div></div><div class="d">Hôm nay</div></div>
+      <div class="up-item"><div class="dot" style="background:rgba(217,119,6,.14)">⚠️</div><div class="txt">Gọi khách hàng A<div class="s">Đến hạn mai 10:00</div></div><div class="d">Mai</div></div>
+      <div class="up-item"><div class="dot" style="background:var(--brand-soft)">•</div><div class="txt">Soạn slide họp thứ 4<div class="s">Đến hạn thứ Tư</div></div><div class="d">3 ngày</div></div>
+    </div>
+    <div class="card">
+      <h3>Sắp đến</h3>
+      <div class="up-item"><div class="dot" style="background:rgba(180,83,9,.12)">🌙</div><div class="txt">Tết Dương lịch<div class="s">Lễ · 01/01/2027</div></div><div class="d">Còn 18 ngày</div></div>
+      <div class="up-item"><div class="dot" style="background:rgba(220,38,38,.12)">🪪</div><div class="txt">Cấp phép lái xe — hết hạn<div class="s">Hồ sơ · nhóm Giấy tờ cá nhân</div></div><div class="d" style="color:var(--danger)">Còn 12 ngày</div></div>
+      <div class="up-item"><div class="dot" style="background:rgba(217,119,6,.14)">🚗</div><div class="txt">Thay dầu xe Wave<div class="s">Bảo dưỡng · ~1.200 km nữa</div></div><div class="d" style="color:var(--warn)">~7 ngày</div></div>
+    </div>
+    <div class="card">
+      <h3>Truy cập nhanh</h3>
+      <div class="qa-grid">
+        <div class="qa"><div class="ic">📝</div>Ghi chú</div>
+        <div class="qa"><div class="ic">📅</div>Sự kiện</div>
+        <div class="qa"><div class="ic">✅</div>Việc</div>
+        <div class="qa"><div class="ic">🪪</div>Giấy tờ</div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Năng suất</h3>
+      <div class="row" style="gap:8px">
+        <span class="chip brand">🍅 Pomodoro 2 phiên</span>
+        <span class="chip ok">🎯 Focus đang tắt</span>
+        <span class="chip">Tiến độ ngày 62%</span>
+      </div>
+    </div>
+    <div class="capt">Mỗi khối có thể ẩn/di chuyển thứ tự trong Cài đặt → Trang chủ</div>
+  </div>
+  <div class="fab-wrap" onclick="this.classList.toggle('open')">
+    <div class="fab-menu">
+      <button class="fab-item">📅 Tạo sự kiện</button>
+      <button class="fab-item">✅ Tạo việc</button>
+      <button class="fab-item">📝 Tạo ghi chú</button>
+      <button class="fab-item">🪪 Thêm giấy tờ</button>
+    </div>
+    <button class="fab">＋</button>
+  </div>
+  <nav class="navbar">
+    <div class="tab on"><span class="ic">🏠</span>Trang chủ</div>
+    <div class="tab"><span class="ic">📅</span>Lịch</div>
+    <div class="tab"><span class="ic">✅</span>Việc</div>
+    <div class="tab"><span class="ic">🗒️</span>Agenda</div>
+    <div class="tab"><span class="ic">⚙️</span>Cài đặt</div>
+  </nav>
+</section>
+
+<!-- ================= 2. LỊCH THÁNG ================= -->
+<section class="screen" id="s-month">
+  <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+  <div class="body-scroll" style="display:flex;flex-direction:column;padding-bottom:0">
+    <div class="cal-head">
+      <div class="title">Tháng 12, 2026</div>
+      <div class="acts"><div class="ib">🔍</div><div class="ib">‹</div><div class="ib" style="font-size:11px">Hôm nay</div><div class="ib">›</div></div>
+    </div>
+    <div class="seg" style="margin:4px 0 8px"><div class="si">Tháng</div><div class="si">Tuần</div><div class="si">Ngày</div><div class="si">Năm</div><div class="si on">Khối giờ</div></div>
+    <div class="week-days"><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span></div>
+    <div class="grid7" style="flex:1">
+      <div class="day-cell dim">30<span class="lun">21</span></div>
+      <div class="day-cell dim">1<span class="lun">22</span><span class="ev">Họp</span></div>
+      <div class="day-cell">2<span class="lun">23</span></div>
+      <div class="day-cell">3<span class="lun">24</span><span class="ev">Bệnh</span></div>
+      <div class="day-cell">4<span class="lun">25</span></div>
+      <div class="day-cell">5<span class="lun">26</span></div>
+      <div class="day-cell">6<span class="lun">27</span></div>
+      <div class="day-cell">7<span class="lun">28</span><span class="ev">Đá cầu</span></div>
+      <div class="day-cell">8<span class="lun">29</span></div>
+      <div class="day-cell">9<span class="lun">30</span></div>
+      <div class="day-cell">10<span class="lun">1/11</span></div>
+      <div class="day-cell">11<span class="lun">2</span></div>
+      <div class="day-cell">12<span class="lun">3</span><span class="ev">Vận động</span></div>
+      <div class="day-cell">13<span class="lun">4</span></div>
+      <div class="day-cell today sel">14<span class="lun" style="color:#ffd9a8">26</span><span class="ev" style="background:rgba(255,255,255,.25);color:#fff">Họp</span></div>
+      <div class="day-cell">15<span class="lun">27</span></div>
+      <div class="day-cell">16<span class="lun">28</span></div>
+      <div class="day-cell">17<span class="lun">29</span></div>
+      <div class="day-cell">18<span class="lun">30</span></div>
+      <div class="day-cell">19<span class="lun">1/12</span><span class="ev">Review</span></div>
+      <div class="day-cell">20<span class="lun">2</span></div>
+      <div class="day-cell">21<span class="lun">3</span></div>
+      <div class="day-cell">22<span class="lun">4</span><span class="ev">Đông chí</span></div>
+      <div class="day-cell">23<span class="lun">5</span></div>
+      <div class="day-cell">24<span class="lun">6</span></div>
+      <div class="day-cell">25<span class="lun">7</span><span class="ev">Noel</span></div>
+      <div class="day-cell">26<span class="lun">8</span></div>
+      <div class="day-cell">27<span class="lun">9</span></div>
+      <div class="day-cell">28<span class="lun">10</span></div>
+      <div class="day-cell">29<span class="lun">11</span></div>
+      <div class="day-cell">30<span class="lun">12</span></div>
+      <div class="day-cell">31<span class="lun">13</span><span class="ev">Tất niên</span></div>
+      <div class="day-cell dim">1<span class="lun">14</span></div>
+      <div class="day-cell dim">2<span class="lun">15</span></div>
+      <div class="day-cell dim">3<span class="lun">16</span></div>
+      <div class="day-cell dim">4<span class="lun">17</span></div>
+    </div>
+    <div class="day-panel" style="margin:10px -16px 0">
+      <div class="grab"></div>
+      <div style="font-weight:700;font-size:13px;margin-bottom:8px">Hôm nay — 14/12 · <span style="color:var(--lunar);font-weight:500">26/11 Bính Ngọ</span></div>
+      <div class="ev-item"><div class="bar" style="background:var(--brand-1)"></div><div><div class="t">Họp nhóm sản phẩm</div><div class="s">09:30 – 10:30 · 📍 Phòng họp B</div></div></div>
+      <div class="ev-item"><div class="bar" style="background:var(--ok)"></div><div><div class="t">Xem bệnh</div><div class="s">14:00 – 15:00</div></div></div>
+    </div>
+  </div>
+  <nav class="navbar">
+    <div class="tab"><span class="ic">🏠</span>Trang chủ</div>
+    <div class="tab on"><span class="ic">📅</span>Lịch</div>
+    <div class="tab"><span class="ic">✅</span>Việc</div>
+    <div class="tab"><span class="ic">🗒️</span>Agenda</div>
+    <div class="tab"><span class="ic">⚙️</span>Cài đặt</div>
+  </nav>
+</section>
+
+<!-- ================= 3. LỊCH TUẦN ================= -->
+<section class="screen" id="s-week">
+  <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+  <div class="body-scroll" style="display:flex;flex-direction:column;padding-bottom:0">
+    <div class="cal-head">
+      <div class="title">14–12 — 20-12</div>
+      <div class="acts"><div class="ib">🔍</div><div class="ib">‹</div><div class="ib" style="font-size:11px">Hôm nay</div><div class="ib">›</div></div>
+    </div>
+    <div class="week-days" style="border-bottom:1px solid var(--border)"><span style="color:var(--brand-1)">14<br>T2</span><span>15<br>T3</span><span>16<br>T4</span><span>17<br>T5</span><span>18<br>T6</span><span>19<br>T7</span><span>20<br>CN</span></div>
+    <div style="flex:1;position:relative;overflow:hidden;padding:8px 0">
+      <div class="tg">
+        <div class="tg-hours"><div>06h</div><div>08h</div><div>10h</div><div>12h</div><div>14h</div><div>16h</div><div>18h</div><div>20h</div></div>
+        <div class="tg-zone" style="background:
+          linear-gradient(var(--border) 1px, transparent 1px);
+          background-size: 100% 56px;">
+          <div class="tg-block" style="top:250px;height:56px;left:2px;right:calc(86% ) ">Họp</div>
+          <div class="tg-block green" style="top:560px;height:56px">Bệnh</div>
+          <div class="tg-block amber" style="top:784px;height:112px">Đá cầu</div>
+        </div>
+      </div>
+    </div>
+    <div class="capt" style="padding-bottom:12px">Vuốt trái/phải đổi tuần · vuốt dọc cuộn giờ · chạm ô trống tạo nhanh</div>
+  </div>
+  <nav class="navbar">
+    <div class="tab"><span class="ic">🏠</span>Trang chủ</div>
+    <div class="tab on"><span class="ic">📅</span>Lịch</div>
+    <div class="tab"><span class="ic">✅</span>Việc</div>
+    <div class="tab"><span class="ic">🗒️</span>Agenda</div>
+    <div class="tab"><span class="ic">⚙️</span>Cài đặt</div>
+  </nav>
+</section>
+
+<!-- ================= 4. KHỜI GIỜ (NGÀY) ================= -->
+<section class="screen" id="s-timegrid">
+  <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+  <div class="body-scroll" style="display:flex;flex-direction:column;padding-bottom:0">
+    <div class="cal-head">
+      <div class="title">Thứ Hai, 14/12/2026</div>
+      <div class="acts"><div class="ib">‹</div><div class="ib" style="font-size:11px">Hôm nay</div><div class="ib">›</div></div>
+    </div>
+    <div class="seg" style="margin:4px 0 8px"><div class="si on">Ngày</div><div class="si">Tuần</div></div>
+    <div style="flex:1;position:relative">
+      <div class="tg" style="height:100%">
+        <div class="tg-hours"><div>00h</div><div>01h</div><div>02h</div><div>03h</div><div>04h</div><div>05h</div><div>06h</div><div>07h</div><div>08h</div><div>09h</div><div>10h</div><div>11h</div><div>12h</div></div>
+        <div class="tg-zone" style="background:linear-gradient(var(--border) 1px, transparent 1px);background-size:100% 56px">
+          <div class="tg-outside" style="top:0;height:480px"></div>
+          <div class="tg-outside" style="top:1020px;bottom:0"></div>
+          <div class="tg-block" style="top:560px;height:56px">Họp nhóm 09:30–10:30<div class="h"></div></div>
+          <div class="tg-block green" style="top:840px;height:56px">Xem bệnh 14:00–15:00<div class="h"></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="capt" style="padding:10px 0 12px">Sọc mờ = ngoài giờ làm 08:00–17:00 · kéo mép block đổi thời lượng · chạm trống tạo nhanh</div>
+  </div>
+  <nav class="navbar">
+    <div class="tab"><span class="ic">🏠</span>Trang chủ</div>
+    <div class="tab on"><span class="ic">📅</span>Lịch</div>
+    <div class="tab"><span class="ic">✅</span>Việc</div>
+    <div class="tab"><span class="ic">🗒️</span>Agenda</div>
+    <div class="tab"><span class="ic">⚙️</span>Cài đặt</div>
+  </nav>
+</section>
+
+<!-- ================= 5. EVENT EDITOR ================= -->
+<section class="screen" id="s-editor">
+  <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+  <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;background:rgba(0,0,0,.35)">
+    <div class="sheet">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <b style="font-size:16px">Tạo sự kiện</b>
+        <span class="chip">✕</span>
+      </div>
+      <div class="field"><label>Tiêu đề</label><div class="inp">Họp nhóm sản phẩm</div></div>
+      <div style="display:flex;gap:10px">
+        <div class="field" style="flex:1"><label>Ngày</label><div class="inp">14/12/2026</div></div>
+        <div class="field" style="flex:1"><label>Giờ</label><div class="inp">09:30 – 10:30</div></div>
+      </div>
+      <div class="ai-hint">✨ Gõ câu tự nhiên: "Họp nhóm mai 9h" → điền nhanh</div>
+      <button class="btn primary" style="width:100%;margin-top:14px">Lưu</button>
+      <div class="adv open">
+        <div class="head">⚙️ Tùy chọn nâng cao <span>▾</span></div>
+        <div class="body">
+          <div class="seg"><div class="si on">Dương lịch</div><div class="si">Âm lịch</div></div>
+          <div class="field"><label>Lặp lại</label><div class="inp">Hàng tuần · Thứ Hai</div></div>
+          <div class="field"><label>Nhắc trước</label><div class="inp">30 phút · 1 ngày · Trước 1 tuần</div></div>
+          <div class="field"><label>Danh mục</label><div class="inp">🏷️ Công việc</div></div>
+          <div class="field"><label>Địa điểm</label><div class="inp">📍 Phòng họp B</div></div>
+          <div class="field"><label>Ghi chú</label><div class="inp" style="min-height:60px">Chuẩn bị slide tiến độ Q4…</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <nav class="navbar">
+    <div class="tab"><span class="ic">🏠</span>Trang chủ</div>
+    <div class="tab on"><span class="ic">📅</span>Lịch</div>
+    <div class="tab"><span class="ic">✅</span>Việc</div>
+    <div class="tab"><span class="ic">🗒️</span>Agenda</div>
+    <div class="tab"><span class="ic">⚙️</span>Cài đặt</div>
+  </nav>
+</section>
+
+<!-- ================= 6. SMART PLANNER ================= -->
+<section class="screen" id="s-planner">
+  <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+  <div class="body-scroll">
+    <div class="cal-head"><div class="title">🤖 Bộ lập lịch thông minh</div><div class="acts"><div class="ib">✕</div></div></div>
+    <div class="card">
+      <h3>Đầu vào</h3>
+      <div class="inp" style="border:1px solid var(--border);background:var(--surface-2);border-radius:var(--r-s);padding:12px;font-size:13px;line-height:1.6">Tuần tới tôi cần hoàn thành <b>báo cáo 3 giờ</b>, <b>học tiếng Anh 2 giờ</b>, <b>xử lý hồ sơ 4 giờ</b>. Ưu tiên báo cáo trước thứ Tư, không bố trí tối thứ Sáu.</div>
+      <div class="tagrow" style="margin-top:10px">
+        <span class="chip brand">3 công việc</span><span class="chip">Báo cáo — 3h · hạn T4</span><span class="chip">Tiếng Anh — 2h</span><span class="chip">Hồ sơ — 4h</span><span class="chip danger">Cấm: tối T6</span>
+      </div>
+      <div style="font-size:11px;color:var(--text-3);margin-top:10px">⚙️ Phân tích cục bộ bằng thuật toán (không cloud AI) — dữ liệu không rời thiết bị</div>
+    </div>
+    <div class="plan-opt rec">
+      <div class="h">⚖️ Cân bằng <span class="chip ok">Khuyến nghị</span></div>
+      <div class="why">Chia việc vào các khung rảnh buổi sáng giờ làm, mỗi ngày ≤2h công việc mới, giữ tối cho gia đình.</div>
+      <div class="plan-slot">📋 Báo cáo — 90′ · <b>T3 15/12 08:00–09:30</b> · khung rảnh đầu tuần</div>
+      <div class="plan-slot">📋 Báo cáo — 90′ · <b>T4 16/12 08:00–09:30</b> · trước deadline</div>
+      <div class="plan-slot">🔤 Tiếng Anh — 60′ · <b>T3 20:00–21:00</b></div>
+      <div class="plan-slot">🔤 Tiếng Anh — 60′ · <b>T5 20:00–21:00</b></div>
+      <div class="plan-slot">🗂️ Hồ sơ — 120′ ×2 · <b>T5 + T6 sáng</b></div>
+    </div>
+    <div class="plan-opt">
+      <div class="h">⏰ Ưu tiên deadline</div>
+      <div class="why">Dồn báo cáo hoàn chỉnh trước thứ Tư, chấp nhận 2 ngày dày hơn.</div>
+    </div>
+    <div class="plan-opt">
+      <div class="h">🎯 Ưu tiên tập trung</div>
+      <div class="why">Mỗi việc 1 khối liền mạch ≥2h, ít chia nhỏ — phù hợp việc cần chiều sâu.</div>
+    </div>
+    <div class="card" style="border-color:rgba(217,119,6,.4)">
+      <h3 style="color:var(--warn)">Chưa xếp được <span class="chip warn">1</span></h3>
+      <div style="font-size:12px;color:var(--text-2)">Xử lý hồ sơ còn 2h không tìm được khung rảnh ≥2h trong giờ làm tuần này → gợi ý: xếp thứ 7 sáng hoặc kéo dài 15′/ngày.</div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:14px">
+      <button class="btn ghost" style="flex:1">Chỉnh trước khi áp dụng</button>
+      <button class="btn primary" style="flex:1">✓ Áp 6 khối</button>
+    </div>
+    <div class="capt">Không ghi DB cho tới khi bạn bấm "Áp" — mọi khối tạo ra đều có Hoàn tác</div>
+  </div>
+  <nav class="navbar">
+    <div class="tab on"><span class="ic">🏠</span>Trang chủ</div>
+    <div class="tab"><span class="ic">📅</span>Lịch</div>
+    <div class="tab"><span class="ic">✅</span>Việc</div>
+    <div class="tab"><span class="ic">🗒️</span>Agenda</div>
+    <div class="tab"><span class="ic">⚙️</span>Cài đặt</div>
+  </nav>
+</section>
+
+<!-- ================= 7. NOTEBOOK ================= -->
+<section class="screen" id="s-notebook">
+  <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+  <div class="body-scroll">
+    <div class="cal-head">
+      <div class="title">📒 Sổ ghi chú</div>
+      <div class="acts"><div class="ib">🔍</div><div class="ib">🗂️</div></div>
+    </div>
+    <div class="tagrow">
+      <span class="chip brand">Tất cả (12)</span><span class="chip">📌 Ghim (2)</span><span class="chip">⭐ Yêu thích</span><span class="chip">🗄️ Lưu trữ</span><span class="chip">🗑️ Thùng rác</span>
+    </div>
+    <div class="card" style="padding:10px">
+      <h3 style="margin-bottom:6px">Sổ cá nhân</h3>
+      <div class="nb-row"><div class="ic">💡</div><div style="flex:1"><div class="t">Ý tưởng app <span class="chip" style="margin-left:4px">📌</span></div><div class="s">5 ghi chú · cập nhật 2 giờ trước</div></div><span style="color:var(--text-3)">›</span></div>
+      <div class="nb-row"><div class="ic">🎓</div><div style="flex:1"><div class="t">Học tập</div><div class="s">3 ghi chú · thẻ: tiếng Anh</div></div><span style="color:var(--text-3)">›</span></div>
+      <div class="nb-row"><div class="ic">👨‍👩‍👧</div><div style="flex:1"><div class="t">Gia đình</div><div class="s">2 ghi chú</div></div><span style="color:var(--text-3)">›</span></div>
+      <h3 style="margin:10px 0 6px">Sổ công việc</h3>
+      <div class="nb-row"><div class="ic">🏢</div><div style="flex:1"><div class="t">Cuộc họp</div><div class="s">2 ghi chú · liên kết 1 sự kiện</div></div><span style="color:var(--text-3)">›</span></div>
+    </div>
+    <div class="card">
+      <h3>Ghi chú gần đây</h3>
+      <div class="nb-row" style="margin-top:6px"><div class="ic">📝</div><div style="flex:1"><div class="t">Kế hoạch bảo dưỡng xe <span class="chip ok" style="margin-left:4px">Đã lưu</span></div><div class="s">Sổ cá nhân · thẻ: xe · 🔗 hồ sơ xe Wave · 09:20</div></div></div>
+      <div class="nb-row"><div class="ic">📝</div><div style="flex:1"><div class="t">Ý tưởng tính năng lịch rảnh <span class="chip warn" style="margin-left:4px">Đang lưu…</span></div><div class="s">Sổ cá nhân · 08:55</div></div></div>
+      <div class="nb-row"><div class="ic">📝</div><div style="flex:1"><div class="t">Biên bản họp tuần 49</div><div class="s">Cuộc họp · checklist 2/5 · 🔗 sự kiện Họp nhóm</div></div></div>
+    </div>
+    <div class="capt">Editor: heading/bold/italic/list/checklist/link · tự động lưu vài giây · khôi phục bản nháp nếu app đóng đột ngột · xung đột 2 thiết bị hỏi giữ bản cũ/mới</div>
+  </div>
+  <div class="fab-wrap" onclick="this.classList.toggle('open')">
+    <div class="fab-menu"><button class="fab-item">📄 Ghi chú trống</button><button class="fab-item">☑️ Checklist</button></div>
+    <button class="fab">＋</button>
+  </div>
+  <nav class="navbar">
+    <div class="tab on"><span class="ic">🏠</span>Trang chủ</div>
+    <div class="tab"><span class="ic">📅</span>Lịch</div>
+    <div class="tab"><span class="ic">✅</span>Việc</div>
+    <div class="tab"><span class="ic">🗒️</span>Agenda</div>
+    <div class="tab"><span class="ic">⚙️</span>Cài đặt</div>
+  </nav>
+</section>
+
+<!-- ================= 8. SỔ HẠN GIẤY TỜ ================= -->
+<section class="screen" id="s-docs">
+  <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+  <div class="body-scroll">
+    <div class="cal-head">
+      <div class="title">🪪 Sổ hạn giấy tờ</div>
+      <div class="acts"><div class="ib">🔍</div></div>
+    </div>
+    <div class="tagrow">
+      <span class="chip brand">Tất cả (9)</span><span class="chip">👤 Cá nhân (4)</span><span class="chip">🚗 Phương tiện (3)</span><span class="chip">📄 Hợp đồng (2)</span>
+    </div>
+    <div class="card" style="border-left:4px solid var(--danger)">
+      <div class="row">
+        <div style="flex:1"><b style="font-size:14px">Giấy phép lái xe</b><div style="font-size:11px;color:var(--text-2);margin-top:2px">👤 Hoàng · hết hạn 26/12/2026 · mã: ***-***482</div></div>
+        <div class="doc-status st-danger">CÒN 12 NGÀY</div>
+      </div>
+      <div class="tagrow"><span class="chip warn">🔔 Trước 30 ngày</span><span class="chip danger">🔔 Trước 7 ngày</span><span class="chip">🔔 Đến hạn</span><span class="chip ok">Đã xử lý mốc 90 ngày</span></div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="btn primary" style="flex:1;font-size:12px;padding:8px">Gia hạn</button>
+        <button class="btn ghost" style="flex:1;font-size:12px;padding:8px">📅 Tạo sự kiện</button>
+        <button class="btn ghost" style="flex:1;font-size:12px;padding:8px">✅ Tạo việc</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="row">
+        <div style="flex:1"><b style="font-size:14px">Đăng kiểm xe Wave Alpha</b><div style="font-size:11px;color:var(--text-2);margin-top:2px">🚗 · hết hạn 15/03/2027 · 🔗 chu kỳ trước: 03/2025 ✓</div></div>
+        <div class="doc-status st-ok">CÒN HẠN</div>
+      </div>
+    </div>
+    <div class="card veh-card">
+      <h3>🚗 Bảo dưỡng — Wave Alpha · 29H1-***45</h3>
+      <div class="meters">
+        <div class="meter"><b>22.850</b>km hiện tại</div>
+        <div class="meter"><b>~1.200</b>km nữa (đến 24.000)</div>
+        <div class="meter"><b>~7 ngày</b>nữa (15/12 gần nhất)</div>
+      </div>
+      <div class="plan-slot" style="margin-top:10px">🛢️ Thay dầu định kỳ · nhắc theo <b>ĐIỀU KIỆN NÀO ĐẾN TRƯỚC</b> (ngày 15/04/2027 hoặc 24.000 km)</div>
+      <div class="tagrow"><span class="chip warn">Nhắc sớm</span><span class="chip">Lần gần nhất: 14/09/2026 · 21.500 km · 180.000₫</span></div>
+    </div>
+    <div class="card">
+      <h3>Lịch sử gia hạn — Hộ chiếu</h3>
+      <div style="font-size:12px;color:var(--text-2);line-height:1.7">Chu kỳ 2: hết hạn <b>18/08/2032</b> (cấp lại 18/08/2022)<br>Chu kỳ 1: hết hạn <b>18/08/2022</b> ✓ đã lưu trữ</div>
+    </div>
+    <div class="capt">Trạng thái tự tính: Còn hạn → Sắp hết hạn → Đến hạn → Đã hết hạn → Đang gia hạn → Đã gia hạn · mốc nhắc preset 90/30/7/1/ngày-hạn, thêm/xóa/snooze tùy ý · không nhân bản khi đổi hạn</div>
+  </div>
+  <div class="fab-wrap" onclick="this.classList.toggle('open')">
+    <div class="fab-menu"><button class="fab-item">👤 Giấy tờ cá nhân</button><button class="fab-item">🚗 Phương tiện</button><button class="fab-item">📄 Hợp đồng</button><button class="fab-item">➕ Loại tự tạo</button></div>
+    <button class="fab">＋</button>
+  </div>
+  <nav class="navbar">
+    <div class="tab on"><span class="ic">🏠</span>Trang chủ</div>
+    <div class="tab"><span class="ic">📅</span>Lịch</div>
+    <div class="tab"><span class="ic">✅</span>Việc</div>
+    <div class="tab"><span class="ic">🗒️</span>Agenda</div>
+    <div class="tab"><span class="ic">⚙️</span>Cài đặt</div>
+  </nav>
+</section>
+
+<!-- ================= 9. SMART CAPTURE ================= -->
+<section class="screen" id="s-capture">
+  <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+  <div class="body-scroll">
+    <div class="cal-head"><div class="title">📥 Hộp tiếp nhận</div><div class="acts"><div class="ib">✕</div></div></div>
+    <div class="ocr-box">📷 Chụp / chọn ảnh giấy mời, giấy hẹn, PDF<br><span style="font-size:11px">OCR chạy ngay trên thiết bị (Tesseract.js — tải khi cần, không cloud)</span></div>
+    <div class="card">
+      <h3>Kết quả OCR — giymcei.jpg <span class="chip ok">Nhận diện tốt</span></h3>
+      <div class="ocr-result">"TRƯỜNG ĐH BÁCH KHOA<br><b>Giấy mời họp Hội đồng khoa học</b><br>Thời gian: <b>08h30 ngày 22/12/2026</b><br>Địa điểm: <b>Phòng 302, nhà D3</b>"</div>
+      <h3 style="margin-top:12px">Nhận diện</h3>
+      <div class="tagrow"><span class="chip brand">📅 Ngày: 22/12/2026</span><span class="chip brand">🕘 Giờ: 08:30</span><span class="chip brand">📍 Địa điểm: nhà D3</span><span class="chip brand">📌 Tiêu đề: Họp Hội đồng KH</span></div>
+      <h3 style="margin-top:12px">Đề xuất lưu vào</h3>
+      <div class="suggest">
+        <div class="qa" style="flex:1"><div class="ic">📅</div>Sự kiện</div>
+        <div class="qa" style="flex:1;border:1.5px solid var(--brand-1)"><div class="ic">✅</div>Việc</div>
+        <div class="qa" style="flex:1"><div class="ic">📝</div>Ghi chú</div>
+        <div class="qa" style="flex:1"><div class="ic">🪪</div>Giấy tờ</div>
+      </div>
+      <div class="field"><label>Tiêu đề (chỉnh được)</label><div class="inp">Họp Hội đồng khoa học</div></div>
+      <div style="display:flex;gap:10px;margin-top:14px">
+        <button class="btn ghost" style="flex:1">Sửa nội dung</button>
+        <button class="btn primary" style="flex:1">✓ Xác nhận lưu</button>
+      </div>
+      <div class="capt">Không tự lưu nội dung chưa xác nhận · ảnh gốc lưu cục bộ ≤5MB, ghi rõ trạng thái "chưa đồng bộ tệp"</div>
+    </div>
+  </div>
+  <nav class="navbar">
+    <div class="tab on"><span class="ic">🏠</span>Trang chủ</div>
+    <div class="tab"><span class="ic">📅</span>Lịch</div>
+    <div class="tab"><span class="ic">✅</span>Việc</div>
+    <div class="tab"><span class="ic">🗒️</span>Agenda</div>
+    <div class="tab"><span class="ic">⚙️</span>Cài đặt</div>
+  </nav>
+</section>
+
+<!-- ================= 10. LIFE TIMELINE ================= -->
+<section class="screen" id="s-life">
+  <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+  <div class="body-scroll">
+    <div class="cal-head"><div class="title">🌳 Dòng thời gian cuộc sống</div><div class="acts"><div class="ib">📊</div></div></div>
+    <div class="card">
+      <h3>Kỷ niệm sắp tới</h3>
+      <div class="up-item"><div class="dot" style="background:rgba(245,158,11,.15)">💍</div><div class="txt">Kỷ niệm ngày cưới (âm 26/11)<div class="s">Kỷ niệm lần thứ 7 · lặp theo âm lịch</div></div><div class="d" style="color:#f59e0b">HÔM NAY 🎉</div></div>
+      <div class="up-item"><div class="dot" style="background:rgba(26,86,219,.12)">🎂</div><div class="txt">Sinh nhật Mai<div class="s">Lần thứ 5 · dương 28/12</div></div><div class="d">Còn 14 ngày</div></div>
+    </div>
+    <div class="card">
+      <h3>Dòng mốc</h3>
+      <div class="life">
+        <div class="life-item gold"><div class="d">14/12/2026 · âm 26/11 Bính Ngọ</div><div class="t">💍 Kỷ niệm ngày cưới — 7 năm</div><div class="s">Nhắc hàng năm theo âm lịch · 08:00</div></div>
+        <div class="life-item"><div class="d">02/2024</div><div class="t">🏅 Thăng chức Trưởng phòng</div><div class="s">Danh mục: Sự nghiệp</div></div>
+        <div class="life-item"><div class="d">28/12/2021</div><div class="t">🎂 Mai chào đời</div><div class="s">Mốc gia đình · có ảnh</div></div>
+        <div class="life-item"><div class="d">14/12/2019 · âm 17/11 Kỷ Hợi</div><div class="t">💍 Ngày cưới</div><div class="s">Mốc gốc của kỷ niệm lặp</div></div>
+        <div class="life-item"><div class="d">06/2015</div><div class="t">🎓 Tốt nghiệp đại học</div></div>
+        <div class="life-item"><div class="d">1993</div><div class="t">🐣 Ngày sinh</div><div class="s">Mốc khởi đầu</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Thống kê</h3>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><span class="chip brand">6 mốc</span><span class="chip">2 kỷ niệm lặp âm</span><span class="chip">1 lặp dương</span><span class="chip">3 có ảnh</span></div>
+    </div>
+    <div class="capt">Dùng Lunar Engine có sẵn (không thuật toán âm riêng) · riêng biệt với Agenda · nhắc qua Reminder Engine</div>
+  </div>
+  <div class="fab-wrap" onclick="this.classList.toggle('open')">
+    <div class="fab-menu"><button class="fab-item">✨ Thêm mốc</button><button class="fab-item">🔁 Thêm kỷ niệm lặp</button></div>
+    <button class="fab">＋</button>
+  </div>
+  <nav class="navbar">
+    <div class="tab on"><span class="ic">🏠</span>Trang chủ</div>
+    <div class="tab"><span class="ic">📅</span>Lịch</div>
+    <div class="tab"><span class="ic">✅</span>Việc</div>
+    <div class="tab"><span class="ic">🗒️</span>Agenda</div>
+    <div class="tab"><span class="ic">⚙️</span>Cài đặt</div>
+  </nav>
+</section>
+
+<!-- ================= 11. TRUNG TÂM ĐỒNG BỘ ================= -->
+<section class="screen" id="s-sync">
+  <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+  <div class="body-scroll">
+    <div class="cal-head"><div class="title">🔄 Đồng bộ & dữ liệu</div></div>
+    <div class="card">
+      <h3>Đa thiết bị real-time <span class="chip ok">Hoạt động</span></h3>
+      <div class="sync-dev">📱 Pixel 8 (máy này) <span class="st chip ok">Mới nhất · 9:40</span></div>
+      <div class="sync-dev">💻 Laptop Windows <span class="st chip ok">Mới nhất · 9:12</span></div>
+      <div class="sync-dev">📱 iPhone <span class="st chip warn">Chưa mở app 3 ngày</span></div>
+      <button class="btn ghost" style="width:100%;margin-top:10px">↻ Đồng bộ ngay</button>
+    </div>
+    <div class="card">
+      <h3>Sao lưu đám mây <span class="chip brand">Google</span></h3>
+      <div class="set-row"><span>Bản sao gần nhất</span><span class="v">hôm nay 09:12 · tự động</span></div>
+      <div class="set-row"><span>Bản lưu tay</span><span class="v">3 / 5</span></div>
+      <div class="set-row"><span>Dung lượng ghi chú + giấy tờ (text)</span><span class="v">128 KB</span></div>
+      <div class="set-row"><span>Tệp đính kèm ảnh/PDF</span><span class="v">12,4 MB · chỉ thiết bị này</span></div>
+      <button class="btn primary" style="width:100%;margin-top:10px">Sao lưu ngay</button>
+    </div>
+    <div class="card">
+      <h3>Google <span class="chip ok">Đã kết nối</span></h3>
+      <div class="set-row"><span>Lịch Google 2 chiều</span><span class="v">↻ 2 phút trước</span></div>
+      <div class="set-row"><span>Google Tasks</span><span class="v">↻ 2 phút trước</span></div>
+    </div>
+    <div class="card">
+      <h3>Sức khỏe dữ liệu</h3>
+      <div class="set-row"><span>🩺 Quét Data Doctor</span><span class="v">sạch · 14/12</span></div>
+      <div class="set-row"><span>Trạng thái offline</span><span class="v">app hoạt động offline đầy đủ</span></div>
+    </div>
+    <div class="capt">Trung tâm = tập hợp trạng thái từ các service có sẵn, không thêm hệ thống đồng bộ mới</div>
+  </div>
+  <nav class="navbar">
+    <div class="tab on"><span class="ic">🏠</span>Trang chủ</div>
+    <div class="tab"><span class="ic">📅</span>Lịch</div>
+    <div class="tab"><span class="ic">✅</span>Việc</div>
+    <div class="tab"><span class="ic">🗒️</span>Agenda</div>
+    <div class="tab"><span class="ic">⚙️</span>Cài đặt</div>
+  </nav>
+</section>
+
+<!-- ================= 12. CÀI ĐẶT ================= -->
+<section class="screen" id="s-settings">
+  <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+  <div class="body-scroll">
+    <div class="cal-head"><div class="title">Cài đặt</div><div class="acts"><div class="ib">🔍</div></div></div>
+    <div class="tagrow"><span class="chip brand">Cơ bản</span><span class="chip">Nâng cao ▾</span></div>
+    <div class="card">
+      <h3>Giao diện</h3>
+      <div class="set-row"><span>Chủ đề</span><span class="v">Hệ thống</span></div>
+      <div class="seg" style="margin-top:8px"><div class="si">Sáng</div><div class="si on">Tối</div><div class="si">Hệ thống</div></div>
+      <div class="set-row" style="margin-top:8px"><span>Màu chủ đạo</span><span class="v"><span class="chip brand">Xanh cobalt</span> ▾</span></div>
+      <div class="set-row"><span>Cỡ chữ</span><span class="v">Vừa ▾</span></div>
+      <div class="set-row"><span>Ngôn ngữ</span><span class="v">Tiếng Việt ▾</span></div>
+    </div>
+    <div class="card">
+      <h3>Lịch & giờ</h3>
+      <div class="set-row"><span>Lịch âm</span><span class="toggle on"></span></div>
+      <div class="set-row"><span>Tuần bắt đầu Thứ Hai</span><span class="toggle on"></span></div>
+      <div class="set-row"><span>Giờ làm việc</span><span class="v">08:00 – 17:00</span></div>
+      <div class="set-row"><span>Tô mờ ngoài giờ làm</span><span class="toggle on"></span></div>
+      <div class="set-row"><span>Múi giờ</span><span class="v">Asia/Ho_Chi_Minh (GMT+7)</span></div>
+    </div>
+    <div class="card">
+      <h3>Thông báo & năng suất</h3>
+      <div class="set-row"><span>Nhắc sự kiện</span><span class="toggle on"></span></div>
+      <div class="set-row"><span>🍅 Pomodoro 25/5</span><span class="v">chỉnh ▸</span></div>
+      <div class="set-row"><span>Tự tạo sự kiện Pomodoro</span><span class="toggle"></span></div>
+    </div>
+    <div class="card">
+      <h3>Trang chủ</h3>
+      <div class="set-row"><span>Tùy chỉnh khối hiển thị & thứ tự</span><span class="v">8 khối ▸</span></div>
+    </div>
+    <div class="capt">Nâng cao (thu gọn): Google · Firebase · Đồng bộ đa thiết bị · Sao lưu · Backup/Restore · Chẩn đoán · Data Doctor</div>
+  </div>
+  <nav class="navbar">
+    <div class="tab"><span class="ic">🏠</span>Trang chủ</div>
+    <div class="tab"><span class="ic">📅</span>Lịch</div>
+    <div class="tab"><span class="ic">✅</span>Việc</div>
+    <div class="tab"><span class="ic">🗒️</span>Agenda</div>
+    <div class="tab on"><span class="ic">⚙️</span>Cài đặt</div>
+  </nav>
+</section>
+
+</div>
+
+<script>
+  const SCREENS = [
+    ['s-dash','1 · Dashboard'], ['s-month','2 · Lịch tháng'], ['s-week','3 · Lịch tuần'], ['s-timegrid','4 · Khối giờ'],
+    ['s-editor','5 · Editor'], ['s-planner','6 · Smart Planner'], ['s-notebook','7 · Notebook'], ['s-docs','8 · Sổ hạn giấy tờ'],
+    ['s-capture','9 · Smart Capture'], ['s-life','10 · Life Timeline'], ['s-sync','11 · Đồng bộ'], ['s-settings','12 · Cài đặt'],
+  ];
+  const nav = document.getElementById('nav');
+  SCREENS.forEach(([id, label], i) => {
+    const el = document.createElement('span');
+    el.className = 'pill' + (i === 0 ? ' active' : '');
+    el.textContent = label;
+    el.onclick = () => {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('on'));
+      document.querySelectorAll('.toolbar .pill').forEach(p => p.classList.remove('active'));
+      document.getElementById(id).classList.add('on');
+      el.classList.add('active');
+    };
+    nav.appendChild(el);
+  });
+  function setTheme(t) { document.getElementById('phone').dataset.theme = t; }
+  // theme áp lên .phone để toolbar luôn tối
+  const style = document.createElement('style');
+  style.textContent = '#phone[data-theme="dark"]{} #phone[data-theme="light"]{}';
+  document.head.appendChild(style);
+  document.getElementById('phone').dataset.theme = 'light';
+</script>
+</body>
+</html>
