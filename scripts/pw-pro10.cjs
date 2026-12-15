@@ -45,6 +45,7 @@ async function idbEvents(p) {
     await sleep(1500);
     for (const [title, st, en] of [['PRO10 Bận sáng', '09:00', '10:00'], ['PRO10 Bận chiều', '13:00', '14:00']]) {
       await p.locator('.vp-active .fab').click();
+      await p.locator('[data-testid="adv-toggle"]').click(); // Phase C: mở phần nâng cao
       await sleep(400);
       await p.locator('.sheet input.input').first().fill(title);
       const times = await p.locator('.sheet input[type="time"]').all();
@@ -80,6 +81,7 @@ async function idbEvents(p) {
     await p.goto(BASE + '#/calendar', { waitUntil: 'load' });
     await sleep(1500);
     await p.locator('.vp-active .fab').click();
+    await p.locator('[data-testid="adv-toggle"]').click(); // Phase C: mở phần nâng cao
     await sleep(400);
     await p.locator('.sheet input.input').first().fill('PRO10 Trùng');
     await p.locator('.sheet-actions .btn.primary').click();
@@ -97,6 +99,8 @@ async function idbEvents(p) {
     });
     await p.goto(BASE + '#/settings', { waitUntil: 'load' });
     await sleep(1200);
+    await p.locator('[data-testid="set-adv"]').click(); // Phase C: Data Doctor ở tab Nâng cao
+    await sleep(400);
     await p.locator('[data-testid="doctor-scan"]').click();
     await sleep(1000);
     const dupShown = await p.locator('[data-testid="doctor-duplicates"]').count();

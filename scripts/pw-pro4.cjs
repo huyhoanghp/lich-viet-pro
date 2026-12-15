@@ -22,6 +22,7 @@ async function createEventUI(p, title) {
   await p.goto(BASE + '#/calendar', { waitUntil: 'load' });
   await sleep(1500);
   await p.locator('.vp-active .fab').click();
+  await p.locator('[data-testid="adv-toggle"]').click(); // Phase C: mở phần nâng cao
   await sleep(400);
   await p.locator('.sheet input.input').first().fill(title);
   await p.locator('.sheet-actions .btn.primary').click();

@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import {
+  greetKeyOf,
+  summarizeDay,
+  nextEventOf,
+  priorityTasks,
+  dayProgressPct,
+  type EventLike,
+  type TaskLike,
+} from './dashboardLogic';
+
+const ev = (over: Partial<EventLike>): EventLike => ({
+  id: 'e1',
+  title: 'X',
+  start: '2026-12-14T09:00',
+  end: '2026-12-14T10:00',
+  allDay: false,
+  ...over,
+});
+
+describe('DCC — Dashboard Command Center (Phase C, LOG #056)', () => {
+  it('DCC-01: chào theo buổi (sáng/chiều/tối)', () => {
+    expect(greetKeyOf(7)).toBe('dashboard.greetMorning');
+    expect(greetKeyOf(11)).toBe('dashboard.greetMorning');
+    expect(greetKeyOf(12)).toBe('dashboard.greetAfternoon');
+    expect(greetKeyOf(17)).toBe('dashboard.greetAfternoon');
+    expect(greetKeyOf(18)).toBe('dashboard.greetEvening');
+  });
+
+  it('DCC-02: tổng quan — đếm sự kiện, việc, phút đã xếp (allDay loại)', () => {
+    const events = [
+      ev({}),
+      ev({ id: 'e2', start: '2026-12-14T14:00', end: '2026-12-14T15:30' }),
+      ev({ id: 'e3', allDay: true, start: '2026-12-14', end: '2026-12-14' }),
+    ];
+    const s = summarizeDay(events, 4, 480, 1020, 540);
+    expect(s.eventCount).toBe(3);
+    expect(s.taskCount).toBe(4);
+    expect(s.scheduledMin).toBe(150);
+  });
+
+  it('DCC-03: khung trống trong giờ làm trừ khoảng bận (giao cắt merge đúng)', () => {
+    // giờ làm 08:00–17:00 = 540′; bận 09:00–10:00 + 09:30–11:00 (merge 09:00–11:00) + 16:00–18:00 (cắt còn 16:00–17:00)
+    const events = [
+      ev({ id: 'a', start: '2026-12-14T09:00', end: '2026-12-14T10:00' }),
+      ev({ id: 'b', start: '2026-12-14T09:30', end: '2026-12-14T11:00' }),
+      ev({ id: 'c', start: '2026-12-14T16:00', end: '2026-12-14T18:00' }),
+    ];
+    const s = summarizeDay(events, 0, 480, 1020, 540);
+    expect(s.freeMin).toBe(540 - 120 - 60);
+  });
+
+  it('DCC-04: Next Event — đang diễn ra trả minutesUntil -1, sắp tới chọn sớm nhất', () => {
+    const events = [
+      ev({ id: 'soon', start: '2026-12-14T10:00', end: '2026-12-14T11:00' }),
+      ev({ id: 'later', start: '2026-12-14T15:00', end: '2026-12-14T16:00' }),
+      ev({ id: 'running', start: '2026-12-14T08:30', end: '2026-12-14T09:30' }),
+    ];
+    expect(nextEventOf(events, 560)?.event.id).toBe('running'); // 09:20 đang diễn ra
+    expect(nextEventOf(events, 560)?.minutesUntil).toBe(-1);
+    expect(nextEventOf(events, 570)?.event.id).toBe('soon'); // 09:30 — running vừa kết thúc (end exclusive)
+    expect(nextEventOf(events, 600)?.event.id).toBe('soon'); // 10:00 — vừa bắt đầu → đang diễn ra
+    expect(nextEventOf(events, 600)?.minutesUntil).toBe(-1);
+    expect(nextEventOf(events, 900)?.event.id).toBe('later'); // 15:00 — later vừa bắt đầu
+    expect(nextEventOf(events, 900 + 60 + 1)).toBeNull(); // sau khi later kết thúc (16:01)
+    expect(nextEventOf(events, 1200)).toBeNull(); // sau 20:00 — hết
+  });
+
+  it('DCC-05: Priority Tasks — high trước, cùng mức dueAt gần nhất trước, null cuối', () => {
+    const tasks: TaskLike[] = [
+      { id: '1', title: 'low', dueAt: '2026-12-20T09:00', priority: 'low' },
+      { id: '2', title: 'med-late', dueAt: '2026-12-19T09:00', priority: 'medium' },
+      { id: '3', title: 'high', dueAt: null, priority: 'high' },
+      { id: '4', title: 'med-early', dueAt: '2026-12-15T09:00', priority: 'medium' },
+      { id: '5', title: 'med-mid', dueAt: '2026-12-17T09:00', priority: 'medium' },
+    ];
+    const top = priorityTasks(tasks, 3);
+    expect(top.map((t) => t.id)).toEqual(['3', '4', '5']);
+  });
+
+  it('DCC-06: tiến độ ngày 0–100% theo khung giờ làm', () => {
+    expect(dayProgressPct(300, 480, 1020)).toBe(0); // trước giờ làm
+    expect(dayProgressPct(750, 480, 1020)).toBe(50); // giữa 08:00–17:00
+    expect(dayProgressPct(1400, 480, 1020)).toBe(100); // sau giờ làm
+  });
+});

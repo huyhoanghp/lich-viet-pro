@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { db } from '../../db/db';
 import type { EventCategory, EventTemplate } from '../../db/types';
 import { useI18n, type TranslationKey } from '../../i18n';
@@ -218,6 +218,17 @@ export function EventEditor({ open, initialDate, initialSlot, editing, onClose }
   const [saving, setSaving] = useState(false);
   const [picker, setPicker] = useState<null | 'category' | 'repeat' | 'customFreq' | 'monthlyNth' | 'endMode' | 'lunarRepeat' | 'leapPolicy' | 'day30'>(null);
   const [conflicts, setConflicts] = useState<EventConflict[]>([]);
+  // Phase C (LOG #056) — Progressive Disclosure §4.4: mặc định thu gọn phần nâng
+  // cao khi TẠO MỚI; tự mở khi SỬA (editing !== null).
+  const [advOpen, setAdvOpen] = useState<boolean>(() => editing !== null);
+  // Phase C — chống "ghost click": tap tạo nhanh (quick create) mở sheet ngay
+  // trong pointerup; cú click do chính cú tap sinh dispatch SAU đó — nếu rơi
+  // vào backdrop (sheet còn đang animation trượt lên) → sheet tự đóng. Guard:
+  // bỏ qua click backdrop trong 350ms đầu sau khi mở.
+  const openedAtRef = useRef(0);
+  useEffect(() => {
+    if (open) openedAtRef.current = performance.now();
+  }, [open]);
   // 8.9 mẫu ND tự tạo — nạp khi mở editor tạo mới
   const [userTemplates, setUserTemplates] = useState<EventTemplate[]>([]);
   useEffect(() => {
@@ -664,8 +675,13 @@ export function EventEditor({ open, initialDate, initialSlot, editing, onClose }
     { value: 'count', label: t('event.repeatEndCount', { n: form.count }) },
   ];
 
+  const onBackdropClick = (): void => {
+    if (performance.now() - openedAtRef.current < 350) return;
+    onClose();
+  };
+
   return (
-    <div className="sheet-backdrop" onClick={onClose} role="presentation">
+    <div className="sheet-backdrop" onClick={onBackdropClick} role="presentation">
       <div
         className="sheet"
         role="dialog"
@@ -733,6 +749,19 @@ export function EventEditor({ open, initialDate, initialSlot, editing, onClose }
               </button>
             )}
           </div>
+
+          <button
+            type="button"
+            className="adv-toggle"
+            data-testid="adv-toggle"
+            aria-expanded={advOpen}
+            onClick={() => setAdvOpen((v) => !v)}
+          >
+            <span>⚙️ {t('event.advanced')}</span>
+            <span className="adv-arrow">{advOpen ? '▾' : '▸'}</span>
+          </button>
+          <div className={`adv-body${advOpen ? ' open' : ''}`} data-testid="adv-body">
+
           <div className="field">
             <span className="field-caption">{t('event.calendarKind')}</span>
             <div className="seg">
@@ -1116,6 +1145,7 @@ export function EventEditor({ open, initialDate, initialSlot, editing, onClose }
               onChange={(e) => patch({ notes: e.target.value })}
             />
           </div>
+          </div>{/* /adv-body — Phase C progressive disclosure */}
 
           {error && <div className="form-error">{error}</div>}
         </div>

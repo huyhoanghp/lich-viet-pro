@@ -79,6 +79,9 @@ const weekTitle = (offset) => {
   const colW = (grid.width - 44) / 7;
   await p.touchscreen.tap(grid.x + 44 + 2.5 * colW, grid.y + (480 / 60) * 56);
   await sleep(600);
+  // Phase C: giờ nằm trong phần nâng cao thu gọn — mở trước khi đọc
+  await p.locator('[data-testid="adv-toggle"]').click().catch(() => {});
+  await sleep(300);
   const startT = await p.locator('.sheet input[type="time"]').first().inputValue().catch(() => 'x');
   check('PRO-E2E-24c', 'chạm cột thứ-3 08:00 vẫn mở editor tạo nhanh', startT === '08:00', `t=${startT}`);
   await p.locator('.sheet .sheet-close, .sheet-head button').first().click().catch(() => {});

@@ -49,6 +49,7 @@ export const DEFAULT_SETTINGS: Omit<AppSettings, 'id' | 'updatedAt'> = {
   pomodoroWorkMin: 25,
   pomodoroBreakMin: 5,
   pomodoroAutoEvent: false,
+  dashboardHidden: [],
   firebaseConfig: null,
   cloudAutoBackup: true,
 };

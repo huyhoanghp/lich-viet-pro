@@ -30,6 +30,9 @@ async function openDevice(b) {
   await p.evaluate(() => window.localStorage.setItem('firebase-emulator', '1'));
   await p.reload({ waitUntil: 'load' });
   await sleep(1500);
+  // Phase C: cloud nằm ở tab Nâng cao
+  await p.locator('[data-testid="set-adv"]').click();
+  await sleep(400);
   const popupPromise = p.waitForEvent('popup', { timeout: 20000 });
   await p.locator('.cloud-actions button.primary').click();
   const popup = await popupPromise;
@@ -157,6 +160,7 @@ async function waitFor(desc, fn, timeoutMs = 10000) {
     await p.goto(BASE + '#/calendar', { waitUntil: 'load' });
     await sleep(1200);
     await p.locator('.vp-active .fab').click();
+    await p.locator('[data-testid="adv-toggle"]').click(); // Phase C: mở phần nâng cao
     await sleep(400);
     await p.locator('.sheet input.input').first().fill('PRO2 Cầu lông');
     // chọn danh mục qua PickerSheet (PickerButton aria-label="Danh mục")
@@ -186,9 +190,11 @@ async function waitFor(desc, fn, timeoutMs = 10000) {
   {
     const A = await openDevice(b);
     const B = await openDevice(b);
-    // A thêm danh mục mới
+    // A thêm danh mục mới (openDevice đã chuyển tab Nâng cao — quay lại Cơ bản)
     await A.goto(BASE + '#/settings', { waitUntil: 'load' });
     await sleep(1200);
+    await A.locator('[data-testid="set-basic"]').click();
+    await sleep(300);
     const sec = A.locator('[data-testid="categories-section"]');
     await sec.locator('.cat-name-input').last().fill('RT Danh mục X');
     await sec.locator('button:has-text("Thêm")').click();
@@ -214,6 +220,7 @@ async function waitFor(desc, fn, timeoutMs = 10000) {
     await B.goto(BASE + '#/calendar', { waitUntil: 'load' });
     await sleep(1200);
     await B.locator('.vp-active .fab').click();
+    await B.locator('[data-testid="adv-toggle"]').click(); // Phase C: mở phần nâng cao
     await sleep(500);
     const chipWeek = await B.locator('.chip:has-text("1 tuần")').count();
     check('PRO-E2E-17a', 'chip nhắc "1 tuần" trong editor', chipWeek > 0);

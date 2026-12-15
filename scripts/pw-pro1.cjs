@@ -37,6 +37,7 @@ async function createEventUI(p, title) {
   await p.goto(BASE + '#/calendar', { waitUntil: 'load' });
   await sleep(1500);
   await p.locator('.vp-active .fab').click();
+  await p.locator('[data-testid="adv-toggle"]').click(); // Phase C: mở phần nâng cao
   await p.locator('.sheet input.input').first().fill(title);
   await p.locator('.sheet-actions .btn.primary').click();
   await p.locator('.sheet').first().waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
@@ -58,6 +59,7 @@ async function createEventUI(p, title) {
   // ==== PRO-E2E-01 (8.7): banner trùng lịch ====
   await createEventUI(p, 'Trùng A');
   await p.locator('.vp-active .fab').click();
+  await p.locator('[data-testid="adv-toggle"]').click(); // Phase C: mở phần nâng cao
   await p.locator('.sheet input.input').first().fill('Trùng B');
   await sleep(1200); // debounce check 250ms + query
   const banner = await p.locator('.conflict-banner').textContent().catch(() => '');
@@ -70,6 +72,7 @@ async function createEventUI(p, title) {
   check('PRO-E2E-01b', 'Cảnh báo KHÔNG chặn lưu — cả 2 sự kiện tồn tại', evs1.filter((e) => !e.deleted).length === 2, `events=${evs1.filter((e) => !e.deleted).length}`);
   // không trùng → không banner
   await p.locator('.vp-active .fab').click();
+  await p.locator('[data-testid="adv-toggle"]').click(); // Phase C: mở phần nâng cao
   await sleep(300);
   await p.locator('.sheet input.input').first().fill('Sẽ xóa');
   const sdInput = p.locator('#ev-startdate');
@@ -150,6 +153,7 @@ async function createEventUI(p, title) {
   await sleep(1200);
   // tạo chuỗi hằng ngày
   await p.locator('.vp-active .fab').click();
+  await p.locator('[data-testid="adv-toggle"]').click(); // Phase C: mở phần nâng cao
   await sleep(400);
   await p.locator('.sheet input.input').first().fill('Chuỗi tách');
   await p.locator('.picker-button', { hasText: /một lần|Lặp lại/ }).first().click();
@@ -215,6 +219,9 @@ async function createEventUI(p, title) {
   // ==== PRO-E2E-08 (8.3): Xuất/nhập .ics ====
   await p.goto(BASE + '#/settings', { waitUntil: 'load' });
   await sleep(1200);
+  // Phase C: ICS nằm ở tab Nâng cao
+  await p.locator('[data-testid="set-adv"]').click();
+  await sleep(400);
   const icsRows = await p.locator('button', { hasText: '.ics' }).count();
   check('PRO-E2E-08a', 'Settings có 2 hàng xuất/nhập .ics', icsRows >= 2, `rows=${icsRows}`);
   // xuất → download bắt được
@@ -261,6 +268,7 @@ async function createEventUI(p, title) {
   await sleep(400);
   // tạo mới → chip mẫu ND hiện → apply → form nạp title + giờ
   await p.locator('.vp-active .fab').click();
+  await p.locator('[data-testid="adv-toggle"]').click(); // Phase C: mở phần nâng cao
   await sleep(500);
   const userChip = p.locator('.chip.tpl-user', { hasText: 'Trùng A' }).first();
   check('PRO-E2E-09c', 'Editor tạo mới hiện chip mẫu ND', await userChip.isVisible().catch(() => false));
@@ -275,12 +283,16 @@ async function createEventUI(p, title) {
   await p.goto(BASE + '#/settings', { waitUntil: 'load' });
   await p.reload({ waitUntil: 'load' });
   await sleep(1500);
+  // Phase C: Hoạt động & hoàn tác nằm ở tab Nâng cao
+  await p.locator('[data-testid="set-adv"]').click();
+  await sleep(400);
   const actRows = await p.locator('.activity-row').count();
   check('PRO-E2E-10a', 'Settings có mục "Hoạt động & hoàn tác" (đã có log từ các thao tác trước)', actRows >= 1, `rows=${actRows}`);
   // xóa 1 sự kiện qua detail sheet (tạo 'Sẽ xóa' hôm nay trước)
   await p.goto(BASE + '#/calendar', { waitUntil: 'load' });
   await sleep(1200);
   await p.locator('.vp-active .fab').click();
+  await p.locator('[data-testid="adv-toggle"]').click(); // Phase C: mở phần nâng cao
   await sleep(400);
   await p.locator('.sheet input.input').first().fill('Sẽ xóa');
   await p.locator('.sheet-actions .btn.primary').click();
@@ -299,6 +311,8 @@ async function createEventUI(p, title) {
   // về Settings → bấm Hoàn tác
   await p.locator('.nav-item', { hasText: 'Cài đặt' }).first().click();
   await sleep(1200);
+  await p.locator('[data-testid="set-adv"]').click(); // Phase C
+  await sleep(300);
   const undoRow = p.locator('.activity-row', { hasText: 'Sẽ xóa' }).first();
   const undoBtn = undoRow.locator('button', { hasText: 'Hoàn tác' }).first();
   check('PRO-E2E-10c', 'Entry xóa "Sẽ xóa" có nút Hoàn tác', await undoBtn.isVisible().catch(() => false));
@@ -313,6 +327,9 @@ async function createEventUI(p, title) {
   fsMod.writeFileSync(csvPath, 'Subject,Start Date,Start Time,End Date,End Time,All Day Event,Description,Location\r\n"CSV một, hai",2026-11-05,9:00 AM,2026-11-05,10:00 AM,False,ghi chú,Phòng B\r\nCSV hai ngày,03/11/2026,14:00,04/11/2026,15:00,False,,\r\n', 'utf8');
   await p.goto(BASE + '#/settings', { waitUntil: 'load' });
   await sleep(1000);
+  // Phase C: nhập CSV nằm ở tab Nâng cao
+  await p.locator('[data-testid="set-adv"]').click();
+  await sleep(400);
   const [chooser2] = await Promise.all([
     p.waitForEvent('filechooser', { timeout: 5000 }),
     p.locator('button', { hasText: '⬆ .csv' }).first().click(),
@@ -399,6 +416,9 @@ async function createEventUI(p, title) {
   // Kịch bản UI thật: mở Cài đặt — phải hiện "Đã kết nối" khi clientId đủ + sources visible
   await p.goto(BASE + '#/settings', { waitUntil: 'load' });
   await sleep(1500);
+  // Phase C: Google Sync nằm ở tab Nâng cao
+  await p.locator('[data-testid="set-adv"]').click();
+  await sleep(400);
   const pillText = await p.locator('.google-sync .pill').first().innerText().catch(() => 'none');
   check('PRO-E2E-14a', 'Cài đặt: Client ID đủ + source visible → pill "Đã kết nối"', pillText.includes('Đã kết nối'), `pill=${pillText}`);
   // b) xóa clientId trong DB (kịch bản bị ghi đè) + sources vẫn visible → pill phải "Thiếu Client ID" (UI trung thực)
@@ -413,6 +433,9 @@ async function createEventUI(p, title) {
   await p.goto(BASE + '#/settings', { waitUntil: 'load' });
   await p.reload({ waitUntil: 'load' });
   await sleep(1800);
+  // Phase C: Google Sync ở tab Nâng cao
+  await p.locator('[data-testid="set-adv"]').click();
+  await sleep(400);
   const pillText2 = await p.locator('.google-sync .pill').first().innerText().catch(() => 'none');
   const hintShown = await p.locator('.google-sync [role="alert"]').count();
   check('PRO-E2E-14b', 'Mất Client ID nhưng source visible → pill "Thiếu Client ID" + cảnh báo', pillText2.includes('Thiếu Client ID') && hintShown >= 1, `pill=${pillText2}`);

@@ -29,6 +29,7 @@ const { chromium } = require('C:/Users/NGUYEN HUY HOANG/AppData/Local/npm-cache/
 
   // AUD-02: dark mode — màu chữ picker label trên nền sheet (contrast số học)
   await page.locator('.vp-active .fab').click();
+  await page.locator('[data-testid="adv-toggle"]').click(); // Phase C: mở phần nâng cao
   await page.waitForTimeout(500);
   await page.locator('.picker-button', { hasText: /một lần|Lặp lại/ }).first().click();
   await page.waitForTimeout(400);
@@ -106,6 +107,7 @@ const { chromium } = require('C:/Users/NGUYEN HUY HOANG/AppData/Local/npm-cache/
   await page.getByRole('tab', { name: 'Tháng' }).click();
   await page.waitForTimeout(300);
   await page.locator('.vp-active .fab').click();
+  await page.locator('[data-testid="adv-toggle"]').click(); // Phase C: mở phần nâng cao
   await page.waitForTimeout(500);
   const inputContrast = await page.evaluate(() => {
     const input = document.querySelector('.sheet input.input');

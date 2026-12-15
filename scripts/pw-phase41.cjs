@@ -175,6 +175,7 @@ async function main() {
     await page.locator('.btn-today').click(); // về hôm nay (anchor đã trôi sau P41-10)
     await sleep(400);
     await page.locator('.vp-active .fab').click();
+    await page.locator('[data-testid="adv-toggle"]').click(); // Phase C
     await sleep(500);
     await page.locator('.sheet input.input').first().fill('Họp dự án kéo dài tên rất dài để thử nghiệm chip không phá vỡ kích thước ô lịch');
     await page.locator('.sheet-actions .btn.primary').click();

@@ -1,5 +1,5 @@
 import { useRef, useState, useEffect } from 'react';
-import { useI18n } from '../../i18n';
+import { useI18n, type TranslationKey } from '../../i18n';
 import { useSettings } from './SettingsContext';
 import { normalizeWorkRange, hhmmToMin, minToHHmm } from '../calendar/workHours';
 import {
@@ -86,6 +86,15 @@ export function SettingsPage(): React.JSX.Element {
   const { settings, updateSettings } = useSettings();
 
   const [toast, setToast] = useState<Toast>(null);
+  // Phase C (LOG #056): toast tự ẩn sau 4s — Settings là tab pager (luôn mount),
+  // toast treo vĩnh viễn sẽ che thao tác ở trang khác sau khi pager vuốt lại.
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+  // Phase C (LOG #056) §4.6: Cơ bản | Nâng cao — mặc định Cơ bản
+  const [secTab, setSecTab] = useState<'basic' | 'advanced'>('basic');
   const [pendingRestore, setPendingRestore] = useState<BackupFile | null>(null);
   const [restoring, setRestoring] = useState(false);
   const [notifState, setNotifState] = useState<'default' | 'granted' | 'denied' | 'unsupported'>(() =>
@@ -244,6 +253,28 @@ export function SettingsPage(): React.JSX.Element {
         </div>
       </header>
 
+      {/* Phase C (LOG #056) §4.6: Cơ bản | Nâng cao */}
+      <div className="seg set-tabs" role="radiogroup" data-testid="settings-tabs">
+        <button
+          type="button"
+          className={`seg-item${secTab === 'basic' ? ' active' : ''}`}
+          data-testid="set-basic"
+          onClick={() => setSecTab('basic')}
+        >
+          {t('settings.tabBasic')}
+        </button>
+        <button
+          type="button"
+          className={`seg-item${secTab === 'advanced' ? ' active' : ''}`}
+          data-testid="set-adv"
+          onClick={() => setSecTab('advanced')}
+        >
+          {t('settings.tabAdvanced')}
+        </button>
+      </div>
+
+      {secTab === 'basic' && (
+      <>
       <div className="section-label">{t('settings.group.general')}</div>
       <div className="card settings-card">
         <div className="settings-row">
@@ -422,6 +453,42 @@ export function SettingsPage(): React.JSX.Element {
         </div>
       </div>
 
+      {/* Phase C (LOG #056) §4.2: tùy chỉnh khối Trang chủ */}
+      <div className="section-label">{t('settings.group.home')}</div>
+      <div className="card settings-card" data-testid="home-blocks">
+        {(
+          [
+            ['overview', 'settings.home.overview'],
+            ['next', 'settings.home.next'],
+            ['timeline', 'settings.home.timeline'],
+            ['tasks', 'settings.home.tasks'],
+            ['upcoming', 'settings.home.upcoming'],
+            ['quick', 'settings.home.quick'],
+            ['productivity', 'settings.home.productivity'],
+          ] as Array<[string, TranslationKey]>
+        ).map(([id, key]) => {
+          const on = !(settings.dashboardHidden ?? []).includes(id);
+          return (
+            <ToggleRow
+              key={id}
+              label={t(key)}
+              checked={on}
+              onChange={(v) => {
+                const cur = new Set(settings.dashboardHidden ?? []);
+                if (v) cur.delete(id);
+                else cur.add(id);
+                void updateSettings({ dashboardHidden: [...cur] });
+              }}
+            />
+          );
+        })}
+      </div>
+      </>
+
+      )}
+      {secTab === 'advanced' && (
+      <>
+
       <div className="section-label">{t('settings.group.google')}</div>
       <GoogleSyncSection />
 
@@ -505,6 +572,9 @@ export function SettingsPage(): React.JSX.Element {
       <DoctorSection onDone={(msg) => setToast({ kind: 'ok', text: msg })} />
 
       <ActivityLogSection onUndo={(label) => setToast({ kind: 'ok', text: t('activity.undone', { label }) })} />
+      </>
+
+      )}
 
       <div className="section-label">{t('settings.group.about')}</div>
       <div className="card settings-card">

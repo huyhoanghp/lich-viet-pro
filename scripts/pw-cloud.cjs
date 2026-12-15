@@ -51,6 +51,9 @@ async function configureAndSignIn(page) {
   await page.reload({ waitUntil: 'load' });
   await sleep(1500);
 
+  // Phase C: card cloud nằm ở tab Nâng cao
+  await page.locator('[data-testid="set-adv"]').click();
+  await sleep(400);
   // LOG #039-1: config NỘI TẠI — UI không còn textarea dán JSON nữa
   check('CLD-E2E-02', 'UI gọn — không còn hàng dán config', (await page.locator('.cloud-config-row textarea').count()) === 0);
 
@@ -97,6 +100,9 @@ async function countEventsByTitle(page, title) {
   await p.evaluate(() => window.localStorage.setItem('firebase-emulator', '1'));
   await p.reload({ waitUntil: 'load' });
   await sleep(1500);
+  // Phase C: tab Nâng cao trước khi đếm card cloud
+  await p.locator('[data-testid="set-adv"]').click();
+  await sleep(400);
   const cardCount = await p.locator('.cloud-backup').count();
   const label = await p.locator('.section-label').allTextContents();
   check('CLD-E2E-01', 'Card "Sao lưu đám mây" hiển thị', cardCount === 1 && label.some((l) => l.includes('Sao lưu đám mây')), `cards=${cardCount}`);
@@ -108,12 +114,16 @@ async function countEventsByTitle(page, title) {
   await p.goto(BASE + '#/calendar', { waitUntil: 'load' });
   await sleep(1800);
   await p.locator('.vp-active .fab').click();
+  await p.locator('[data-testid="adv-toggle"]').click(); // Phase C: mở phần nâng cao
   await p.locator('.sheet input.input').first().fill(TITLE);
   await p.locator('.sheet-actions .btn.primary').click();
   await sleep(800);
 
   await p.goto(BASE + '#/settings', { waitUntil: 'load' });
   await sleep(1500);
+  // Phase C: tab Nâng cao
+  await p.locator('[data-testid="set-adv"]').click();
+  await sleep(400);
   await p.locator('.cloud-actions button.primary').click();
   await sleep(4000);
   let msg = await p.locator('.cloud-backup .form-error').textContent().catch(() => '');
@@ -143,11 +153,14 @@ async function countEventsByTitle(page, title) {
     await p.goto(BASE + '#/calendar', { waitUntil: 'load' });
     await sleep(1500);
     await p.locator('.vp-active .fab').click();
+    await p.locator('[data-testid="adv-toggle"]').click(); // Phase C: mở phần nâng cao
     await p.locator('.sheet input.input').first().fill(title);
     await p.locator('.sheet-actions .btn.primary').click();
     await sleep(800);
     await p.goto(BASE + '#/settings', { waitUntil: 'load' });
     await sleep(1200);
+    await p.locator('[data-testid="set-adv"]').click(); // Phase C
+    await sleep(300);
   }
 
   // ==== CLD-E2E-06: auto backup lần 1 (debounce 30s) → 1 bản "Tự động" ====
@@ -155,6 +168,8 @@ async function countEventsByTitle(page, title) {
   await sleep(35000); // đợi debounce 30s + chạy
   await p.reload({ waitUntil: 'load' }); // danh sách chỉ load lúc mount — reload để thấy bản auto
   await sleep(1500);
+  await p.locator('[data-testid="set-adv"]').click(); // Phase C: reload → tab về Cơ bản
+  await sleep(400);
   const autoRows1 = await p.locator('.cloud-backup-row', { hasText: 'Tự động' }).count();
   check('CLD-E2E-06', 'Auto backup lần 1 → xuất hiện 1 bản "Tự động"', autoRows1 === 1, `autoRows=${autoRows1}`);
 
@@ -163,6 +178,8 @@ async function countEventsByTitle(page, title) {
   await sleep(35000);
   await p.reload({ waitUntil: 'load' });
   await sleep(1500);
+  await p.locator('[data-testid="set-adv"]').click(); // Phase C: reload → tab về Cơ bản
+  await sleep(400);
   const autoRows2 = await p.locator('.cloud-backup-row', { hasText: 'Tự động' }).count();
   check('CLD-E2E-07', 'Auto lần 2 → GHI ĐÈ bản auto (vẫn đúng 1)', autoRows2 === 1, `autoRows=${autoRows2}`);
 

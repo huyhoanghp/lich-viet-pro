@@ -51,6 +51,7 @@ const { chromium } = require('C:/Users/NGUYEN HUY HOANG/AppData/Local/npm-cache/
 
   // EVT-LIVE-06: tạo sự kiện âm lịch (rằm tháng Giêng = 03/03/2026 dương) → hiện đúng ngày
   await page.locator('.vp-active .fab').click();
+  await page.locator('[data-testid="adv-toggle"]').click(); // Phase C: mở phần nâng cao
   await page.waitForTimeout(400);
   await page.locator('.sheet input.input').first().fill('Rằm tháng Giêng test');
   // chuyển sang Âm lịch

@@ -1799,3 +1799,74 @@ html[data-theme='dark'] .cal-day.lunar-fullmoon .lunar-sub {
 .pomo-controls { display: flex; gap: 0.5rem; justify-content: center; margin: 0.6rem 0; }
 .pomo-today { font-size: 0.82rem; color: var(--muted, #777); }
 .focus-card.pomo { display: flex; flex-direction: column; align-items: center; }
+
+/* ===== Phase C (LOG #056): UI Foundation — Dashboard Command Center + Progressive Disclosure + Settings tabs ===== */
+
+/* Dashboard — tổng quan 4 ô */
+.overview-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; margin-top: 0.75rem; }
+.overview-grid .ov { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-btn); padding: 0.6rem 0.25rem; text-align: center; box-shadow: var(--shadow-card); }
+.overview-grid .ov .n { font-size: 1.25rem; font-weight: 800; color: var(--text-1); }
+.overview-grid .ov .l { font-size: 0.62rem; color: var(--text-3); margin-top: 2px; }
+
+/* Next Event hero cobalt */
+.next-event { display: block; width: 100%; text-align: left; background: var(--primary); border: none; border-radius: var(--radius-card); color: #fff; padding: 1rem; margin-top: 0.75rem; box-shadow: var(--shadow-card); }
+.next-event .when { font-size: 0.72rem; opacity: .85; }
+.next-event .what { font-size: 1.05rem; font-weight: 700; margin-top: 3px; }
+.next-event .meta { font-size: 0.75rem; opacity: .9; margin-top: 5px; display: flex; gap: 12px; }
+.next-event .countdown { margin-top: 8px; font-size: 0.8rem; background: rgba(255,255,255,.18); display: inline-block; padding: 3px 10px; border-radius: 999px; }
+.hero-btn { cursor: pointer; }
+
+/* Timeline */
+.timeline { display: flex; flex-direction: column; gap: 0.5rem; }
+.tl-item { display: flex; gap: 0.6rem; align-items: stretch; width: 100%; border: none; background: transparent; padding: 0; text-align: left; cursor: pointer; }
+.tl-time { width: 44px; font-size: 0.68rem; color: var(--text-3); font-weight: 600; padding-top: 3px; flex-shrink: 0; }
+.tl-bar { width: 3px; border-radius: 2px; flex-shrink: 0; }
+.tl-body { flex: 1; background: var(--surface-2, var(--surface)); border: 1px solid var(--border); border-radius: var(--radius-btn); padding: 8px 10px; }
+.tl-body .t { display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-1); }
+.tl-body .s { display: block; font-size: 0.68rem; color: var(--text-2); margin-top: 2px; }
+.lunar-inline { color: var(--warning); }
+.canchi-inline { color: var(--warning); font-weight: 600; }
+
+/* Priority tasks / up-item tái dùng */
+.up-item { display: flex; align-items: center; gap: 0.6rem; padding: 8px 0; border-bottom: 1px solid var(--border); width: 100%; border-left: none; border-right: none; border-top: none; background: transparent; text-align: left; cursor: pointer; }
+.up-item:last-child { border-bottom: none; }
+.up-item .dot { width: 32px; height: 32px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 0.9rem; flex-shrink: 0; }
+.up-item .dot.p-high { background: rgba(220,38,38,.12); }
+.up-item .dot.p-mid { background: rgba(217,119,6,.14); }
+.up-item .dot.p-low { background: var(--primary-soft); color: var(--primary); }
+.up-item .txt { flex: 1; min-width: 0; }
+.up-item .txt .tt { display: block; font-size: 0.82rem; font-weight: 600; color: var(--text-1); }
+.up-item .txt .s { display: block; font-size: 0.68rem; color: var(--text-3); margin-top: 1px; }
+
+/* Quick Access */
+.qa-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; }
+.qa { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 0.7rem 0.25rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-btn); font-size: 0.68rem; color: var(--text-2); cursor: pointer; }
+.qa .ic { width: 36px; height: 36px; border-radius: 11px; display: flex; align-items: center; justify-content: center; font-size: 1.05rem; background: var(--primary-soft); }
+
+/* Productivity */
+.prod-row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.progress-line { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.7rem; }
+.progress-bar { flex: 1; height: 6px; border-radius: 3px; background: var(--surface-3, var(--surface-2)); overflow: hidden; }
+.progress-fill { height: 100%; background: var(--primary); border-radius: 3px; transition: width .3s ease; }
+.progress-num { font-size: 0.7rem; color: var(--text-3); white-space: nowrap; }
+
+/* FAB menu 4 loại — pointer-events:auto (bài học LOG #056: kế thừa none từ .fab-wrap) */
+.fab-menu { position: absolute; right: 0; bottom: 64px; display: flex; flex-direction: column; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); padding: 10px; box-shadow: var(--shadow-card); animation: fab-pop .15s ease; z-index: 30; pointer-events: auto; }
+@keyframes fab-pop { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.fab-item { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: var(--radius-btn); font-size: 0.85rem; font-weight: 600; background: var(--surface-2, var(--surface)); border: 1px solid var(--border); color: var(--text-1); white-space: nowrap; cursor: pointer; }
+.fab-item-ic { font-size: 1rem; }
+.fab.open { transform: rotate(45deg); transition: transform .15s ease; }
+
+/* Event Editor — progressive disclosure */
+.adv-toggle { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-top: 0.9rem; padding: 10px 12px; border: 1px dashed var(--border); border-radius: var(--radius-btn); background: var(--surface-2, transparent); color: var(--text-2); font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+.adv-arrow { color: var(--text-3); }
+.adv-body { display: none; margin-top: 0.25rem; }
+.adv-body.open { display: block; }
+
+/* Settings tabs Cơ bản/Nâng cao */
+.set-tabs { margin-top: 0.5rem; }
+
+/* Sync center */
+.set-row.as-button { width: 100%; border-left: none; border-right: none; border-top: none; background: transparent; cursor: pointer; color: var(--text-1); }
+.set-row .v .chip { font-size: 0.68rem; }
+

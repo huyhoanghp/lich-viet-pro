@@ -34,6 +34,9 @@ async function openDevice(b, label) {
   await p.evaluate(() => window.localStorage.setItem('firebase-emulator', '1'));
   await p.reload({ waitUntil: 'load' });
   await sleep(1500);
+  // Phase C: cloud nằm ở tab Nâng cao
+  await p.locator('[data-testid="set-adv"]').click();
+  await sleep(400);
   const popupPromise = p.waitForEvent('popup', { timeout: 20000 });
   await p.locator('.cloud-actions button.primary').click();
   const popup = await popupPromise;
@@ -97,6 +100,7 @@ async function createEventUI(p, title) {
   await p.goto(BASE + '#/calendar', { waitUntil: 'load' });
   await sleep(1500);
   await p.locator('.vp-active .fab').click();
+  await p.locator('[data-testid="adv-toggle"]').click(); // Phase C: mở phần nâng cao
   await p.locator('.sheet input.input').first().fill(title);
   await p.locator('.sheet-actions .btn.primary').click();
   await sleep(600);
@@ -135,6 +139,8 @@ async function createEventUI(p, title) {
     }, aev.id);
     await A.goto(BASE + '#/settings', { waitUntil: 'load' });
     await sleep(1200);
+    await A.locator('[data-testid="set-adv"]').click(); // Phase C
+    await sleep(300);
     await A.locator('[aria-label="Đồng bộ ngay"]').click();
     const w2 = await waitFor('B thấy tên mới', async () => {
       const evs = await idbEvents(B);
@@ -200,6 +206,8 @@ async function createEventUI(p, title) {
   // ==== RT-E2E-06: B đổi settings → A nhận ====
   await B.goto(BASE + '#/settings', { waitUntil: 'load' });
   await sleep(1500);
+  await B.locator('[data-testid="set-basic"]').click(); // Phase C: openDevice đã bật tab Nâng cao
+  await sleep(300);
   const toggle = B.locator('.settings-row', { hasText: 'Số tuần' }).locator('.toggle').first();
   await toggle.click();
   await sleep(600);

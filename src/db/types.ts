@@ -58,6 +58,8 @@ export interface AppSettings {
   pomodoroWorkMin: number;
   pomodoroBreakMin: number;
   pomodoroAutoEvent: boolean;
+  /** Dashboard Command Center (Phase C, LOG #056): id các khối Trang chủ bị ẩn */
+  dashboardHidden: string[];
   /** Firebase web config (JSON ND dán từ console) — Phase 5.1 LOG #037 */
   firebaseConfig: string | null;
   /** Tự động sao lưu đám mây sau thay đổi (mặc định bật) */

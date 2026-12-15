@@ -42,8 +42,11 @@ const D3_DDMM = D3.slice(8, 10) + '/' + D3.slice(5, 7);
     await p.goto(BASE + '#/', { waitUntil: 'load' });
     await sleep(1500);
     await p.locator('.vp-active .fab').click();
+    await p.locator('[data-testid="fab-event"]').click(); // Phase C: FAB Dashboard = menu
     await sleep(400);
     await p.locator('.sheet input.input').first().fill('PRO7 Họp hợp');
+    await p.locator('[data-testid="adv-toggle"]').click(); // Phase C: mở phần nâng cao
+    await sleep(300);
     await p.locator('.sheet input[type="date"]').first().fill(D3);
     await p.locator('#ev-location').fill('12 Nguyễn Huệ');
     await p.locator('.sheet-actions .btn.primary').click();
@@ -85,6 +88,7 @@ const D3_DDMM = D3.slice(8, 10) + '/' + D3.slice(5, 7);
     await p.goto(BASE + '#/calendar', { waitUntil: 'load' });
     await sleep(1500);
     await p.locator('.vp-active .fab').click();
+    await p.locator('[data-testid="adv-toggle"]').click(); // Phase C: mở phần nâng cao
     await sleep(400);
     await p.locator('.sheet input.input').first().fill('PRO7 Block');
     await p.locator('.sheet-actions .btn.primary').click();
@@ -137,6 +141,7 @@ const D3_DDMM = D3.slice(8, 10) + '/' + D3.slice(5, 7);
     await p.goto(BASE + '#/calendar', { waitUntil: 'load' });
     await sleep(1500);
     await p.locator('.vp-active .fab').click();
+    await p.locator('[data-testid="adv-toggle"]').click(); // Phase C: mở phần nâng cao
     await sleep(400);
     await p.locator('.sheet input.input').first().fill('PRO7 Map');
     await p.locator('#ev-location').fill('12 Nguyễn Huệ');

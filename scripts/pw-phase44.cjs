@@ -174,6 +174,7 @@ async function main() {
     await sleep(400);
     for (let i = 0; i < 8; i++) {
       await page.locator('.vp-active .fab').click();
+      await page.locator('[data-testid="adv-toggle"]').click(); // Phase C
       await sleep(400);
       await page.locator('.sheet input.input').first().fill(`Sự kiện kiểm tra panel số ${i + 1}`);
       await page.locator('.sheet-actions .btn.primary').click();

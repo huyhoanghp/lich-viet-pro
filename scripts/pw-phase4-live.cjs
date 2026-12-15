@@ -67,6 +67,8 @@ async function navTo(page, suffix) {
 
 async function syncNow(page) {
   await navTo(page, '/settings');
+  await page.locator('[data-testid="set-adv"]').click().catch(() => {}); // Phase C: chắc chắn ở tab Nâng cao
+  await page.waitForTimeout(400);
   const btn = page.locator('.google-actions button.primary');
   await btn.click();
   // chờ nút thoát trạng thái "Đang đồng bộ…"
@@ -97,6 +99,8 @@ async function main() {
 
   // Lưu Client ID
   await navTo(page, '/settings');
+  await page.locator('[data-testid="set-adv"]').click(); // Phase C: Google Sync ở tab Nâng cao
+  await page.waitForTimeout(400);
   await page.locator('.google-clientid-row input').fill(CLIENT_ID);
   await page.click('.google-clientid-row button');
   await page.waitForTimeout(300);
@@ -148,6 +152,8 @@ async function main() {
   await page.waitForTimeout(400);
   await page.locator('.vp-active .fab').click();
   await page.waitForTimeout(400);
+  await page.locator('[data-testid="adv-toggle"]').click(); // Phase C
+  await page.waitForTimeout(300);
   await page.locator('.sheet input.input').first().fill(TITLE);
   await page.locator('.sheet-actions .btn.primary').click();
   await page.waitForTimeout(600);

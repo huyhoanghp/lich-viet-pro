@@ -1,42 +1,127 @@
-import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { db } from '../../db/db';
 import { useI18n, type TranslationKey } from '../../i18n';
 import { useSettings } from '../settings/SettingsContext';
 import { upcomingFestivals } from '../countdown/upcoming';
 import { lunarDayInfo } from '../calendar/lunarDisplay';
-import { Fab } from '../../components/Fab';
+import { FabMenu, type FabAction } from '../../components/FabMenu';
 import { EventEditor, type EditingTarget } from '../events/EventEditor';
 import { EventDetailSheet } from '../events/EventDetailSheet';
 import { useEventRange } from '../events/useEvents';
 import type { EventDisplay } from '../events/eventService';
+import {
+  dayProgressPct,
+  greetKeyOf,
+  nextEventOf,
+  priorityTasks,
+  summarizeDay,
+  type TaskLike,
+} from './dashboardLogic';
 
 /**
- * Dashboard — Phase 3: hôm nay (dương + âm + Can Chi + tiết khí) + sự kiện
- * hôm nay + đếm ngược lễ tiết Việt (10#6-C LOG #053 — P2: top 3 lễ sắp đến,
- * chạm nhảy Lịch ngày đó).
+ * Dashboard — Personal Command Center (Phase C, LOG #056 — Nang_cap_Prompt §4.2).
+ * 8 khối: A chào theo buổi + can chi · B Today's Overview 4 ô · C Next Event
+ * hero · D Today's Timeline · E Priority Tasks · F Upcoming (lễ tiết — mở rộng
+ * hồ sơ ở Phase E) · G Quick Access 4 loại · H Productivity. Mỗi khối ẩn/hiện
+ * qua settings.dashboardHidden (Cài đặt → Trang chủ).
  */
 export function DashboardPage(): React.JSX.Element {
   const { t, formatTime } = useI18n();
   const { settings } = useSettings();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const now = useMemo(() => new Date(), []);
+  const nowMin = now.getHours() * 60 + now.getMinutes();
   const info = useMemo(() => lunarDayInfo(now, 7), [now]);
   const festivals = useMemo(() => upcomingFestivals(now, 3), [now]);
   const todayEvents = useEventRange(now, now);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<EditingTarget | null>(null);
   const [detail, setDetail] = useState<EventDisplay | null>(null);
+  const [tasks, setTasks] = useState<TaskLike[]>([]);
+  const [pomoCount, setPomoCount] = useState(0);
+
+  // Việc chưa hoàn thành (E Priority Tasks) — pattern như TasksPage (toArray + filter).
+  // Reload mỗi lần quay lại Trang chủ (pager mount 1 lần — bài học LOG #056:
+  // không reload theo route thì khối E "đóng băng" dữ liệu lúc mở app).
+  useEffect(() => {
+    void db.tasks.toArray().then((list) => {
+      setTasks(list.filter((tk) => !tk.done));
+    });
+  }, [editorOpen, pathname]); // refresh khi mở editor hoặc quay về Trang chủ
+
+  useEffect(() => {
+    const key = `pomo:${now.getFullYear()}-${`${now.getMonth() + 1}`.padStart(2, '0')}-${`${now.getDate()}`.padStart(2, '0')}`;
+    void db.appMetadata.get(key).then((row) => {
+      setPomoCount(typeof row?.value === 'number' ? row.value : 0);
+    });
+  }, [now, pathname]);
+
+  const events: EventDisplay[] = useMemo(() => todayEvents ?? [], [todayEvents]);
+  const hidden = new Set(settings.dashboardHidden ?? []);
+  const show = (id: string): boolean => !hidden.has(id);
+
+  const summary = useMemo(
+    () => summarizeDay(events, tasks.length, settings.workStartMin, settings.workEndMin),
+    [events, tasks.length, settings.workStartMin, settings.workEndMin],
+  );
+  const next = useMemo(() => nextEventOf(events, nowMin), [events, nowMin]);
+  const topTasks = useMemo(() => priorityTasks(tasks, 3), [tasks]);
+  const progress = dayProgressPct(nowMin, settings.workStartMin, settings.workEndMin);
+  const greet = greetKeyOf(now.getHours());
+  const locale = settings.language === 'vi' ? 'vi-VN' : 'en-US';
+
+  const onFab = (kind: FabAction): void => {
+    if (kind === 'event') {
+      setEditing(null);
+      setEditorOpen(true);
+    } else if (kind === 'task') navigate('/tasks');
+    else if (kind === 'note') navigate('/notebook');
+    else navigate('/docs');
+  };
+
+  const nextTimeTxt = next
+    ? (() => {
+        const s = new Date(next.event.start);
+        if (Number.isNaN(s.getTime())) return '';
+        return formatTime(s);
+      })()
+    : '';
+  const nextCountdown = next
+    ? next.minutesUntil < 0
+      ? t('dashboard.happeningNow')
+      : next.minutesUntil < 60
+        ? t('dashboard.inMinutes', { n: next.minutesUntil })
+        : t('dashboard.inHours', { n: Math.round(next.minutesUntil / 60) })
+    : '';
 
   return (
     <>
       <header className="app-header">
         <div className="app-header-row">
           <div>
-            <div className="page-title">{t('app.name')}</div>
+            <div className="page-title">
+              {t(greet)}
+              {settings.language === 'vi' ? ', ' : ', '}
+              {t('app.userName')}
+            </div>
             <div className="page-sub">
-              {new Intl.DateTimeFormat(settings.language === 'vi' ? 'vi-VN' : 'en-US', {
-                weekday: 'long',
-              }).format(now)}
+              {new Intl.DateTimeFormat(locale, { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' }).format(now)}
+              {settings.showLunar && (
+                <>
+                  {' · '}
+                  <span className="lunar-inline">
+                    {t('dashboard.lunarDate', { day: info.lunar.day, month: info.lunar.month, year: info.lunar.year })}
+                  </span>
+                </>
+              )}
+              {settings.showCanChi && (
+                <>
+                  {' · '}
+                  <span className="canchi-inline">{info.dayChi.label}</span>
+                </>
+              )}
             </div>
           </div>
           {/* 10#6 (LOG #050): tìm kiếm toàn cục */}
@@ -52,79 +137,106 @@ export function DashboardPage(): React.JSX.Element {
         </div>
       </header>
 
-      <div className="section-label">{t('dashboard.today')}</div>
-      <div className="card accent today-card">
-        <div className="today-num">{now.getDate()}</div>
-        <div className="today-info">
-          <div className="lunar-line">
-            <b>
-              {t('dashboard.lunarDate', {
-                day: info.lunar.day,
-                month: info.lunar.month,
-                year: info.lunar.year,
-              })}
-            </b>
-            {info.lunar.isLeapMonth && t('dashboard.lunarLeap')}
-          </div>
-          <div className="canchi">
-            {info.dayChi.label} · {info.monthChi.label} · {info.yearChi.label}
-          </div>
-        </div>
-        <button type="button" className="btn secondary focus-entry" data-testid="focus-entry" onClick={() => navigate('/focus')}>
-          🎯 {t('focus.entry')}
-        </button>
-      </div>
-
-      {settings.showTietKhi && (
-        <div className="card">
-          <div className="section-label">{t('dashboard.lunarSection')}</div>
-          <div className="page-sub">
-            {settings.language === 'vi' ? 'Tiết khí' : 'Solar term'}: <b>{info.tietKhi.name}</b>
-          </div>
+      {show('overview') && (
+        <div className="overview-grid" data-testid="dash-overview">
+          <div className="ov"><div className="n">{summary.eventCount}</div><div className="l">{t('dashboard.ovEvents')}</div></div>
+          <div className="ov"><div className="n">{summary.taskCount}</div><div className="l">{t('dashboard.ovTasks')}</div></div>
+          <div className="ov"><div className="n">{Math.floor(summary.scheduledMin / 60)}h</div><div className="l">{t('dashboard.ovScheduled')}</div></div>
+          <div className="ov"><div className="n">{Math.floor(summary.freeMin / 60)}h</div><div className="l">{t('dashboard.ovFree')}</div></div>
         </div>
       )}
 
-      <div className="section-label">{t('dashboard.todayEvents')}</div>
-      <div className="card">
-        {!todayEvents || todayEvents.length === 0 ? (
-          <div className="day-events-empty">
-            <span className="cs-icon">🗓️</span>
-            <p>{t('dashboard.noEvents')}</p>
+      {show('next') && next && (
+        <button
+          type="button"
+          className="next-event hero-btn"
+          data-testid="next-event"
+          onClick={() => setDetail(next.event as unknown as EventDisplay)}
+        >
+          <div className="when">
+            {nextTimeTxt}
+            {next.event.allDay ? '' : next.minutesUntil < 0 ? ' · ' + t('dashboard.happeningNow') : ''}
           </div>
-        ) : (
-          <ul className="event-list">
-            {todayEvents.map((ev) => (
-              <li key={ev.id}>
-                <button type="button" className="event-item" onClick={() => setDetail(ev)}>
-                  <span className="event-bar" style={{ background: ev.color ?? '#2563EB' }} />
-                  <span className="event-main">
-                    <span className="event-title">{ev.title}</span>
-                    <span className="event-sub">
-                      {ev.allDay
-                        ? t('dashboard.allDay')
-                        : (() => {
-                            const s = new Date(ev.start.length === 10 ? `${ev.start}T09:00:00` : ev.start);
-                            const e = ev.end.length > 10 ? new Date(ev.end) : null;
-                            if (Number.isNaN(s.getTime())) return '';
-                            const sTxt = formatTime(s);
-                            const eTxt = e && !Number.isNaN(e.getTime()) ? ` – ${formatTime(e)}` : '';
-                            return `${sTxt}${eTxt}`;
-                          })()}
-                      {ev.location ? ` · ${ev.location}` : ''}
-                    </span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+          <div className="what">{next.event.title}</div>
+          <div className="meta">
+            {next.event.location ? <span>📍 {next.event.location}</span> : null}
+          </div>
+          <div className="countdown">⏱ {nextCountdown}</div>
+        </button>
+      )}
 
-      {settings.showHolidays && festivals.length > 0 && (
+      {show('timeline') && (
+        <>
+          <div className="section-label">{t('dashboard.timeline')}</div>
+          <div className="card" data-testid="dash-timeline">
+            {events.length === 0 ? (
+              <div className="day-events-empty">
+                <span className="cs-icon">🗓️</span>
+                <p>{t('dashboard.noEvents')}</p>
+              </div>
+            ) : (
+              <div className="timeline">
+                {[...events]
+                  .sort((a, b) => (a.start < b.start ? -1 : 1))
+                  .map((ev) => {
+                    const s = new Date(ev.start.length === 10 ? `${ev.start}T09:00:00` : ev.start);
+                    const e = ev.end.length > 10 ? new Date(ev.end) : null;
+                    const sTxt = Number.isNaN(s.getTime()) ? '' : ev.allDay ? t('dashboard.allDay') : formatTime(s);
+                    const eTxt = e && !Number.isNaN(e.getTime()) && !ev.allDay ? ` – ${formatTime(e)}` : '';
+                    return (
+                      <button
+                        key={ev.id}
+                        type="button"
+                        className="tl-item as-button"
+                        onClick={() => setDetail(ev)}
+                      >
+                        <span className="tl-time">{sTxt}</span>
+                        <span className="tl-bar" style={{ background: ev.color ?? '#2563EB' }} />
+                        <span className="tl-body">
+                          <span className="t">{ev.title}</span>
+                          <span className="s">{`${sTxt}${eTxt}${ev.location ? ` · 📍 ${ev.location}` : ''}`}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {show('tasks') && topTasks.length > 0 && (
+        <>
+          <div className="section-label">{t('dashboard.priorityTasks')}</div>
+          <div className="card" data-testid="dash-tasks">
+            {topTasks.map((tk) => (
+              <button
+                key={tk.id}
+                type="button"
+                className="up-item as-button"
+                onClick={() => navigate('/tasks')}
+              >
+                <span className={`dot ${tk.priority === 'high' ? 'p-high' : tk.priority === 'medium' ? 'p-mid' : 'p-low'}`}>
+                  {tk.priority === 'high' ? '❗' : tk.priority === 'medium' ? '⚠️' : '•'}
+                </span>
+                <span className="txt">
+                  <span className="tt">{tk.title}</span>
+                  <span className="s">
+                    {tk.dueAt
+                      ? t('dashboard.dueAt', { time: new Date(tk.dueAt).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) })
+                      : t('dashboard.noDue')}
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+
+      {show('upcoming') && settings.showHolidays && festivals.length > 0 && (
         <div className="card" data-testid="upcoming-card">
           <div className="section-label">{t('dashboard.upcoming')}</div>
           {festivals.map((f) => {
-            const locale = settings.language === 'vi' ? 'vi-VN' : 'en-US';
             const dTxt = new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit', year: 'numeric' }).format(f.date);
             const left = f.daysLeft === 0 ? t('countdown.today') : f.daysLeft === 1 ? t('countdown.tomorrow') : t('countdown.inDays', { n: f.daysLeft });
             return (
@@ -146,7 +258,54 @@ export function DashboardPage(): React.JSX.Element {
         </div>
       )}
 
-      <Fab ariaLabel={t('event.editorTitleNew')} onClick={() => { setEditing(null); setEditorOpen(true); }} />
+      {show('quick') && (
+        <>
+          <div className="section-label">{t('dashboard.quickAccess')}</div>
+          <div className="qa-grid" data-testid="dash-quick">
+            <button type="button" className="qa" onClick={() => { setEditing(null); setEditorOpen(true); }}>
+              <span className="ic">📅</span>{t('fab.event')}
+            </button>
+            <button type="button" className="qa" onClick={() => navigate('/tasks')}>
+              <span className="ic">✅</span>{t('fab.task')}
+            </button>
+            <button type="button" className="qa" onClick={() => navigate('/notebook')}>
+              <span className="ic">📝</span>{t('fab.note')}
+            </button>
+            <button type="button" className="qa" onClick={() => navigate('/docs')}>
+              <span className="ic">🪪</span>{t('fab.doc')}
+            </button>
+          </div>
+        </>
+      )}
+
+      {show('productivity') && (
+        <>
+          <div className="section-label">{t('dashboard.productivity')}</div>
+          <div className="card" data-testid="dash-productivity">
+            <div className="prod-row">
+              <span className="chip brand">🍅 {t('dashboard.pomoToday', { n: pomoCount })}</span>
+              <button type="button" className="btn secondary focus-entry" data-testid="focus-entry" onClick={() => navigate('/focus')}>
+                🎯 {t('focus.entry')}
+              </button>
+            </div>
+            <div className="progress-line">
+              <div className="progress-bar"><div className="progress-fill" style={{ width: `${progress}%` }} /></div>
+              <span className="progress-num">{t('dashboard.dayProgress', { n: progress })}</span>
+            </div>
+          </div>
+        </>
+      )}
+
+      {show('tietkhi') && settings.showTietKhi && (
+        <div className="card">
+          <div className="section-label">{t('dashboard.lunarSection')}</div>
+          <div className="page-sub">
+            {settings.language === 'vi' ? 'Tiết khí' : 'Solar term'}: <b>{info.tietKhi.name}</b>
+          </div>
+        </div>
+      )}
+
+      <FabMenu ariaLabel={t('event.editorTitleNew')} onAction={onFab} />
       <EventEditor
         key={`editor-${editorOpen}-${editing?.eventId ?? 'new'}-${editing?.occurrenceDate ?? ''}`}
         open={editorOpen}

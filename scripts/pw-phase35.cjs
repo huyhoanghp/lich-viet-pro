@@ -14,6 +14,7 @@ const { chromium } = require('C:/Users/NGUYEN HUY HOANG/AppData/Local/npm-cache/
 
   // Tạo sự kiện nền cho test (context mới = IndexedDB rỗng)
   await page.locator('.vp-active .fab').click();
+  await page.locator('[data-testid="adv-toggle"]').click(); // Phase C: mở phần nâng cao
   await page.waitForTimeout(500);
   await page.locator('.sheet input.input').first().fill('Họp live 35');
   await page.locator('.sheet-actions .btn.primary').click();
@@ -80,6 +81,7 @@ const { chromium } = require('C:/Users/NGUYEN HUY HOANG/AppData/Local/npm-cache/
 
   // EVT35-LIVE-05: editor → picker lặp mở với đủ 8 lựa chọn (ND #3, #4)
   await page.locator('.vp-active .fab').click();
+  await page.locator('[data-testid="adv-toggle"]').click(); // Phase C: mở phần nâng cao
   await page.waitForTimeout(500);
   await page.locator('.picker-button', { hasText: /một lần|Lặp lại/ }).first().click();
   await page.waitForTimeout(400);

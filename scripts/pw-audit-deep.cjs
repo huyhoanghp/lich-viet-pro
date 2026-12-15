@@ -126,14 +126,18 @@ async function countEvents(p) {
   const badIcs = tmpFile('audit-bad.ics', '<html><body>not an ics</body></html>\nBEGIN:VCALENDAR\ngarbage');
   await p.goto(BASE + '#/settings', { waitUntil: 'load' });
   await sleep(1500);
-  const icsInput = p.locator('input[type="file"]').first();
+  // Phase C: nhập ICS/CSV nằm ở tab Nâng cao; file input: 0=restore JSON, 1=ICS, 2=CSV
+  await p.locator('[data-testid="set-adv"]').click();
+  await sleep(400);
+  const icsInput = p.locator('input[type="file"]').nth(1);
   await icsInput.setInputFiles(badIcs);
-  await sleep(1500);
+  await p.locator('.toast-text').last().waitFor({ state: 'detached', timeout: 12000 }).catch(() => {});
+  await sleep(800);
   check('AD-05', 'ICS file rác → báo lỗi, không văng', pageErrors.length === 0, pageErrors.join('; ').slice(0, 80));
 
   // ==== AD-06: CSV import file rác ====
   const badCsv = tmpFile('audit-bad.csv', 'rác;không;header\n(((( ;;; \n"quote chưa đóng,2026-13-45');
-  const csvInput = p.locator('input[type="file"]').nth(1);
+  const csvInput = p.locator('input[type="file"]').nth(2);
   await csvInput.setInputFiles(badCsv);
   await sleep(1500);
   check('AD-06', 'CSV file rác → báo lỗi từng dòng, không văng', pageErrors.length === 0, pageErrors.join('; ').slice(0, 80));
@@ -141,8 +145,16 @@ async function countEvents(p) {
   // ==== AD-07: thao tác nhanh liên tiếp ====
   await p.goto(BASE + '#/calendar', { waitUntil: 'load' });
   await sleep(1200);
+  // Phase C: đóng toast reminder (từ sự kiện AD-04) nếu còn che FAB
+  for (let i = 0; i < 3; i++) {
+    const dismiss = p.locator('.reminder-stack button', { hasText: 'Đóng' }).first();
+    if ((await dismiss.count()) === 0) break;
+    await dismiss.click({ timeout: 1500 }).catch(() => {});
+    await sleep(200);
+  }
   for (let i = 0; i < 8; i++) {
     await p.locator('.vp-active .fab').click();
+    await p.locator('[data-testid="adv-toggle"]').click(); // Phase C: mở phần nâng cao
     await p.locator('.sheet input.input').first().fill(`Rapid ${i}`);
     await p.locator('.sheet-actions .btn.primary').click();
     await p.locator('.sheet').first().waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
@@ -175,6 +187,7 @@ async function createQuickEvent(p, title) {
   await p.goto(BASE + '#/calendar', { waitUntil: 'load' });
   await sleep(1000);
   await p.locator('.vp-active .fab').click();
+  await p.locator('[data-testid="adv-toggle"]').click(); // Phase C: mở phần nâng cao
   await p.locator('.sheet input.input').first().fill(title);
   await p.locator('.sheet-actions .btn.primary').click();
   await p.locator('.sheet').first().waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
