@@ -95,7 +95,7 @@ describe('Backup / Restore', () => {
     const file = await validateBackupFile(json);
     expect(file.app).toBe(BACKUP_FORMAT.app);
     expect(file.kind).toBe(BACKUP_FORMAT.kind);
-    expect(file.schemaVersion).toBe(2);
+    expect(file.schemaVersion).toBe(3);
     expect(file.data['events']).toHaveLength(2);
     expect(file.data['backupHistory']).toBeUndefined();
   });

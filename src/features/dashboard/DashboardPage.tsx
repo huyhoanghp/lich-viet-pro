@@ -18,6 +18,7 @@ import {
   summarizeDay,
   type TaskLike,
 } from './dashboardLogic';
+import { docAlertsOf, listDocs, todayIso, type DocAlert } from '../docs/docService';
 
 /**
  * Dashboard — Personal Command Center (Phase C, LOG #056 — Nang_cap_Prompt §4.2).
@@ -61,6 +62,20 @@ export function DashboardPage(): React.JSX.Element {
   const events: EventDisplay[] = useMemo(() => todayEvents ?? [], [todayEvents]);
   const hidden = new Set(settings.dashboardHidden ?? []);
   const show = (id: string): boolean => !hidden.has(id);
+
+  // Phase E (LOG #058): card "Sắp hết hạn" — hồ sơ giấy tờ + bảo dưỡng (3 mức cảnh báo)
+  const [docAlerts, setDocAlerts] = useState<DocAlert[]>([]);
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const docs = await listDocs();
+      if (!alive) return;
+      setDocAlerts(docAlertsOf(docs, todayIso()));
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [editorOpen, pathname]);
 
   const summary = useMemo(
     () => summarizeDay(events, tasks.length, settings.workStartMin, settings.workEndMin),
@@ -256,6 +271,41 @@ export function DashboardPage(): React.JSX.Element {
             );
           })}
         </div>
+      )}
+
+      {show('docs') && docAlerts.length > 0 && (
+        <>
+          <div className="section-label">{t('dash.docs.title')}</div>
+          <div className="card" data-testid="dash-docs">
+            {docAlerts.map((a) => {
+              const label =
+                a.kind === 'maintenance'
+                  ? (a.leftDays ?? 0) < 0
+                    ? t('dash.docs.maintOverDate', { n: -(a.leftDays ?? 0) })
+                    : t('dash.docs.maintDate', { n: a.leftDays ?? 0 })
+                  : a.status === 'expired'
+                    ? t('dash.docs.docExpired')
+                    : a.status === 'due'
+                      ? t('dash.docs.docDue')
+                      : t('dash.docs.docSoon', { n: a.leftDays ?? 0 });
+              const sev = a.severity >= 3 ? 'danger' : a.severity === 2 ? 'warn' : '';
+              return (
+                <button
+                  key={`${a.docId}-${a.kind}`}
+                  type="button"
+                  className="set-row as-button"
+                  data-testid="dash-doc-alert"
+                  onClick={() => navigate(`/docs?edit=${a.docId}`)}
+                >
+                  <span>{a.kind === 'maintenance' ? '🔧' : '🪪'} {a.title}</span>
+                  <span className="v">
+                    <span className={`chip ${sev}`}>{label}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </>
       )}
 
       {show('quick') && (

@@ -1952,3 +1952,42 @@ html[data-theme='dark'] .cal-day.lunar-fullmoon .lunar-sub {
 .nb-act { font-size: 12px; padding: 6px 10px; }
 
 .fab-solo { position: fixed; top: auto; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 40; width: 52px; height: 52px; border-radius: 50%; border: none; background: var(--primary); color: #fff; font-size: 24px; cursor: pointer; box-shadow: var(--shadow-card); }
+
+/* ===== Phase E (LOG #058): Sổ hạn giấy tờ — hồ sơ + bảo dưỡng ===== */
+
+.doc-alerts { margin: 8px 12px 0; padding: 4px 0; }
+
+.doc-alert-row { width: 100%; }
+
+.doc-search { margin: 10px 12px 4px; width: calc(100% - 24px); }
+
+.doc-list { margin: 10px 12px; padding: 4px 0; }
+
+.doc-card { border-bottom: 1px solid var(--border, rgba(127, 127, 127, 0.15)); padding-bottom: 4px; margin-bottom: 4px; }
+
+.doc-card:last-child { border-bottom: none; }
+
+.doc-card .search-hit-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+.doc-maint-warning { color: #d97706; }
+
+.doc-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 12px 8px 42px; }
+
+.doc-act { font-size: 11px; padding: 5px 8px; }
+
+.chip.danger { background: rgba(220, 38, 38, 0.14); color: #dc2626; }
+
+.chip.warn { background: rgba(217, 119, 6, 0.14); color: #d97706; }
+
+.chip.info { background: rgba(37, 99, 235, 0.12); color: #2563eb; }
+
+/* Editor form 2 cột */
+.doc-form-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+.doc-form-2col .field-caption, .doc-reminders .field-caption, .doc-vehicle .field-caption, .doc-history .field-caption {
+  display: block; margin: 8px 0 4px; font-size: 12px; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.03em;
+}
+
+.doc-reminders, .doc-vehicle, .doc-history { padding: 4px 12px 0; }
+
+.doc-history .search-hit-sub { padding: 2px 0; }

@@ -1,15 +1,12 @@
 /**
- * SearchPage — tìm kiếm toàn cục sự kiện + việc + ghi chú (10#6 LOG #050;
- * mở rộng Notebook Phase D LOG #057). Quét db.events + db.tasks + db.notes
- * theo từ khóa (title/notes/location/tags), không phân biệt hoa/thường.
- * Kết quả sự kiện → nhảy Lịch ngày đó (jumpDate), việc → tab Việc,
- * ghi chú → mở editor Notebook (?edit=<id>).
+ * SearchPage — tìm kiếm toàn cục sự kiện + việc + ghi chú + hồ sơ (10#6 LOG
+ * #050; mở rộng Notebook Phase D LOG #057, Sổ hạn Phase E LOG #058).
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { db } from '../../db/db';
 import { useI18n } from '../../i18n';
-import type { CalendarEvent, Note, Task } from '../../db/types';
+import type { CalendarEvent, DocProfile, Note, Task } from '../../db/types';
 import { titleOfNote, bodySnippet } from '../notebook/noteService';
 
 export function SearchPage(): React.JSX.Element {
@@ -19,6 +16,7 @@ export function SearchPage(): React.JSX.Element {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
+  const [docs, setDocs] = useState<DocProfile[]>([]);
 
   // nạp dữ liệu thô một lần (DB cục bộ) — lọc theo query client-side
   useEffect(() => {
@@ -26,9 +24,11 @@ export function SearchPage(): React.JSX.Element {
       const evs = await db.events.filter((e) => !e.deleted).toArray();
       const tsks = await db.tasks.toArray();
       const nts = await db.notes.toArray();
+      const dcs = await db.docProfiles.toArray();
       setEvents(evs.sort((a, b) => (a.start < b.start ? -1 : 1)));
       setTasks(tsks);
       setNotes(nts);
+      setDocs(dcs);
     })();
   }, []);
 
@@ -56,6 +56,14 @@ export function SearchPage(): React.JSX.Element {
       .filter((n) => `${n.title}\n${n.body}\n${n.tags.join(' ')}`.toLowerCase().includes(query))
       .slice(0, 20);
   }, [notes, query]);
+
+  const docHits = useMemo(() => {
+    if (!query) return [];
+    return docs
+      .filter((d) => !d.archived)
+      .filter((d) => `${d.title}\n${d.typeName}\n${d.owner}\n${d.identityValue ?? ''}`.toLowerCase().includes(query))
+      .slice(0, 20);
+  }, [docs, query]);
 
   const fmtDay = (iso: string): string => {
     const locale = language === 'vi' ? 'vi-VN' : 'en-US';
@@ -86,7 +94,7 @@ export function SearchPage(): React.JSX.Element {
         />
       </div>
 
-      {query && evHits.length === 0 && taskHits.length === 0 && noteHits.length === 0 && (
+      {query && evHits.length === 0 && taskHits.length === 0 && noteHits.length === 0 && docHits.length === 0 && (
         <div className="search-empty muted">{t('search.noResults')}</div>
       )}
 
@@ -148,6 +156,33 @@ export function SearchPage(): React.JSX.Element {
                 <span className="search-hit-main">
                   <span className="search-hit-title">{titleOfNote(n)}</span>
                   <span className="search-hit-sub">{bodySnippet(n.body, 80)}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+
+      {docHits.length > 0 && (
+        <>
+          <div className="section-label">{t('search.docs', { n: docHits.length })}</div>
+          <div className="card search-card" data-testid="search-docs">
+            {docHits.map((d) => (
+              <button
+                key={d.id}
+                type="button"
+                className="search-hit"
+                onClick={() => navigate(`/docs?edit=${d.id}`)}
+              >
+                <span className="event-bar" style={{ background: '#EA580C' }} />
+                <span className="search-hit-main">
+                  <span className="search-hit-title">
+                    {d.group === 'vehicle' ? '🚗 ' : d.group === 'contract' ? '📄 ' : '🧑 '}
+                    {d.title}
+                  </span>
+                  <span className="search-hit-sub">
+                    {[d.typeName, d.expiresAt].filter(Boolean).join(' · ') || '—'}
+                  </span>
                 </span>
               </button>
             ))}

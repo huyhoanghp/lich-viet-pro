@@ -463,6 +463,7 @@ export function SettingsPage(): React.JSX.Element {
             ['timeline', 'settings.home.timeline'],
             ['tasks', 'settings.home.tasks'],
             ['upcoming', 'settings.home.upcoming'],
+            ['docs', 'settings.home.docs'],
             ['quick', 'settings.home.quick'],
             ['productivity', 'settings.home.productivity'],
           ] as Array<[string, TranslationKey]>

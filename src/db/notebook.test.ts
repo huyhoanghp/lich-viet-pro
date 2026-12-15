@@ -202,12 +202,12 @@ describe('NDB — DB CRUD + draft recovery', () => {
     expect((await getNoteDraft(id))?.title).toBe('nháp mới');
   });
 
-  it('NDB-15: schemaVersion data = 2 (Phase D) — backup mới chặn restore về app cũ', async () => {
-    expect(CURRENT_SCHEMA_VERSION).toBe(2);
+  it('NDB-15: schemaVersion data = 3 (Phase E) — backup mới chặn restore về app cũ', async () => {
+    expect(CURRENT_SCHEMA_VERSION).toBe(3);
     const { createBackup, validateBackupFile } = await import('./backup');
     const json = await createBackup(db, { reason: 'manual' });
     const file = await validateBackupFile(json);
-    expect(file.schemaVersion).toBe(2);
+    expect(file.schemaVersion).toBe(3);
     // backup tự phủ bảng mới (createBackup quét database.tables)
     expect(Array.isArray(file.data['notebooks'])).toBe(true);
     expect(Array.isArray(file.data['notes'])).toBe(true);

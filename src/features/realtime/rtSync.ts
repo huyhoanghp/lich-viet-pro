@@ -25,11 +25,14 @@ import { db } from '../../db/db';
 import type {
   AppSettings,
   CalendarEvent,
+  DocProfile,
   EventCategory,
   EventException,
   EventSeries,
+  MaintenanceRecord,
   Note,
   Notebook,
+  RenewalRecord,
   Task,
 } from '../../db/types';
 import { getCloudAccount } from '../cloud/cloudAuth';
@@ -43,7 +46,10 @@ export type RtTable =
   | 'categories'
   | 'settings'
   | 'notebooks'
-  | 'notes';
+  | 'notes'
+  | 'docs'
+  | 'doc_renewals'
+  | 'doc_maintenances';
 export const RT_SETTINGS_ID = 'app';
 
 /**
@@ -170,7 +176,17 @@ export async function rtRecordDeleted(table: Exclude<RtTable, 'settings'>, id: s
 }
 
 async function pushTableRecords(
-  table: 'events' | 'series' | 'exceptions' | 'tasks' | 'categories' | 'notebooks' | 'notes',
+  table:
+    | 'events'
+    | 'series'
+    | 'exceptions'
+    | 'tasks'
+    | 'categories'
+    | 'notebooks'
+    | 'notes'
+    | 'docs'
+    | 'doc_renewals'
+    | 'doc_maintenances',
 ): Promise<void> {
   const account = await getCloudAccount();
   if (!account) return;
@@ -179,7 +195,20 @@ async function pushTableRecords(
 
   const getRecords: Record<
     typeof table,
-    () => Promise<Array<CalendarEvent | EventSeries | EventException | Task | EventCategory | Notebook | Note>>
+    () => Promise<
+      Array<
+        | CalendarEvent
+        | EventSeries
+        | EventException
+        | Task
+        | EventCategory
+        | Notebook
+        | Note
+        | DocProfile
+        | RenewalRecord
+        | MaintenanceRecord
+      >
+    >
   > = {
     events: () => db.events.toArray(),
     series: () => db.eventSeries.toArray(),
@@ -188,6 +217,9 @@ async function pushTableRecords(
     categories: () => db.eventCategories.toArray(),
     notebooks: () => db.notebooks.toArray(),
     notes: () => db.notes.toArray(),
+    docs: () => db.docProfiles.toArray(),
+    doc_renewals: () => db.docRenewals.toArray(),
+    doc_maintenances: () => db.docMaintenances.toArray(),
   };
   const records = await getRecords[table]();
   const dirty = records.filter((r) => {
@@ -236,6 +268,9 @@ export async function pushNow(): Promise<void> {
     await pushTableRecords('categories');
     await pushTableRecords('notebooks');
     await pushTableRecords('notes');
+    await pushTableRecords('docs');
+    await pushTableRecords('doc_renewals');
+    await pushTableRecords('doc_maintenances');
     await pushSettings();
     if (status.state === 'error' || status.state === 'connecting') setStatus({ state: 'on', error: null });
   } catch (err) {
@@ -284,6 +319,18 @@ async function applyRecord(table: RtTable, id: string, d: RtDoc): Promise<void> 
       if (d.d === 1) await db.notes.delete(id);
       else await db.notes.put(d.p as Note);
       return;
+    case 'docs':
+      if (d.d === 1) await db.docProfiles.delete(id);
+      else await db.docProfiles.put(d.p as DocProfile);
+      return;
+    case 'doc_renewals':
+      if (d.d === 1) await db.docRenewals.delete(id);
+      else await db.docRenewals.put(d.p as RenewalRecord);
+      return;
+    case 'doc_maintenances':
+      if (d.d === 1) await db.docMaintenances.delete(id);
+      else await db.docMaintenances.put(d.p as MaintenanceRecord);
+      return;
     case 'settings': {
       const remote = d.p as AppSettings;
       const local = await db.settings.get('app');
@@ -322,6 +369,9 @@ async function openListeners(uid: string): Promise<void> {
     'categories',
     'notebooks',
     'notes',
+    'docs',
+    'doc_renewals',
+    'doc_maintenances',
   ];
   for (const table of tables) {
     const colRef = collection(firestore as never, 'users', uid, rtCollectionName(table));

@@ -12,7 +12,7 @@ import { ToolsPage } from '../features/tools/ToolsPage';
 import { SearchPage } from '../features/search/SearchPage';
 import { SyncCenterPage } from '../features/sync/SyncCenterPage';
 import { NotebookPage } from '../features/notebook/NotebookPage';
-import { ComingSoonPage } from '../features/notebook/ComingSoonPage';
+import { DocsPage } from '../features/docs/DocsPage';
 
 /**
  * Hash Router — phù hợp GitHub Pages project site (ADR-004):
@@ -36,10 +36,10 @@ export function AppRouter(): React.JSX.Element {
             <Route path="/agenda" element={<AgendaPage />} />
             <Route path="/tools" element={<ToolsPage />} />
             <Route path="/settings" element={<SettingsPage />} />
-            {/* Phase C (LOG #056): Trung tâm đồng bộ; Phase D (LOG #057): Notebook thật */}
+            {/* Phase C (LOG #056): Trung tâm đồng bộ; Phase D/E (LOG #057/#058): Notebook + Sổ hạn thật */}
             <Route path="/sync" element={<SyncCenterPage />} />
             <Route path="/notebook" element={<NotebookPage />} />
-            <Route path="/docs" element={<ComingSoonPage which="docs" />} />
+            <Route path="/docs" element={<DocsPage />} />
             <Route path="*" element={<DashboardPage />} />
           </Route>
         </Routes>

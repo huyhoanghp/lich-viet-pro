@@ -368,6 +368,111 @@ export interface Note {
   updatedAt: string;
 }
 
+/**
+ * Phase E — Sổ hạn giấy tờ (LOG #058, v1.9.0): hồ sơ hạn + bảo dưỡng phương tiện.
+ * §7 đặc tả: hồ sơ là nguồn dữ liệu gốc — Calendar/Tasks chỉ tham chiếu
+ * (eventLink/taskLink chống trùng). Mã nhận diện tùy chọn, hiển thị CHE.
+ * Không binary vào DB/backup (attachment MVP sau — local-only).
+ */
+export type DocGroup = 'personal' | 'vehicle' | 'contract';
+
+/** Trạng thái hồ sơ tự tính (§7.5). */
+export type DocStatus =
+  | 'active'
+  | 'expiring'
+  | 'due'
+  | 'expired'
+  | 'renewing'
+  | 'renewed'
+  | 'archived';
+
+/** Mốc nhắc hồ sơ — preset 90/30/7/1/0(đến hạn), tắt/bật từng mốc. */
+export interface DocReminder {
+  /** Số ngày trước hạn; 0 = đúng ngày đến hạn. */
+  daysBefore: number;
+  enabled: boolean;
+}
+
+/** Thông tin phương tiện gắn hồ sơ nhóm vehicle (§7.7). */
+export interface VehicleExt {
+  /** Biển số tùy chọn. */
+  plate: string;
+  /** Loại xe (ô tô/xe máy/…). */
+  vehicleType: string;
+  /** Ngày bắt đầu sử dụng. */
+  inUseSince: string | null;
+  /** Số km hiện tại — ND cập nhật tay (không OBD — trung thực). */
+  currentKm: number;
+  /** Ngày bảo dưỡng kế tiếp. */
+  nextMaintenanceAt: string | null;
+  /** Km bảo dưỡng kế tiếp. */
+  nextMaintenanceKm: number | null;
+  /** Nhắc theo: ngày / km / điều kiện nào đến trước. */
+  maintenanceMode: 'date' | 'km' | 'either';
+  /** Chu kỳ gợi ý: số ngày giữa 2 lần bảo dưỡng. */
+  intervalDays: number | null;
+  /** Chu kỳ gợi ý: số km giữa 2 lần. */
+  intervalKm: number | null;
+}
+
+export interface DocProfile {
+  id: string;
+  title: string;
+  /** Nhóm A cá nhân / B phương tiện / C hợp đồng-dịch vụ. */
+  group: DocGroup;
+  /** Loại hồ sơ — string tự tạo (Hộ chiếu/Đăng kiểm/Bảo hiểm/…). */
+  typeName: string;
+  owner: string;
+  issuer: string;
+  /** Ngày cấp (ISO date). */
+  issuedAt: string | null;
+  /** Ngày hết hạn (ISO date) — null = không theo dõi hạn. */
+  expiresAt: string | null;
+  /** Ngày bắt đầu theo dõi. */
+  trackedFrom: string | null;
+  /** Mã nhận diện (số hộ chiếu/CCCD…) — UI luôn che. */
+  identityValue: string | null;
+  notes: string;
+  /** Mốc nhắc độc lập — nhúng JSON, sync theo bản ghi (§7.4). */
+  reminders: DocReminder[];
+  /** Đang gia hạn (trạng thái thủ công — ND tự bật khi đi làm thủ tục). */
+  renewing: boolean;
+  /** Đã lưu trữ. */
+  archived: boolean;
+  /** Hồ sơ phương tiện (group='vehicle') — null với nhóm khác. */
+  vehicle: VehicleExt | null;
+  /** Liên kết tham chiếu — hồ sơ là nguồn gốc, chống trùng (§7.9). */
+  eventLink: string | null;
+  taskLink: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Lịch sử gia hạn (§7.6) — chu kỳ cũ → mới, không xóa hồ sơ cũ. */
+export interface RenewalRecord {
+  id: string;
+  docId: string;
+  oldExpiry: string | null;
+  newExpiry: string;
+  renewedAt: string;
+  cost: number | null;
+  notes: string;
+  createdAt: string;
+}
+
+/** Lần bảo dưỡng thực hiện (§7.7). */
+export interface MaintenanceRecord {
+  id: string;
+  vehicleId: string;
+  type: string;
+  date: string;
+  odometer: number | null;
+  cost: number | null;
+  vendor: string;
+  notes: string;
+  createdAt: string;
+}
+
 export interface AppMetadata {
   key: string;
   value: unknown;

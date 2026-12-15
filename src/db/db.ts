@@ -6,6 +6,7 @@ import {
   type BackupHistory,
   type CalendarEvent,
   type CalendarSource,
+  type DocProfile,
   type EventCategory,
   type EventException,
   type EventExternalMapping,
@@ -14,11 +15,13 @@ import {
   type GoogleAccount,
   type GoogleSyncState,
   type LunarRule,
+  type MaintenanceRecord,
   type NotificationHistory,
   type Notebook,
   type Note,
   type ReminderJob,
   type ReminderRule,
+  type RenewalRecord,
   type SyncConflict,
   type SyncQueueItem,
   type Task,
@@ -28,11 +31,11 @@ import {
 } from './types';
 
 /**
- * Schema data version (backup + appMetadata) — Phase D (LOG #057): 2.
+ * Schema data version (backup + appMetadata) — Phase E (LOG #058): 3.
  * Backup từ bản mới hơn bị chặn restore về bản cũ; backup cũ restore
  * lên bản mới được (bảng mới rỗng, restore chỉ thay bảng có trong file).
  */
-export const CURRENT_SCHEMA_VERSION = 2;
+export const CURRENT_SCHEMA_VERSION = 3;
 
 export const DEFAULT_SETTINGS: Omit<AppSettings, 'id' | 'updatedAt'> = {
   language: 'vi',
@@ -104,6 +107,9 @@ export class LichVietDB extends Dexie {
   appMetadata!: Table<AppMetadata, string>;
   notebooks!: Table<Notebook, string>;
   notes!: Table<Note, string>;
+  docProfiles!: Table<DocProfile, string>;
+  docRenewals!: Table<RenewalRecord, string>;
+  docMaintenances!: Table<MaintenanceRecord, string>;
 
   constructor() {
     super('lich-viet-pro');
@@ -144,6 +150,12 @@ export class LichVietDB extends Dexie {
     this.version(4).stores({
       notebooks: 'id, sortOrder, deleted, updatedAt',
       notes: 'id, notebookId, state, pinned, favorite, updatedAt, trashedAt',
+    });
+    // v5 (Phase E, LOG #058): Sổ hạn giấy tờ — 3 bảng mới, không đụng bảng cũ.
+    this.version(5).stores({
+      docProfiles: 'id, group, expiresAt, archived, updatedAt',
+      docRenewals: 'id, docId, renewedAt',
+      docMaintenances: 'id, vehicleId, date',
     });
   }
 }

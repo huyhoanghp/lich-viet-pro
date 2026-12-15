@@ -17,7 +17,7 @@
 const path = require('path');
 const { chromium } = require(path.resolve('C:/Users/NGUYEN HUY HOANG/AppData/Local/npm-cache/_npx/e41f203b7505f1fb/node_modules/playwright-core'));
 
-const BASE = 'http://127.0.0.1:4173/lich-viet-pro/';
+const BASE = 'http://localhost:4173/lich-viet-pro/';
 const results = [];
 function check(id, desc, pass, detail = '') {
   results.push({ id, desc, pass });

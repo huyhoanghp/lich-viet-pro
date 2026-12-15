@@ -13,15 +13,18 @@ describe('Dexie schema v1', () => {
     await db.open();
   });
 
-  it('DB-TEST-01: mở DB v4 với đủ 24 bảng (v2 eventTemplates, v3 activityLog, v4 notebooks+notes — 8.9/8.10/Phase D)', () => {
+  it('DB-TEST-01: mở DB v5 với đủ 27 bảng (v2/v3/v4 + v5 docs — 8.9/8.10/Phase D/E)', () => {
     const tableNames = db.tables.map((t) => t.name).sort();
-    expect(db.verno).toBe(4);
-    expect(tableNames).toHaveLength(24);
+    expect(db.verno).toBe(5);
+    expect(tableNames).toHaveLength(27);
     for (const expected of [
       'activityLog',
       'appMetadata',
       'backupHistory',
       'calendarSources',
+      'docMaintenances',
+      'docProfiles',
+      'docRenewals',
       'eventCategories',
       'eventExceptions',
       'eventExternalMappings',
@@ -60,7 +63,7 @@ describe('Dexie schema v1', () => {
     expect(sources).toHaveLength(1);
     expect(sources[0]?.type).toBe('local');
 
-    expect(await getSchemaVersion()).toBe(2);
+    expect(await getSchemaVersion()).toBe(3);
   });
 
   it('DB-TEST-03: CRUD sự kiện trong events table', async () => {
@@ -113,6 +116,6 @@ describe('Dexie schema v1', () => {
 
     await db.appMetadata.delete(APP_METADATA_KEYS.schemaVersion);
     await ensureSchemaVersionMarked();
-    expect(await getSchemaVersion()).toBe(2);
+    expect(await getSchemaVersion()).toBe(3);
   });
 });

@@ -14,7 +14,7 @@
 const path = require('path');
 const { chromium } = require(path.resolve('C:/Users/NGUYEN HUY HOANG/AppData/Local/npm-cache/_npx/e41f203b7505f1fb/node_modules/playwright-core'));
 
-const BASE = 'http://127.0.0.1:4173/lich-viet-pro/';
+const BASE = 'http://localhost:4173/lich-viet-pro/';
 const results = [];
 function check(id, desc, pass, detail = '') {
   results.push({ id, desc, pass });
@@ -108,7 +108,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.locator('[data-testid="fab-doc"]').click();
   await sleep(700);
   const docTxt = await p.locator('.page, .vp-page').first().innerText();
-  check('FAB-01d', 'Chọn Giấy tờ → /docs coming soon (1.9.0)', p.url().includes('#/docs') && docTxt.includes('1.9.0'), p.url());
+  check('FAB-01d', 'Chọn Giấy tờ → /docs Sổ hạn giấy tờ thật (Phase E v1.9.0)', p.url().includes('#/docs') && (docTxt.includes('Sổ hạn giấy tờ') || docTxt.includes('giấy tờ')), p.url());
 
   // ==== EVT-ADV: tạo mới thu gọn / sửa mở sẵn ====
   await p.goto(BASE + '#/calendar', { waitUntil: 'load' });
@@ -175,14 +175,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     `title="${syncTitle}"`,
   );
 
-  // ==== SOON-01: #/docs coming soon (notebook đã THẬT từ Phase D v1.8.0 — pw-pro12) ====
+  // ==== SOON-01: #/docs giờ là trang thật Sổ hạn giấy tờ (Phase E v1.9.0 — pw-pro13) ====
   await p.goto(BASE + '#/docs', { waitUntil: 'load' });
-  await sleep(900);
+  await sleep(1200);
   const docPage = await p.locator('.page, .vp-page').first().innerText();
   check(
     'SOON-01',
-    '#/docs khai báo đúng phiên bản tương lai (notebook v1.8.0 đã thật)',
-    docPage.includes('1.9.0'),
+    '#/docs: Sổ hạn giấy tờ thật (Phase E v1.9.0)',
+    docPage.includes('Sổ hạn giấy tờ') || docPage.includes('giấy tờ'),
   );
 
   check('ERR-01', 'Không pageerror trong toàn bộ Phase C flow', pageErrors.length === 0, pageErrors.join('; ').slice(0, 100));
