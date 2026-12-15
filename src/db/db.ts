@@ -15,6 +15,8 @@ import {
   type GoogleSyncState,
   type LunarRule,
   type NotificationHistory,
+  type Notebook,
+  type Note,
   type ReminderJob,
   type ReminderRule,
   type SyncConflict,
@@ -25,7 +27,12 @@ import {
   type ActivityEntry,
 } from './types';
 
-export const CURRENT_SCHEMA_VERSION = 1;
+/**
+ * Schema data version (backup + appMetadata) — Phase D (LOG #057): 2.
+ * Backup từ bản mới hơn bị chặn restore về bản cũ; backup cũ restore
+ * lên bản mới được (bảng mới rỗng, restore chỉ thay bảng có trong file).
+ */
+export const CURRENT_SCHEMA_VERSION = 2;
 
 export const DEFAULT_SETTINGS: Omit<AppSettings, 'id' | 'updatedAt'> = {
   language: 'vi',
@@ -95,6 +102,8 @@ export class LichVietDB extends Dexie {
   eventTemplates!: Table<EventTemplate, string>;
   activityLog!: Table<ActivityEntry, string>;
   appMetadata!: Table<AppMetadata, string>;
+  notebooks!: Table<Notebook, string>;
+  notes!: Table<Note, string>;
 
   constructor() {
     super('lich-viet-pro');
@@ -129,6 +138,12 @@ export class LichVietDB extends Dexie {
     // v3 (8.10): lịch sử thao tác + hoàn tác
     this.version(3).stores({
       activityLog: 'id, createdAt, undoneAt',
+    });
+    // v4 (Phase D, LOG #057): Notebook — 2 bảng mới, không đụng bảng cũ.
+    // Backup/restore tự phủ (createBackup quét database.tables).
+    this.version(4).stores({
+      notebooks: 'id, sortOrder, deleted, updatedAt',
+      notes: 'id, notebookId, state, pinned, favorite, updatedAt, trashedAt',
     });
   }
 }
@@ -177,6 +192,31 @@ export async function ensureSchemaVersionMarked(): Promise<void> {
       value: CURRENT_SCHEMA_VERSION,
     });
   }
+}
+
+/** Id sổ ghi chép mặc định — cố định (seed lazily, thiết bị cũ không có). */
+export const DEFAULT_NOTEBOOK_ID = 'nb-default';
+
+/**
+ * Sổ mặc định "Ghi chú" — id cố định cho RT (pattern seed categories 9A).
+ * Gọi lazily khi mở Notebook / tạo ghi chú nhanh (populate chỉ chạy lần đầu).
+ */
+export async function ensureDefaultNotebook(): Promise<Notebook> {
+  const existing = await db.notebooks.get(DEFAULT_NOTEBOOK_ID);
+  if (existing && !existing.deleted) return existing;
+  const now = new Date().toISOString();
+  const row: Notebook = {
+    id: DEFAULT_NOTEBOOK_ID,
+    title: 'Ghi chú',
+    emoji: '📝',
+    sortOrder: 0,
+    system: true,
+    deleted: false,
+    createdAt: existing?.createdAt ?? now,
+    updatedAt: now,
+  };
+  await db.notebooks.put(row);
+  return row;
 }
 
 export async function getSchemaVersion(): Promise<number> {

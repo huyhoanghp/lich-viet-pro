@@ -132,6 +132,12 @@ function check(id, ok, detail = '') {
   const lightBtn = page.locator('.bottom-nav a[href$="settings"]');
   await lightBtn.click();
   await page.waitForTimeout(400);
+  // Phase D: Backup-Restore card ở tab Nâng cao — set-adv trước khi export (bấm 2 lần an toàn)
+  const advSeg = page.locator('[data-testid="set-adv"]');
+  if (await advSeg.isVisible().catch(() => false)) {
+    await advSeg.click();
+    await page.waitForTimeout(400);
+  }
   const sysBtn = page.locator('.settings-card .seg-item', { hasText: /Hệ thống|System/ }).first();
   if (await sysBtn.isVisible().catch(() => false)) {
     await sysBtn.click();

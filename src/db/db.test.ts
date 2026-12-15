@@ -13,10 +13,10 @@ describe('Dexie schema v1', () => {
     await db.open();
   });
 
-  it('DB-TEST-01: mở DB v3 với đủ 22 bảng (v2 eventTemplates, v3 activityLog — 8.9/8.10)', () => {
+  it('DB-TEST-01: mở DB v4 với đủ 24 bảng (v2 eventTemplates, v3 activityLog, v4 notebooks+notes — 8.9/8.10/Phase D)', () => {
     const tableNames = db.tables.map((t) => t.name).sort();
-    expect(db.verno).toBe(3);
-    expect(tableNames).toHaveLength(22);
+    expect(db.verno).toBe(4);
+    expect(tableNames).toHaveLength(24);
     for (const expected of [
       'activityLog',
       'appMetadata',
@@ -32,6 +32,8 @@ describe('Dexie schema v1', () => {
       'googleAccounts',
       'googleSyncStates',
       'lunarRules',
+      'notebooks',
+      'notes',
       'notificationHistory',
       'reminderJobs',
       'reminderRules',
@@ -58,7 +60,7 @@ describe('Dexie schema v1', () => {
     expect(sources).toHaveLength(1);
     expect(sources[0]?.type).toBe('local');
 
-    expect(await getSchemaVersion()).toBe(1);
+    expect(await getSchemaVersion()).toBe(2);
   });
 
   it('DB-TEST-03: CRUD sự kiện trong events table', async () => {
@@ -111,6 +113,6 @@ describe('Dexie schema v1', () => {
 
     await db.appMetadata.delete(APP_METADATA_KEYS.schemaVersion);
     await ensureSchemaVersionMarked();
-    expect(await getSchemaVersion()).toBe(1);
+    expect(await getSchemaVersion()).toBe(2);
   });
 });

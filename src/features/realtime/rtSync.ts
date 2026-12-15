@@ -22,11 +22,28 @@
  */
 
 import { db } from '../../db/db';
-import type { AppSettings, CalendarEvent, EventCategory, EventException, EventSeries, Task } from '../../db/types';
+import type {
+  AppSettings,
+  CalendarEvent,
+  EventCategory,
+  EventException,
+  EventSeries,
+  Note,
+  Notebook,
+  Task,
+} from '../../db/types';
 import { getCloudAccount } from '../cloud/cloudAuth';
 import { getFirebaseRuntime } from '../cloud/firebase';
 
-export type RtTable = 'events' | 'series' | 'exceptions' | 'tasks' | 'categories' | 'settings';
+export type RtTable =
+  | 'events'
+  | 'series'
+  | 'exceptions'
+  | 'tasks'
+  | 'categories'
+  | 'settings'
+  | 'notebooks'
+  | 'notes';
 export const RT_SETTINGS_ID = 'app';
 
 /**
@@ -153,7 +170,7 @@ export async function rtRecordDeleted(table: Exclude<RtTable, 'settings'>, id: s
 }
 
 async function pushTableRecords(
-  table: 'events' | 'series' | 'exceptions' | 'tasks' | 'categories',
+  table: 'events' | 'series' | 'exceptions' | 'tasks' | 'categories' | 'notebooks' | 'notes',
 ): Promise<void> {
   const account = await getCloudAccount();
   if (!account) return;
@@ -162,13 +179,15 @@ async function pushTableRecords(
 
   const getRecords: Record<
     typeof table,
-    () => Promise<Array<CalendarEvent | EventSeries | EventException | Task | EventCategory>>
+    () => Promise<Array<CalendarEvent | EventSeries | EventException | Task | EventCategory | Notebook | Note>>
   > = {
     events: () => db.events.toArray(),
     series: () => db.eventSeries.toArray(),
     exceptions: () => db.eventExceptions.toArray(),
     tasks: () => db.tasks.toArray(),
     categories: () => db.eventCategories.toArray(),
+    notebooks: () => db.notebooks.toArray(),
+    notes: () => db.notes.toArray(),
   };
   const records = await getRecords[table]();
   const dirty = records.filter((r) => {
@@ -215,6 +234,8 @@ export async function pushNow(): Promise<void> {
     await pushTableRecords('exceptions');
     await pushTableRecords('tasks');
     await pushTableRecords('categories');
+    await pushTableRecords('notebooks');
+    await pushTableRecords('notes');
     await pushSettings();
     if (status.state === 'error' || status.state === 'connecting') setStatus({ state: 'on', error: null });
   } catch (err) {
@@ -255,6 +276,14 @@ async function applyRecord(table: RtTable, id: string, d: RtDoc): Promise<void> 
       if (d.d === 1) await db.eventCategories.delete(id);
       else await db.eventCategories.put(d.p as EventCategory);
       return;
+    case 'notebooks':
+      if (d.d === 1) await db.notebooks.delete(id);
+      else await db.notebooks.put(d.p as Notebook);
+      return;
+    case 'notes':
+      if (d.d === 1) await db.notes.delete(id);
+      else await db.notes.put(d.p as Note);
+      return;
     case 'settings': {
       const remote = d.p as AppSettings;
       const local = await db.settings.get('app');
@@ -285,7 +314,15 @@ async function openListeners(uid: string): Promise<void> {
   const { firestore } = await getFirebaseRuntime();
   const { collection, doc, onSnapshot } = await import('firebase/firestore');
 
-  const tables: Array<Exclude<RtTable, 'settings'>> = ['events', 'series', 'exceptions', 'tasks', 'categories'];
+  const tables: Array<Exclude<RtTable, 'settings'>> = [
+    'events',
+    'series',
+    'exceptions',
+    'tasks',
+    'categories',
+    'notebooks',
+    'notes',
+  ];
   for (const table of tables) {
     const colRef = collection(firestore as never, 'users', uid, rtCollectionName(table));
     const unsub = onSnapshot(colRef as never, (snap) => {

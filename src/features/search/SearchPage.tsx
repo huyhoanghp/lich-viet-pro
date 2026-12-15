@@ -1,14 +1,16 @@
 /**
- * SearchPage — tìm kiếm toàn cục sự kiện + việc (10#6, LOG #050).
- * Quét db.events + db.tasks theo từ khóa (title/notes/location), không
- * phân biệt hoa/thường. Kết quả sự kiện → nhảy Lịch ngày đó (jumpDate),
- * việc → tab Việc. Route #/search ngoài pager (nút 🔍 trên Dashboard).
+ * SearchPage — tìm kiếm toàn cục sự kiện + việc + ghi chú (10#6 LOG #050;
+ * mở rộng Notebook Phase D LOG #057). Quét db.events + db.tasks + db.notes
+ * theo từ khóa (title/notes/location/tags), không phân biệt hoa/thường.
+ * Kết quả sự kiện → nhảy Lịch ngày đó (jumpDate), việc → tab Việc,
+ * ghi chú → mở editor Notebook (?edit=<id>).
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { db } from '../../db/db';
 import { useI18n } from '../../i18n';
-import type { CalendarEvent, Task } from '../../db/types';
+import type { CalendarEvent, Note, Task } from '../../db/types';
+import { titleOfNote, bodySnippet } from '../notebook/noteService';
 
 export function SearchPage(): React.JSX.Element {
   const { t, language } = useI18n();
@@ -16,14 +18,17 @@ export function SearchPage(): React.JSX.Element {
   const [q, setQ] = useState('');
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [notes, setNotes] = useState<Note[]>([]);
 
   // nạp dữ liệu thô một lần (DB cục bộ) — lọc theo query client-side
   useEffect(() => {
     void (async () => {
       const evs = await db.events.filter((e) => !e.deleted).toArray();
       const tsks = await db.tasks.toArray();
+      const nts = await db.notes.toArray();
       setEvents(evs.sort((a, b) => (a.start < b.start ? -1 : 1)));
       setTasks(tsks);
+      setNotes(nts);
     })();
   }, []);
 
@@ -43,6 +48,14 @@ export function SearchPage(): React.JSX.Element {
       .filter((task) => `${task.title}\n${task.notes ?? ''}`.toLowerCase().includes(query))
       .slice(0, 20);
   }, [tasks, query]);
+
+  const noteHits = useMemo(() => {
+    if (!query) return [];
+    return notes
+      .filter((n) => n.state !== 'trashed')
+      .filter((n) => `${n.title}\n${n.body}\n${n.tags.join(' ')}`.toLowerCase().includes(query))
+      .slice(0, 20);
+  }, [notes, query]);
 
   const fmtDay = (iso: string): string => {
     const locale = language === 'vi' ? 'vi-VN' : 'en-US';
@@ -73,7 +86,7 @@ export function SearchPage(): React.JSX.Element {
         />
       </div>
 
-      {query && evHits.length === 0 && taskHits.length === 0 && (
+      {query && evHits.length === 0 && taskHits.length === 0 && noteHits.length === 0 && (
         <div className="search-empty muted">{t('search.noResults')}</div>
       )}
 
@@ -113,6 +126,28 @@ export function SearchPage(): React.JSX.Element {
                 <span className="search-hit-main">
                   <span className="search-hit-title">{task.title}</span>
                   {task.dueAt && <span className="search-hit-sub">{fmtDay(task.dueAt)}</span>}
+                </span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+
+      {noteHits.length > 0 && (
+        <>
+          <div className="section-label">{t('search.notes', { n: noteHits.length })}</div>
+          <div className="card search-card" data-testid="search-notes">
+            {noteHits.map((n) => (
+              <button
+                key={n.id}
+                type="button"
+                className="search-hit"
+                onClick={() => navigate(`/notebook?edit=${n.id}`)}
+              >
+                <span className="event-bar" style={{ background: '#7C3AED' }} />
+                <span className="search-hit-main">
+                  <span className="search-hit-title">{titleOfNote(n)}</span>
+                  <span className="search-hit-sub">{bodySnippet(n.body, 80)}</span>
                 </span>
               </button>
             ))}

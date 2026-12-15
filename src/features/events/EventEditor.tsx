@@ -11,6 +11,7 @@ import {
   type EventInput,
 } from './eventService';
 import { deleteTemplate, listTemplates } from './eventTemplates';
+import { nextEndAfterStartChange } from './editorTime';
 import { parseLunarRule, expandLunarRule } from '../../engines/recurrence/lunar';
 import { parseSolarRule, type SolarRule } from '../../engines/recurrence/solar';
 import { solar2Lunar } from '../../engines/lunar';
@@ -871,7 +872,12 @@ export function EventEditor({ open, initialDate, initialSlot, editing, onClose }
                   className="input"
                   type="time"
                   value={form.startTime}
-                  onChange={(e) => patch({ startTime: e.target.value })}
+                  onChange={(e) => {
+                    const nextStart = e.target.value;
+                    // LOG #057: đổi start qua end → giữ thời lượng (chặn end < start)
+                    const nextEnd = nextEndAfterStartChange(form.startTime, form.endTime, nextStart);
+                    patch({ startTime: nextStart, endTime: nextEnd });
+                  }}
                   aria-label={t('event.startTime')}
                 />
                 <input

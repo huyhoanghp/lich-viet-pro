@@ -11,6 +11,7 @@ import { SettingsPage } from '../features/settings/SettingsPage';
 import { ToolsPage } from '../features/tools/ToolsPage';
 import { SearchPage } from '../features/search/SearchPage';
 import { SyncCenterPage } from '../features/sync/SyncCenterPage';
+import { NotebookPage } from '../features/notebook/NotebookPage';
 import { ComingSoonPage } from '../features/notebook/ComingSoonPage';
 
 /**
@@ -35,9 +36,9 @@ export function AppRouter(): React.JSX.Element {
             <Route path="/agenda" element={<AgendaPage />} />
             <Route path="/tools" element={<ToolsPage />} />
             <Route path="/settings" element={<SettingsPage />} />
-            {/* Phase C (LOG #056): Trung tâm đồng bộ + trang khai báo Notebook/Sổ hạn */}
+            {/* Phase C (LOG #056): Trung tâm đồng bộ; Phase D (LOG #057): Notebook thật */}
             <Route path="/sync" element={<SyncCenterPage />} />
-            <Route path="/notebook" element={<ComingSoonPage which="notebook" />} />
+            <Route path="/notebook" element={<NotebookPage />} />
             <Route path="/docs" element={<ComingSoonPage which="docs" />} />
             <Route path="*" element={<DashboardPage />} />
           </Route>

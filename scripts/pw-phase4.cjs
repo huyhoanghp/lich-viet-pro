@@ -114,8 +114,10 @@ async function main() {
 
   await gotoApp();
 
-  // Vào Cài đặt
+  // Vào Cài đặt (Phase D: card Google ở tab Nâng cao — set-adv trước)
   await navTo('/settings');
+  await page.click('[data-testid="set-adv"]');
+  await page.waitForTimeout(400);
 
   // E2E-01: Client ID nằm trong "Nâng cao" (LOG #039-1) — mở ra trước
   const advToggle = page.locator('.google-advanced-toggle');
@@ -165,6 +167,8 @@ async function main() {
 
   // E2E-05: Đồng bộ ngay lần nữa → không POST thêm (idempotent)
   await navTo('/settings');
+  await page.click('[data-testid="set-adv"]'); // secTab giữ từ lần trước nhưng set lại an toàn (pager state)
+  await page.waitForTimeout(400);
   await page.click('.google-actions button.primary'); // Đồng bộ ngay
   await page.waitForTimeout(1200);
   const posts = await page.evaluate(() => (window.__p4posts || []).length);

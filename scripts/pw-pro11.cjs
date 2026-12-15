@@ -60,11 +60,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   for (const id of ids) if ((await p.locator(`[data-testid="${id}"]`).count()) >= 1) found++;
   check('DASH-01', 'Dashboard: 7 khối/entry Phase C hiển thị', found === ids.length, `found=${found}/${ids.length}`);
 
-  // ==== DASH-02: FAB menu → tạo sự kiện +1h30 → hero next-event ====
+  // ==== DASH-02: FAB menu → tạo sự kiện +1h30 (+30') → hero next-event ====
+  // B-5 lặp #4: fill CẢ start lẫn end — end mặc định 09-10h có thể lọt quá khứ tùy giờ chạy.
   const nowD = new Date();
   const startH = new Date(nowD.getTime() + 90 * 60 * 1000);
-  const hh = `${startH.getHours()}`.padStart(2, '0');
-  const mm = startH.getMinutes() < 30 ? '00' : '30';
+  const endH = new Date(startH.getTime() + 30 * 60 * 1000);
+  const snap = (d) => `${`${d.getHours()}`.padStart(2, '0')}:${d.getMinutes() < 30 ? '00' : '30'}`;
+  const hhmm = snap(startH);
+  const hhmmEnd = snap(endH);
+  if (hhmmEnd <= hhmm) hhmmEnd = `${`${(startH.getHours() + 1) % 24}`.padStart(2, '0')}:00`;
   await p.locator('.vp-active .fab').click();
   await sleep(400);
   await p.locator('[data-testid="fab-event"]').click();
@@ -73,12 +77,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // mở phần nâng cao để chỉnh giờ (giờ nằm trong adv-body)
   await p.locator('[data-testid="adv-toggle"]').click();
   await sleep(300);
-  await p.locator('.sheet input[type="time"]').first().fill(`${hh}:${mm}`);
+  await p.locator('.sheet input[type="time"]').first().fill(hhmm);
+  await p.locator('.sheet input[type="time"]').nth(1).fill(hhmmEnd);
   await p.locator('.sheet-actions .btn.primary').click();
   await sleep(900);
   const nextVisible = await p.locator('[data-testid="next-event"]').isVisible().catch(() => false);
   const nextTxt = nextVisible ? await p.locator('[data-testid="next-event"]').innerText() : '';
-  check('DASH-02', `Hero "tiếp theo" hiện sự kiện vừa tạo (${hh}:${mm})`, nextVisible && nextTxt.includes('PRO11 Kế tiếp'), nextTxt.split('\n')[0] ?? 'none');
+  check('DASH-02', `Hero "tiếp theo" hiện sự kiện vừa tạo (${hhmm})`, nextVisible && nextTxt.includes('PRO11 Kế tiếp'), nextTxt.split('\n')[0] ?? 'none');
 
   // ==== FAB-01: menu 4 loại + điều hướng ====
   await p.locator('.vp-active .fab').click();
@@ -95,7 +100,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.locator('[data-testid="fab-note"]').click();
   await sleep(700);
   const nbTxt = await p.locator('.page, .vp-page').first().innerText();
-  check('FAB-01c', 'Chọn Ghi chú → /notebook coming soon (1.8.0)', p.url().includes('#/notebook') && nbTxt.includes('1.8.0'), p.url());
+  check('FAB-01c', 'Chọn Ghi chú → /notebook (trang thật từ Phase D)', p.url().includes('#/notebook') && nbTxt.includes('Sổ ghi chép'), p.url());
   await p.goto(BASE + '#/', { waitUntil: 'load' });
   await sleep(1000);
   await p.locator('.vp-active .fab').click();
@@ -170,17 +175,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     `title="${syncTitle}"`,
   );
 
-  // ==== SOON-01: coming soon ====
-  await p.goto(BASE + '#/notebook', { waitUntil: 'load' });
-  await sleep(900);
-  const nbPage = await p.locator('.page, .vp-page').first().innerText();
+  // ==== SOON-01: #/docs coming soon (notebook đã THẬT từ Phase D v1.8.0 — pw-pro12) ====
   await p.goto(BASE + '#/docs', { waitUntil: 'load' });
   await sleep(900);
   const docPage = await p.locator('.page, .vp-page').first().innerText();
   check(
     'SOON-01',
-    '#/notebook + #/docs khai báo đúng phiên bản tương lai',
-    nbPage.includes('1.8.0') && docPage.includes('1.9.0'),
+    '#/docs khai báo đúng phiên bản tương lai (notebook v1.8.0 đã thật)',
+    docPage.includes('1.9.0'),
   );
 
   check('ERR-01', 'Không pageerror trong toàn bộ Phase C flow', pageErrors.length === 0, pageErrors.join('; ').slice(0, 100));

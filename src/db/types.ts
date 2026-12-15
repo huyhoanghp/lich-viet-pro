@@ -329,6 +329,45 @@ export interface Task {
   googleUpdatedAt?: string | null;
 }
 
+/**
+ * Phase D — Notebook (LOG #057, v1.8.0): Sổ ghi chép + ghi chú.
+ * 2 cấp: Notebook (sổ) → Note (ghi chú). Text thuần markdown-lite,
+ * không binary vào DB/backup (§6.8 — attachment MVP local-only).
+ */
+export interface Notebook {
+  id: string;
+  title: string;
+  emoji: string | null;
+  sortOrder: number;
+  /** Sổ mặc định (id cố định) — không xóa/đổi id. */
+  system: boolean;
+  /** Xóa mềm — RT lan qua put; hiển thị lọc deleted=false. */
+  deleted: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type NoteState = 'active' | 'archived' | 'trashed';
+
+export interface Note {
+  id: string;
+  /** Sổ chứa — luôn có giá trị (mặc định DEFAULT_NOTEBOOK_ID). */
+  notebookId: string;
+  /** Rỗng → hiển thị dòng đầu của body (titleOfNote). */
+  title: string;
+  /** Markdown-lite (heading/bold/italic/list/checklist/link). */
+  body: string;
+  /** Đã normalize lowercase, không '#'. */
+  tags: string[];
+  pinned: boolean;
+  favorite: boolean;
+  state: NoteState;
+  /** Thời điểm chuyển vào thùng rác (dọn 30 ngày — phase sau). */
+  trashedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface AppMetadata {
   key: string;
   value: unknown;

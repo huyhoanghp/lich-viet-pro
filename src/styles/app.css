@@ -1870,3 +1870,85 @@ html[data-theme='dark'] .cal-day.lunar-fullmoon .lunar-sub {
 .set-row.as-button { width: 100%; border-left: none; border-right: none; border-top: none; background: transparent; cursor: pointer; color: var(--text-1); }
 .set-row .v .chip { font-size: 0.68rem; }
 
+/* ===== Phase D (LOG #057): Notebook — Sổ ghi chép ===== */
+
+.nb-search { margin: 10px 12px 4px; width: calc(100% - 24px); }
+
+.nb-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 12px 0; align-items: center; }
+
+.nb-chip-wrap { display: inline-flex; align-items: center; gap: 2px; }
+
+.nb-chip-menu { display: inline-flex; gap: 2px; }
+
+.nb-chip-menu button { background: none; border: none; color: var(--text-2); font-size: 12px; padding: 2px 3px; cursor: pointer; }
+
+.nb-empty-trash { margin: 8px 12px 0; width: calc(100% - 24px); }
+
+.nb-list { margin: 10px 12px; padding: 4px 0; }
+
+.nb-empty { text-align: center; padding: 30px 16px; }
+
+.nb-empty h3 { margin: 8px 0 4px; font-size: 16px; }
+
+.nb-count { text-align: center; padding: 4px 0 12px; font-size: 12px; }
+
+.nb-card { width: 100%; text-align: left; align-items: flex-start; }
+
+.nb-card-icon { font-size: 20px; margin-right: 10px; line-height: 1.2; }
+
+.nb-card-meta { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 3px; font-size: 12px; }
+
+.nb-badge { font-size: 10px; padding: 1px 6px; }
+
+/* Editor overlay */
+.nb-overlay { position: fixed; inset: 0; background: var(--surface); z-index: 90; display: flex; flex-direction: column; }
+
+.nb-editor { display: flex; flex-direction: column; height: 100%; max-width: 720px; margin: 0 auto; width: 100%; padding-bottom: env(safe-area-inset-bottom); }
+
+.nb-editor-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: 15px; }
+
+.nb-save-state { font-size: 11px; color: var(--text-2); white-space: nowrap; }
+
+.nb-save-state[data-state='saving'] { color: #d97706; }
+
+.nb-save-state[data-state='saved'] { color: #059669; }
+
+.nb-draft { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin: 8px 12px 0; font-size: 13px; }
+
+.nb-draft-actions { display: flex; gap: 6px; }
+
+.nb-toolbar { display: flex; gap: 4px; padding: 8px 12px 0; flex-wrap: wrap; align-items: center; }
+
+.nb-toolbar button { background: var(--surface-2, rgba(127, 127, 127, 0.08)); border: 1px solid var(--border, rgba(127, 127, 127, 0.2)); border-radius: 8px; min-width: 34px; height: 32px; padding: 0 8px; font-size: 14px; cursor: pointer; color: var(--text-1); }
+
+.nb-preview-toggle { margin-left: auto; font-size: 12px; }
+
+.nb-write { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 0; }
+
+.nb-title-input { font-size: 17px; font-weight: 600; }
+
+.nb-body-input { font-family: inherit; font-size: 14px; line-height: 1.55; resize: vertical; min-height: 180px; }
+
+.nb-preview { flex: 1; overflow-y: auto; padding: 12px 16px; font-size: 14px; line-height: 1.6; min-height: 200px; }
+
+.nb-preview h2, .nb-preview h3, .nb-preview h4, .nb-preview h5, .nb-preview h6 { margin: 10px 0 4px; }
+
+.nb-preview ul { padding-left: 22px; margin: 4px 0; }
+
+.nb-preview code { background: var(--surface-2, rgba(127, 127, 127, 0.1)); border-radius: 4px; padding: 1px 4px; font-size: 13px; }
+
+.nb-check { display: flex; gap: 8px; align-items: baseline; background: none; border: none; padding: 3px 0; font-size: 14px; color: var(--text-1); cursor: pointer; text-align: left; width: 100%; }
+
+.nb-check-done { text-decoration: line-through; color: var(--text-2); }
+
+.nb-check-progress { margin-top: 10px; font-size: 12px; }
+
+.nb-tags-input { margin: 10px 12px 0; width: calc(100% - 24px); font-size: 13px; }
+
+.nb-notebook-picker { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px 0; }
+
+.nb-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px; margin-top: auto; }
+
+.nb-act { font-size: 12px; padding: 6px 10px; }
+
+.fab-solo { position: fixed; top: auto; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 40; width: 52px; height: 52px; border-radius: 50%; border: none; background: var(--primary); color: #fff; font-size: 24px; cursor: pointer; box-shadow: var(--shadow-card); }
