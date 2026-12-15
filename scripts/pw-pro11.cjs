@@ -60,15 +60,22 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   for (const id of ids) if ((await p.locator(`[data-testid="${id}"]`).count()) >= 1) found++;
   check('DASH-01', 'Dashboard: 7 khối/entry Phase C hiển thị', found === ids.length, `found=${found}/${ids.length}`);
 
-  // ==== DASH-02: FAB menu → tạo sự kiện +1h30 (+30') → hero next-event ====
-  // B-5 lặp #4: fill CẢ start lẫn end — end mặc định 09-10h có thể lọt quá khứ tùy giờ chạy.
+    // ==== DASH-02: FAB menu → tạo sự kiện (+30') → hero next-event ====
+  // B-5 lặp #4/#5: giờ chạy bất kỳ — fill CẢ start lẫn end; +90' qua nửa đêm thì dùng slot
+  // 23:30–23:59 HÔM NAY (hero hiện cả "Đang diễn ra", panel hôm nay vẫn có event cho EVT-ADV-03).
   const nowD = new Date();
-  const startH = new Date(nowD.getTime() + 90 * 60 * 1000);
-  const endH = new Date(startH.getTime() + 30 * 60 * 1000);
+  let startH = new Date(nowD.getTime() + 90 * 60 * 1000);
+  let forceLate = false;
+  if (startH.getDate() !== nowD.getDate() || startH.getMonth() !== nowD.getMonth()) {
+    startH = new Date(nowD.getFullYear(), nowD.getMonth(), nowD.getDate(), 23, 30);
+    forceLate = true;
+  }
+  const endH = forceLate
+    ? new Date(nowD.getFullYear(), nowD.getMonth(), nowD.getDate(), 23, 59)
+    : new Date(startH.getTime() + 30 * 60 * 1000);
   const snap = (d) => `${`${d.getHours()}`.padStart(2, '0')}:${d.getMinutes() < 30 ? '00' : '30'}`;
   const hhmm = snap(startH);
-  const hhmmEnd = snap(endH);
-  if (hhmmEnd <= hhmm) hhmmEnd = `${`${(startH.getHours() + 1) % 24}`.padStart(2, '0')}:00`;
+  const hhmmEnd = forceLate ? '23:59' : snap(endH);
   await p.locator('.vp-active .fab').click();
   await sleep(400);
   await p.locator('[data-testid="fab-event"]').click();

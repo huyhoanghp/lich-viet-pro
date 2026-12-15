@@ -1867,6 +1867,12 @@ html[data-theme='dark'] .cal-day.lunar-fullmoon .lunar-sub {
 .set-tabs { margin-top: 0.5rem; }
 
 /* Sync center */
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 11px 12px; font-size: 14px; font-family: inherit; color: var(--text-1); text-align: left; background: transparent; border: none; cursor: pointer; }
+
+.set-row .v { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; max-width: 60%; }
+
+.set-row .v .chip { white-space: nowrap; }
+
 .set-row.as-button { width: 100%; border-left: none; border-right: none; border-top: none; background: transparent; cursor: pointer; color: var(--text-1); }
 .set-row .v .chip { font-size: 0.68rem; }
 
@@ -1909,9 +1915,9 @@ html[data-theme='dark'] .cal-day.lunar-fullmoon .lunar-sub {
 
 .nb-save-state { font-size: 11px; color: var(--text-2); white-space: nowrap; }
 
-.nb-save-state[data-state='saving'] { color: #d97706; }
+.nb-save-state[data-state='saving'] { color: var(--warning); }
 
-.nb-save-state[data-state='saved'] { color: #059669; }
+.nb-save-state[data-state='saved'] { color: var(--success); }
 
 .nb-draft { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin: 8px 12px 0; font-size: 13px; }
 
@@ -1969,20 +1975,26 @@ html[data-theme='dark'] .cal-day.lunar-fullmoon .lunar-sub {
 
 .doc-card .search-hit-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
-.doc-maint-warning { color: #d97706; }
+.doc-maint-warning { color: var(--warning); }
 
-.doc-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 12px 8px 42px; }
+.doc-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 12px 8px 12px; }
 
 .doc-act { font-size: 11px; padding: 5px 8px; }
 
-.chip.danger { background: rgba(220, 38, 38, 0.14); color: #dc2626; }
+.chip.danger { background: var(--danger-soft); color: var(--danger); }
 
-.chip.warn { background: rgba(217, 119, 6, 0.14); color: #d97706; }
+.chip.warn { background: var(--warning-soft); color: var(--warning); }
 
-.chip.info { background: rgba(37, 99, 235, 0.12); color: #2563eb; }
+.chip.info { background: var(--primary-soft); color: var(--primary); }
+
+.chip.ok { background: var(--success-soft); color: var(--success); }
 
 /* Editor form 2 cột */
-.doc-form-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.doc-form-2col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+
+.doc-form-2col > div { min-width: 0; }
+
+.doc-form-2col .input { width: 100%; min-width: 0; }
 
 .doc-form-2col .field-caption, .doc-reminders .field-caption, .doc-vehicle .field-caption, .doc-history .field-caption {
   display: block; margin: 8px 0 4px; font-size: 12px; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.03em;
