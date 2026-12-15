@@ -268,6 +268,7 @@ export function DocEditor({
           </div>
         </header>
 
+        <div className="nb-editor-body">
         <div className="nb-write">
           <label className="field-caption">{t('doc.titleField')}</label>
           <input
@@ -445,6 +446,7 @@ export function DocEditor({
             {doc?.renewing && statusChip('doc.status.renewing', 'info')}
           </div>
         )}
+        </div>
       </div>
     </div>
   );

@@ -220,6 +220,39 @@ const isoToday = () => isoIn(0);
   await p.locator('[data-testid="doc-editor-close"]').click();
   await sleep(500);
 
+  // ==== DOC-E2E-13: editor dài phải CUỘN được — mọi trường với tới được (fix ND feedback) ====
+  await p.goto(BASE + '#/docs', { waitUntil: 'load' });
+  await sleep(1000);
+  await p.locator('[data-testid="doc-fab"]').click();
+  await sleep(700);
+  const scrollProbe = await p.evaluate(() => {
+    const el = document.querySelector('.nb-editor-body');
+    if (!el) return null;
+    return { h: el.clientHeight, sh: el.scrollHeight, overflowY: getComputedStyle(el).overflowY };
+  });
+  // form mới (cá nhân) gọn — cuộn đáy → notes nằm trọn viewport (fit hoặc cuộn đều OK)
+  await p.evaluate(() => { const el = document.querySelector('.nb-editor-body'); el.scrollTop = el.scrollHeight; });
+  await sleep(400);
+  const notesBox = await p.locator('[data-testid="doc-notes-input"]').boundingBox();
+  const vpH = 844;
+  const notesVisible = notesBox !== null && notesBox.y >= 0 && notesBox.y + notesBox.height <= vpH;
+  // chọn nhóm xe → vehicle fields xuất hiện dưới cùng → nội dung TRÀN → container CUỘN được
+  await p.locator('[data-testid="doc-group-vehicle"]').click();
+  await sleep(400);
+  const overflowProbe = await p.evaluate(() => {
+    const el = document.querySelector('.nb-editor-body');
+    return { h: el.clientHeight, sh: el.scrollHeight };
+  });
+  const scrollable = scrollProbe !== null && scrollProbe.overflowY === 'auto' && overflowProbe.sh > overflowProbe.h;
+  await p.evaluate(() => { const el = document.querySelector('.nb-editor-body'); el.scrollTop = el.scrollHeight; });
+  await sleep(400);
+  const plateBox = await p.locator('[data-testid="doc-plate-input"]').boundingBox();
+  const kmBox = await p.locator('[data-testid="doc-km-input"]').boundingBox();
+  const vehVisible = plateBox !== null && kmBox !== null && plateBox.y + plateBox.height <= vpH && kmBox.y + kmBox.height <= vpH;
+  check('DOC-E2E-13', 'Editor dài cuộn được: notes vừa màn hình + vehicle fields với tới được khi cuộn đáy', scrollable && notesVisible && vehVisible, JSON.stringify({ scrollProbe, overflowProbe }));
+  await p.locator('[data-testid="doc-editor-close"]').click();
+  await sleep(500);
+
   // ==== DOC-E2E-12: archive + pageerror ====
   await p.goto(BASE + '#/docs', { waitUntil: 'load' });
   await sleep(1000);

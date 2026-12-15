@@ -1991,3 +1991,7 @@ html[data-theme='dark'] .cal-day.lunar-fullmoon .lunar-sub {
 .doc-reminders, .doc-vehicle, .doc-history { padding: 4px 12px 0; }
 
 .doc-history .search-hit-sub { padding: 2px 0; }
+
+/* ---- Phase E fix LOG #058 (ND feedback): editor hồ sơ dài — scroll container ---- */
+.nb-editor-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 8px; padding-bottom: 24px; }
+.nb-editor-body .nb-body-input { min-height: 96px; }
