@@ -2007,3 +2007,51 @@ html[data-theme='dark'] .cal-day.lunar-fullmoon .lunar-sub {
 /* ---- Phase E fix LOG #058 (ND feedback): editor hồ sơ dài — scroll container ---- */
 .nb-editor-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 8px; padding-bottom: 24px; }
 .nb-editor-body .nb-body-input { min-height: 96px; }
+
+/* ===== Phase F (LOG #059): Smart Planner ===== */
+
+.planner-input-card { margin: 10px 12px; }
+
+.planner-input { width: 100%; resize: vertical; min-height: 84px; font-size: 15px; }
+
+.planner-input-actions { display: flex; gap: 8px; margin-top: 10px; }
+
+.planner-input-actions .btn { flex: 1; }
+
+.planner-horizon { font-size: 12px; padding: 4px 0 0; }
+
+.planner-options { display: grid; gap: 8px; margin: 8px 12px; }
+
+.planner-option { text-align: left; cursor: pointer; border: 2px solid var(--border); }
+
+.planner-option.active { border-color: var(--primary); background: var(--primary-soft); }
+
+.planner-option-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 600; }
+
+.planner-why { font-size: 12.5px; margin-top: 4px; }
+
+.planner-chip-item { font-size: 12px; }
+
+.planner-block { border-bottom: 1px solid var(--border, rgba(127, 127, 127, 0.15)); }
+
+.planner-block:last-child { border-bottom: none; }
+
+.planner-block-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+
+.planner-block-title { font-weight: 500; }
+
+.planner-unsched-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; }
+
+.planner-apply-row { display: flex; gap: 8px; margin: 12px; }
+
+.planner-apply-row .btn { flex: 1; }
+
+.planner-removed-note { margin: 0 12px 8px; font-size: 12px; text-align: center; }
+
+.planner-transparency { margin: 16px 12px 24px; font-size: 12px; text-align: center; }
+
+.planner-done { margin: 16px 12px; text-align: center; padding: 20px 12px; }
+
+.planner-done-actions { display: flex; gap: 8px; margin-top: 12px; }
+
+.planner-done-actions .btn { flex: 1; }

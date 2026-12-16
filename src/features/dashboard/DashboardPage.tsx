@@ -324,6 +324,9 @@ export function DashboardPage(): React.JSX.Element {
             <button type="button" className="qa" onClick={() => navigate('/docs')}>
               <span className="ic">🪪</span>{t('fab.doc')}
             </button>
+            <button type="button" className="qa" onClick={() => navigate('/planner')}>
+              <span className="ic">🤖</span>{t('planner.short')}
+            </button>
           </div>
         </>
       )}
