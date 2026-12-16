@@ -59,12 +59,12 @@ const MONTHS_VI = ['một', 'hai', 'ba', 'tư', 'năm', 'sáu', 'bảy', 'tám',
  * "ngày N tháng M (năm Y)" → hôm nay/mai/mốt.
  */
 export function dateOf(text: string, today: Date): string | null {
-  let m = text.match(/\b(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})\b/);
+  let m = text.match(/\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})\b/);
   if (m) {
     const d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
     return Number.isNaN(d.getTime()) ? null : isoOf(d);
   }
-  m = text.match(/\b(\d{1,2})[/\-.](\d{1,2})\b(?!\s*[/\-.]\s*\d)/);
+  m = text.match(/\b(\d{1,2})[-/.](\d{1,2})\b(?!\s*[-/.]\s*\d)/);
   if (m) {
     const dd = Number(m[1]);
     const mm = Number(m[2]) - 1;
@@ -121,7 +121,7 @@ export function timeOf(text: string): number | null {
 /* ---------- Địa điểm ---------- */
 
 export function locationOf(text: string): string | null {
-  const m = text.match(/(?:tại|địa điểm\s*[:\-]|nơi\s*[:\-])\s*([^.,;\n]{3,60})/i);
+  const m = text.match(/(?:tại|địa điểm\s*[:-]|nơi\s*[:-])\s*([^.,;\n]{3,60})/i);
   if (!m) return null;
   return m[1].replace(/\s{2,}/g, ' ').trim() || null;
 }
