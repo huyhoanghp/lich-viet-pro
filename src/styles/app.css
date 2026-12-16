@@ -2055,3 +2055,23 @@ html[data-theme='dark'] .cal-day.lunar-fullmoon .lunar-sub {
 .planner-done-actions { display: flex; gap: 8px; margin-top: 12px; }
 
 .planner-done-actions .btn { flex: 1; }
+
+/* ===== Phase G (LOG #060): Smart Capture ===== */
+
+.capture-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+
+.capture-ocr-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+
+.capture-error { margin-top: 8px; }
+
+.capture-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+
+.capture-kinds { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+
+.capture-form { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+
+.capture-form .input { width: 100%; }
+
+.capture-body { min-height: 120px; }
+
+.capture-origin { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13.5px; }
