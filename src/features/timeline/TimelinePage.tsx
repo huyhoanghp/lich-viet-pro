@@ -169,9 +169,10 @@ export function TimelineBody(): React.JSX.Element {
                 <button
                   key={k}
                   type="button"
-                  className={`chip ${form.kind === k ? 'brand' : ''}`}
+                  className={`chip ${form.kind === k ? 'active' : ''}`}
+                  aria-pressed={form.kind === k}
                   data-testid={`timeline-kind-${k}`}
-                  onClick={() => setForm({ ...form, kind: k, icon: '' })}
+                  onClick={() => setForm({ ...form, kind: k })}
                 >
                   {KIND_ICONS[k]} {t(`timeline.kind.${k}` as TranslationKey)}
                 </button>
@@ -180,7 +181,8 @@ export function TimelineBody(): React.JSX.Element {
             <div className="tl-cal-row">
               <button
                 type="button"
-                className={`chip ${form.calendarKind === 'solar' ? 'brand' : ''}`}
+                className={`chip ${form.calendarKind === 'solar' ? 'active' : ''}`}
+                aria-pressed={form.calendarKind === 'solar'}
                 data-testid="timeline-cal-solar"
                 onClick={() => setForm({ ...form, calendarKind: 'solar' })}
               >
@@ -188,7 +190,8 @@ export function TimelineBody(): React.JSX.Element {
               </button>
               <button
                 type="button"
-                className={`chip ${form.calendarKind === 'lunar' ? 'brand' : ''}`}
+                className={`chip ${form.calendarKind === 'lunar' ? 'active' : ''}`}
+                aria-pressed={form.calendarKind === 'lunar'}
                 data-testid="timeline-cal-lunar"
                 onClick={() => setForm({ ...form, calendarKind: 'lunar' })}
               >
@@ -239,7 +242,8 @@ export function TimelineBody(): React.JSX.Element {
                 <button
                   key={ic}
                   type="button"
-                  className={`chip ${form.icon === ic ? 'brand' : ''}`}
+                  className={`chip ${form.icon === ic ? 'active' : ''}`}
+                  aria-pressed={form.icon === ic}
                   data-testid={`timeline-icon-${ic}`}
                   onClick={() => setForm({ ...form, icon: ic })}
                 >
@@ -259,7 +263,8 @@ export function TimelineBody(): React.JSX.Element {
                 <button
                   key={d}
                   type="button"
-                  className={`chip ${form.remindDaysBefore === d ? 'brand' : ''}`}
+                  className={`chip ${form.remindDaysBefore === d ? 'active' : ''}`}
+                  aria-pressed={form.remindDaysBefore === d}
                   data-testid={`timeline-remind-${d}`}
                   onClick={() => setForm({ ...form, remindDaysBefore: d })}
                 >
