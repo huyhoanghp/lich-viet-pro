@@ -456,7 +456,7 @@ export function SettingsPage(): React.JSX.Element {
       {/* Phase C (LOG #056) §4.2: tùy chỉnh khối Trang chủ */}
       <div className="section-label">{t('settings.group.home')}</div>
       <div className="card settings-card" data-testid="home-blocks">
-        {(
+        {        (
           [
             ['overview', 'settings.home.overview'],
             ['next', 'settings.home.next'],
@@ -464,8 +464,10 @@ export function SettingsPage(): React.JSX.Element {
             ['tasks', 'settings.home.tasks'],
             ['upcoming', 'settings.home.upcoming'],
             ['docs', 'settings.home.docs'],
+            ['milestones', 'settings.home.milestones'],
             ['quick', 'settings.home.quick'],
             ['productivity', 'settings.home.productivity'],
+            ['tietkhi', 'settings.home.tietkhi'],
           ] as Array<[string, TranslationKey]>
         ).map(([id, key]) => {
           const on = !(settings.dashboardHidden ?? []).includes(id);

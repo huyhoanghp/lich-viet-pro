@@ -56,7 +56,7 @@ async function idbEvents(p) {
     }
     await p.goto(BASE + '#/tools', { waitUntil: 'load' });
     await sleep(1200);
-    await p.locator('.seg.cal-switch .seg-item', { hasText: 'Lịch rảnh' }).click();
+    await p.locator('.seg.tools-tabs .seg-item', { hasText: 'Lịch rảnh' }).click();
     await sleep(600);
     const slots = await p.locator('[data-testid="freeslot-list"] .fs-slot').count();
     const firstRange = await p.locator('[data-testid="freeslot-list"] .fs-range').first().textContent();

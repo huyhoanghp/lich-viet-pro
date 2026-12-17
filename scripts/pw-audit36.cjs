@@ -69,7 +69,7 @@ const { chromium } = require('C:/Users/NGUYEN HUY HOANG/AppData/Local/npm-cache/
   const ovTools = await page.evaluate(() => ({
     sw: document.scrollingElement.scrollWidth,
     cw: document.scrollingElement.clientWidth,
-    segW: document.querySelector('.seg.cal-switch')?.getBoundingClientRect().width ?? 0,
+    segW: (document.querySelector('.seg.tools-tabs') ?? document.querySelector('.seg.cal-switch'))?.getBoundingClientRect().width ?? 0,
   }));
   check('AUD-03 tools no h-overflow (huge)', ovTools.sw <= ovTools.cw, `sw=${ovTools.sw} cw=${ovTools.cw} seg=${Math.round(ovTools.segW)}`);
   await page.screenshot({ path: 'C:/Users/NGUYEN~1/AppData/Local/Temp/codev/audit-dark-tools-huge.png' });

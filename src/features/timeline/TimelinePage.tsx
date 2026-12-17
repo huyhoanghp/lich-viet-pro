@@ -306,7 +306,7 @@ export function TimelineBody(): React.JSX.Element {
             <span className="muted">{t('timeline.count', { n: items.length })}</span>
           </div>
           {items.map((m) => (
-            <div key={m.id} className="card tl-item" data-testid={`timeline-item-${m.id}`}>
+            <div key={m.id} className="card mil-item" data-testid={`timeline-item-${m.id}`}>
               <span className="tl-ic">{m.icon}</span>
               <span className="tl-main">
                 <span className="tl-title">{m.title}</span>

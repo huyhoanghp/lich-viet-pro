@@ -1083,6 +1083,28 @@ html[data-theme='dark'] .cal-day.lunar-fullmoon .lunar-sub {
   border-color: var(--accent, #2563eb);
   color: #fff;
 }
+
+/* v2.3.1 (LOG #064): chip nhãn tĩnh (Planner "Đề xuất", Dashboard pomodoro) —
+   trước đây .chip.brand dùng ở 3 chỗ nhưng KHÔNG có rule → chip không có style */
+.chip.brand {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+
+/* v2.3.1 (LOG #064): tabs Tiện ích — 7 tab ép 1 hàng 49px làm cắt nhãn
+   ("Tìm… Đế… Tín…") → grid 4 cột, nhãn luôn đọc được, 2 hàng gọn */
+.seg.tools-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-top: 0.6rem;
+}
+
+.seg.tools-tabs .seg-item {
+  flex: none;
+  min-height: 36px;
+  padding: 0.3rem 0.35rem;
+}
 .chip-dot {
   display: inline-block;
   width: 0.6rem;
@@ -1804,8 +1826,16 @@ html[data-theme='dark'] .cal-day.lunar-fullmoon .lunar-sub {
 
 /* Dashboard — tổng quan 4 ô */
 .overview-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; margin-top: 0.75rem; }
-.overview-grid .ov { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-btn); padding: 0.6rem 0.25rem; text-align: center; box-shadow: var(--shadow-card); }
+.overview-grid .ov { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-btn); padding: 0.6rem 0.25rem; text-align: center; box-shadow: var(--shadow-card); font: inherit; }
 .overview-grid .ov .n { font-size: 1.25rem; font-weight: 800; color: var(--text-1); }
+
+/* v2.3.1 (LOG #064): ô overview bấm được (cursor + hover nhấn) */
+.overview-grid .ov.as-link {
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.overview-grid .ov.as-link:active { transform: scale(0.96); }
 .overview-grid .ov .l { font-size: 0.62rem; color: var(--text-3); margin-top: 2px; }
 
 /* Next Event hero cobalt */
@@ -2058,7 +2088,7 @@ html[data-theme='dark'] .cal-day.lunar-fullmoon .lunar-sub {
 
 /* ===== Phase G (LOG #060): Smart Capture ===== */
 
-.capture-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+.capture-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 
 .capture-ocr-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 
@@ -2106,7 +2136,10 @@ html[data-theme='dark'] .cal-day.lunar-fullmoon .lunar-sub {
 
 .tl-year { font-size: 20px; font-weight: 700; color: var(--primary); }
 
-.tl-item { display: flex; align-items: center; gap: 10px; margin: 8px 0; padding: 10px 12px; }
+/* v2.3.1 (LOG #064): đổi .tl-item → .mil-item — trước đây trùng tên với
+   .tl-item của Dashboard (dòng 1821) và rule sau ghi đè làm hỏng layout
+   timeline trong ngày của Dashboard */
+.mil-item { display: flex; align-items: center; gap: 10px; margin: 8px 0; padding: 10px 12px; }
 
 .tl-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 

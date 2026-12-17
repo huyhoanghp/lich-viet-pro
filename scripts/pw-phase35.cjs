@@ -96,7 +96,7 @@ const { chromium } = require('C:/Users/NGUYEN HUY HOANG/AppData/Local/npm-cache/
   // EVT35-LIVE-06: trang Tools có 7 tab (4 gốc + Báo cáo 8.12 + Vạn niên 9A + Lịch rảnh 10#6-D)
   await page.locator('.icon-btn[aria-label="Tìm kiếm & tiện ích"]').click();
   await page.waitForTimeout(600);
-  const tabs = await page.locator('.seg.cal-switch .seg-item').count();
+  const tabs = await page.locator('.seg.tools-tabs .seg-item').count();
   check('EVT35-LIVE-06', 'Tools có 7 tab', tabs === 7, `tabs=${tabs}`);
 
   // EVT35-LIVE-07: tìm kiếm sự kiện (ND #7a)
@@ -106,7 +106,7 @@ const { chromium } = require('C:/Users/NGUYEN HUY HOANG/AppData/Local/npm-cache/
   check('EVT35-LIVE-07', 'Tìm kiếm thấy sự kiện đã tạo', hits >= 1, `hits=${hits}`);
 
   // EVT35-LIVE-08: Đổi âm–dương: 12/2026 → đúng ngày âm (ND #7d)
-  await page.locator('.seg.cal-switch .seg-item', { hasText: 'Đổi âm–dương' }).click();
+  await page.locator('.seg.tools-tabs .seg-item', { hasText: 'Âm–dương' }).click();
   await page.waitForTimeout(300);
   await page.locator('.tools-card input[type="date"]').fill('2026-12-08');
   await page.waitForTimeout(400);

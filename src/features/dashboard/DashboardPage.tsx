@@ -170,10 +170,10 @@ export function DashboardPage(): React.JSX.Element {
 
       {show('overview') && (
         <div className="overview-grid" data-testid="dash-overview">
-          <div className="ov"><div className="n">{summary.eventCount}</div><div className="l">{t('dashboard.ovEvents')}</div></div>
-          <div className="ov"><div className="n">{summary.taskCount}</div><div className="l">{t('dashboard.ovTasks')}</div></div>
-          <div className="ov"><div className="n">{Math.floor(summary.scheduledMin / 60)}h</div><div className="l">{t('dashboard.ovScheduled')}</div></div>
-          <div className="ov"><div className="n">{Math.floor(summary.freeMin / 60)}h</div><div className="l">{t('dashboard.ovFree')}</div></div>
+          <button type="button" className="ov as-link" data-testid="ov-events" onClick={() => navigate('/calendar')}><div className="n">{summary.eventCount}</div><div className="l">{t('dashboard.ovEvents')}</div></button>
+          <button type="button" className="ov as-link" data-testid="ov-tasks" onClick={() => navigate('/tasks')}><div className="n">{summary.taskCount}</div><div className="l">{t('dashboard.ovTasks')}</div></button>
+          <button type="button" className="ov as-link" data-testid="ov-agenda" onClick={() => navigate('/agenda')}><div className="n">{Math.floor(summary.scheduledMin / 60)}h</div><div className="l">{t('dashboard.ovScheduled')}</div></button>
+          <button type="button" className="ov as-link" data-testid="ov-free" onClick={() => navigate('/tools')}><div className="n">{Math.floor(summary.freeMin / 60)}h</div><div className="l">{t('dashboard.ovFree')}</div></button>
         </div>
       )}
 
@@ -324,7 +324,7 @@ export function DashboardPage(): React.JSX.Element {
         </>
       )}
 
-      {show('docs') && anniv.length > 0 && (
+      {show('milestones') && anniv.length > 0 && (
         <>
           <div className="section-label">{t('timeline.dashCard')}</div>
           <div className="card" data-testid="dash-milestones">
@@ -372,6 +372,9 @@ export function DashboardPage(): React.JSX.Element {
             </button>
             <button type="button" className="qa" onClick={() => navigate('/timeline')}>
               <span className="ic">🕰️</span>{t('timeline.short')}
+            </button>
+            <button type="button" className="qa" onClick={() => navigate('/settings')} data-testid="qa-settings">
+              <span className="ic">⚙️</span>{t('settings.title')}
             </button>
           </div>
         </>

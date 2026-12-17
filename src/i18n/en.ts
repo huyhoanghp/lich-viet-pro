@@ -61,8 +61,10 @@ export const en: Record<keyof typeof vi, string> = {
   'settings.home.tasks': 'Priority tasks',
   'settings.home.upcoming': 'Upcoming (holidays)',
   'settings.home.docs': 'Expiring soon (documents)',
+  'settings.home.milestones': 'Anniversaries (milestones)',
   'settings.home.quick': 'Quick access',
   'settings.home.productivity': 'Productivity',
+  'settings.home.tietkhi': 'Solar terms',
   'sync.title': 'Sync & data',
   'sync.statusSection': 'Status',
   'sync.rt': 'Multi-device realtime',
@@ -606,6 +608,7 @@ export const en: Record<keyof typeof vi, string> = {
   'tools.tabJump': 'Go to date',
   'tools.tabCalc': 'Date calc',
   'tools.tabConvert': 'Lunar↔Solar',
+
   'tools.tabReport': 'Report',
   'tools.tabVanNien': 'Almanac',
   'tools.vnTitle': 'Almanac — can chi, direct, golden hours',

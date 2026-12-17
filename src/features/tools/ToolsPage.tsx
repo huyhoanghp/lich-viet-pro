@@ -48,7 +48,7 @@ export function ToolsPage(): React.JSX.Element {
             <div className="page-title">{t('tools.title')}</div>
           </div>
         </div>
-        <div className="seg cal-switch" role="tablist">
+        <div className="seg tools-tabs" role="tablist">
           {tabs.map((tb) => (
             <button
               key={tb.key}

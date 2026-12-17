@@ -189,7 +189,8 @@ export function CaptureBody(): React.JSX.Element {
         <div className="capture-tabs">
           <button
             type="button"
-            className={`chip ${source === 'text' ? 'brand' : ''}`}
+            className={`chip ${source === 'text' ? 'active' : ''}`}
+            aria-pressed={source === 'text'}
             data-testid="capture-src-text"
             onClick={() => setSource('text')}
           >
@@ -197,7 +198,8 @@ export function CaptureBody(): React.JSX.Element {
           </button>
           <button
             type="button"
-            className={`chip ${source === 'image' ? 'brand' : ''}`}
+            className={`chip ${source === 'image' ? 'active' : ''}`}
+            aria-pressed={source === 'image'}
             data-testid="capture-src-image"
             onClick={() => setSource('image')}
           >
