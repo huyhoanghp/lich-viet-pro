@@ -2074,4 +2074,6 @@ html[data-theme='dark'] .cal-day.lunar-fullmoon .lunar-sub {
 
 .capture-body { min-height: 120px; }
 
-.capture-origin { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13.5px; }
+.capture-origin { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13.5px; }
+
+.capture-lang-label { font-size: 12.5px; margin-left: auto; }

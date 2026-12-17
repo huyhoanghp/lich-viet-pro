@@ -269,6 +269,7 @@ export const en: Record<keyof typeof vi, string> = {
   'capture.srcImage': 'Image',
   'capture.placeholder': 'Paste an invitation, notice or document… or switch to Image for OCR.',
   'capture.pickImage': '📁 Pick image',
+  'capture.lang': 'OCR language',
   'capture.ocrBusy': 'Reading image… {pct}%',
   'capture.ocrEmpty': 'No readable text found. Try a sharper photo or type it in.',
   'capture.ocrFail': 'OCR failed',

@@ -109,6 +109,7 @@ async function makePng(p, text) {
   await sleep(300);
   await p.locator('[data-testid="capture-src-image"]').click();
   await sleep(200);
+  await p.locator('[data-testid="capture-lang-eng"]').click(); // M1: OCR eng nhanh cho ảnh test latin
   await p.locator('[data-testid="capture-file"]').setInputFiles({ name: 'invite.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
   // chờ OCR (model tải lần đầu từ CDN — timeout 90s)
   let ocrText = '';

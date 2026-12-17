@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../../db/db';
-import { parseCapture, titleOf, dateOf, timeOf, locationOf, guessDoc } from './captureParser';
+import { parseCapture, titleOf, dateOf, timeOf, locationOf, guessDoc, lunarOf, stripDiacritics } from './captureParser';
+import { autoLevels } from './imagePrep';
+import { findColumnGap, linesOf, reflowColumns, type OcrWord } from './columnReflow';
 
 /**
  * CAP — Smart Capture (Phase G, LOG #060; đặc tả Nang_cap_Prompt.md §VIII).
@@ -31,9 +33,10 @@ describe('CAP — captureParser (OCR parsing + date extraction)', () => {
     expect(dateOf('hẹn 10/01', TUE)).toBe('2027-01-10');
   });
 
-  it('CAP-05: giờ "14:00" và "14h30"', () => {
+  it('CAP-05: giờ "14:00" và "14h30"; OCR o↔0 ("o8:oo" thiệp cưới)', () => {
     expect(timeOf('lúc 14:00 tại A')).toBe(840);
     expect(timeOf('14h30 bắt đầu')).toBe(870);
+    expect(timeOf('Vào lúc o8:oo')).toBe(480);
   });
 
   it('CAP-06: "9h sáng" = 9:00; "8 giờ tối" = 20:00', () => {
@@ -99,6 +102,87 @@ describe('CAP — captureParser (OCR parsing + date extraction)', () => {
     const a = parseCapture('Giấy hẹn ngày 01/02/2027', TUE);
     const b = parseCapture('Giấy hẹn ngày 01/02/2027', TUE);
     expect(a).toEqual(b);
+  });
+});
+
+describe('CAP — M2/M3 v2.1.1 (thiệp cưới: poster date + Can Chi + reflow cột)', () => {
+  it('CAP-19: poster "CHỦ NHẬT 27 THÁNG 12" (xếp dọc) → 27/12/2026', () => {
+    expect(dateOf('CHỦ NHẬT\n27\nTHÁNG 12', TUE)).toBe('2026-12-27');
+    expect(dateOf('CHỦ NHẬT 27 THÁNG 12', TUE)).toBe('2026-12-27');
+  });
+
+  it('CAP-20: "27 tháng 12" không năm, chưa qua → năm hiện tại', () => {
+    expect(dateOf('cưới 27 tháng 12', TUE)).toBe('2026-12-27');
+  });
+
+  it('CAP-21: Can Chi "Bính Ngọ" → 2026 → 19/11 âm = 27/12 dương', () => {
+    expect(lunarOf('nhằm ngày 19 tháng 11 năm Bính Ngọ', TUE)).toBe('2026-12-27');
+    expect(lunarOf('ngày 5 tháng 8 năm Giáp Tý', TUE)).toBe('1984-08-31');
+  });
+
+  it('CAP-22: Can Chi KHÔNG DẤU (OCR mất dấu) "nam Binh Ngo" vẫn khớp', () => {
+    expect(lunarOf('Nhim ngay 19 thang 11 nam Binh Ngo', TUE)).toBe('2026-12-27');
+  });
+
+  it('CAP-23: thiệp cưới đầy đủ → dương ưu tiên, đề xuất Sự kiện', () => {
+    const p = parseCapture(
+      'Trân trọng báo tin LỄ TÂN HÔN của con chúng tôi\nCHỦ NHẬT\n27\nTHÁNG 12\nVào lúc 08:00\nHôn lễ được cử hành tại TƯ GIA\n(Nhằm ngày 19 tháng 11 năm Bính Ngọ)',
+      TUE,
+    );
+    expect(p.suggest).toBe('event');
+    expect(p.dateISO).toBe('2026-12-27');
+    expect(p.timeMin).toBe(480);
+    expect(p.location).toBe('TƯ GIA');
+  });
+
+  it('CAP-24: chỉ có âm lịch (không dương) → dùng lunar2Solar', () => {
+    const p = parseCapture('Đám cưới con chúng tôi\n(Nhằm ngày 19 tháng 11 năm Bính Ngọ)', TUE);
+    expect(p.dateISO).toBe('2026-12-27');
+    expect(p.suggest).toBe('event');
+  });
+
+  it('CAP-25: từ khóa tân hôn KHÔNG có ngày vẫn đề xuất event… không — cần ngày', () => {
+    // không ngày → note (đúng logic cũ: dateISO điều kiện event/task)
+    const p = parseCapture('Lễ tân hôn gia đình', TUE);
+    expect(p.suggest).toBe('note');
+  });
+
+  it('CAP-26: stripDiacritics — "Đoàn Thị Búp" → "doan thi bup"', () => {
+    expect(stripDiacritics('ĐOÀN THỊ BÚP')).toBe('doan thi bup');
+  });
+
+  it('CAP-27: reflow 2 cột (bbox giả) — không trộn dòng', () => {
+    // 2 cột: trái "LÊ MINH TÂM / LÊ VĂN TÁM", phải "NGUYỄN THỊ TÀO / ĐOÀN THỊ BÚP"
+    const w = (text: string, x0: number, y0: number): OcrWord => ({ text, x0, y0, x1: x0 + 90, y1: y0 + 20 });
+    const words: OcrWord[] = [
+      w('LÊ', 40, 20), w('MINH', 140, 20), w('TÂM', 240, 20),
+      w('LÊ', 40, 60), w('VĂN', 140, 60), w('TÁM', 240, 60),
+      w('NGUYỄN', 420, 20), w('THỊ', 520, 20), w('TÀO', 610, 20),
+      w('ĐOÀN', 420, 60), w('THỊ', 520, 60), w('BÚP', 610, 60),
+    ];
+    const gap = findColumnGap(words, 700);
+    expect(gap).toBeGreaterThan(330);
+    expect(gap).toBeLessThan(430);
+    const text = reflowColumns(words, 700);
+    expect(text).not.toBeNull();
+    const lines = text?.split('\n') ?? [];
+    expect(lines[0]).toBe('LÊ MINH TÂM');
+    expect(lines[1]).toBe('LÊ VĂN TÁM');
+    expect(lines[3]).toBe('NGUYỄN THỊ TÀO');
+    expect(lines[4]).toBe('ĐOÀN THỊ BÚP');
+    expect(linesOf(words).length).toBe(2);
+  });
+
+  it('CAP-28: autoLevels dãn histogram ảnh tối (thuần)', () => {
+    const px = new Uint8ClampedArray(4 * 4 * 4);
+    // nền 80 (gỗ tối), chữ 130 — dải hẹp
+    for (let i = 0; i < px.length; i += 4) {
+      px[i] = 80; px[i + 1] = 80; px[i + 2] = 80; px[i + 3] = 255;
+    }
+    px[0] = 130; px[1] = 130; px[2] = 130;
+    autoLevels(px);
+    expect(px[4]).toBe(0); // 80 → min → 0
+    expect(px[0]).toBe(255); // 130 → max → 255
   });
 });
 

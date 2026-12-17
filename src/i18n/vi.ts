@@ -268,6 +268,7 @@ export const vi = {
   'capture.srcImage': 'Ảnh',
   'capture.placeholder': 'Dán nội dung giấy mời, giấy hẹn, văn bản… hoặc chuyển sang Ảnh để OCR.',
   'capture.pickImage': '📁 Chọn ảnh',
+  'capture.lang': 'Ngôn ngữ OCR',
   'capture.ocrBusy': 'Đang đọc ảnh… {pct}%',
   'capture.ocrEmpty': 'Không đọc được chữ nào từ ảnh. Hãy thử ảnh rõ hơn hoặc nhập tay.',
   'capture.ocrFail': 'OCR thất bại',

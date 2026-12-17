@@ -15,7 +15,7 @@ import { createEvent, notifyEventsChanged } from '../events/eventService';
 import { createDoc } from '../docs/docService';
 import { notifyNotesChanged, DEFAULT_NOTEBOOK_ID } from '../notebook/noteService';
 import { parseCapture, type CaptureKind, type CaptureParse } from './captureParser';
-import { runOcr, type OcrLang } from './ocr';
+import { runOcrSmart, type OcrLang } from './ocr';
 
 const pad2 = (n: number): string => `${n}`.padStart(2, '0');
 
@@ -38,6 +38,7 @@ export function CaptureBody(): React.JSX.Element {
   const navigate = useNavigate();
   const [source, setSource] = useState<Source>('text');
   const [text, setText] = useState('');
+  const [ocrLang, setOcrLang] = useState<OcrLang>('vie');
   const [ocrBusy, setOcrBusy] = useState(false);
   const [ocrPct, setOcrPct] = useState<number | null>(null);
   const [ocrError, setOcrError] = useState<string | null>(null);
@@ -79,8 +80,8 @@ export function CaptureBody(): React.JSX.Element {
     setDoneKind(null);
     setOcrPct(0);
     try {
-      const lang: OcrLang = 'eng';
-      const res = await runOcr(file, lang, (pct) => setOcrPct(pct));
+      // M1 v2.1.1: lang chọn được (vie mặc định) + tiền xử lý ảnh trước OCR
+      const res = await runOcrSmart(file, ocrLang, (pct) => setOcrPct(pct));
       setFileName(file.name);
       if (!res.text) {
         setOcrError(t('capture.ocrEmpty'));
@@ -230,6 +231,23 @@ export function CaptureBody(): React.JSX.Element {
             />
             <button type="button" className="btn secondary" data-testid="capture-pick" onClick={() => fileRef.current?.click()} disabled={ocrBusy}>
               {t('capture.pickImage')}
+            </button>
+            <span className="capture-lang-label">{t('capture.lang')}</span>
+            <button
+              type="button"
+              className={`chip ${ocrLang === 'vie' ? 'brand' : ''}`}
+              data-testid="capture-lang-vie"
+              onClick={() => setOcrLang('vie')}
+            >
+              VI
+            </button>
+            <button
+              type="button"
+              className={`chip ${ocrLang === 'eng' ? 'brand' : ''}`}
+              data-testid="capture-lang-eng"
+              onClick={() => setOcrLang('eng')}
+            >
+              EN
             </button>
             {ocrBusy && <span className="muted" data-testid="capture-ocr-busy">{t('capture.ocrBusy', { pct: ocrPct ?? 0 })}</span>}
           </div>
