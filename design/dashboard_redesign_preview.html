@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lịch Việt Pro — Dashboard Redesign Preview (LOG #065)</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --surface: #ffffff; --surface-2: #eff1f5; --text-1: #1a1d21; --text-2: #5d6572;
+    --text-3: #9aa3b0; --border: #e3e7ed; --primary: #2563eb; --primary-soft: #eaf1fe; --on-primary: #fff;
+    --danger: #dc2626; --danger-soft: #fdecec; --warning: #d97706; --warning-soft: #fcf3e3; --success: #059669; --radius: 14px;
+  }
+  html[data-theme='dark'] {
+    --bg: #0e1116; --surface: #171b22; --surface-2: #1f2530; --text-1: #e9ecf1; --text-2: #9aa5b4;
+    --text-3: #64707f; --border: #2a3140; --primary: #6b9bff; --primary-soft: #1b2740; --on-primary: #0b1220;
+    --danger: #f87171; --danger-soft: #331a1a; --warning: #fbbf24; --warning-soft: #2d2313; --success: #34d399;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+  body { background: var(--bg); color: var(--text-1); padding: 16px; transition: background .25s; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; max-width: 900px; }
+  .toolbar b { font-size: 14px; margin-right: 6px; }
+  .tb-btn { border: 1px solid var(--border); background: var(--surface); color: var(--text-1); border-radius: 999px; padding: 6px 14px; font-size: 12.5px; cursor: pointer; font-weight: 600; }
+  .tb-btn.on { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+  .compare { display: flex; gap: 16px; flex-wrap: wrap; max-width: 900px; }
+  .phone { width: 390px; max-width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 22px; overflow: hidden; box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+  .phone.w360 { width: 360px; } .phone.w430 { width: 430px; }
+  .p-head { padding: 12px 14px 8px; font-size: 12px; color: var(--text-3); text-align: center; border-bottom: 1px solid var(--border); font-weight: 700; letter-spacing: .4px; }
+  .p-body { padding: 12px 12px 20px; display: flex; flex-direction: column; gap: 10px; max-height: 640px; overflow-y: auto; }
+  .greet { font-size: 17px; font-weight: 800; }
+  .greet-sub { font-size: 11.5px; color: var(--text-2); margin-top: 2px; }
+  .greet-sub .lu { color: var(--warning); font-weight: 600; }
+  .ov-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .ov { background: var(--surface); border: 1px solid var(--border); border-radius: 11px; padding: 9px 4px; text-align: center; cursor: pointer; }
+  .ov .n { font-size: 17px; font-weight: 800; } .ov .l { font-size: 9px; color: var(--text-3); margin-top: 2px; }
+  .hero { background: var(--primary); color: #fff; border-radius: var(--radius); padding: 13px 14px; box-shadow: 0 2px 8px rgba(37,99,235,.3); }
+  .hero .when { font-size: 11px; opacity: .85; } .hero .what { font-size: 15.5px; font-weight: 800; margin-top: 3px; }
+  .hero .meta { font-size: 11.5px; margin-top: 5px; opacity: .92; }
+  .hero .cd { display: inline-block; margin-top: 8px; font-size: 11px; background: rgba(255,255,255,.2); padding: 3px 10px; border-radius: 999px; }
+  .hero.empty { background: var(--surface); color: var(--text-1); border: 1.5px dashed var(--border); box-shadow: none; }
+  .hero.empty .sub { font-size: 11.5px; color: var(--text-2); margin-top: 4px; }
+  .hero.empty .cta { display: inline-block; margin-top: 9px; background: var(--primary-soft); color: var(--primary); font-weight: 700; font-size: 12px; border: none; border-radius: 10px; padding: 7px 12px; cursor: pointer; }
+  .label { font-size: 10.5px; font-weight: 800; letter-spacing: .8px; color: var(--text-3); margin-top: 4px; }
+  .label.warn { color: var(--warning); }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .row { display: flex; align-items: center; gap: 9px; padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 12.5px; cursor: pointer; }
+  .row:last-child { border-bottom: none; }
+  .row .grow { flex: 1; min-width: 0; }
+  .row .tt { font-weight: 700; font-size: 12.5px; display: block; }
+  .row .s { font-size: 10.5px; color: var(--text-3); display: block; margin-top: 1px; }
+  .sev { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .sev.d3 { background: var(--danger); } .sev.d2 { background: var(--warning); }
+  .chip { font-size: 10px; font-weight: 800; border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
+  .chip.danger { background: var(--danger-soft); color: var(--danger); }
+  .chip.warn { background: var(--warning-soft); color: var(--warning); }
+  .chip.info { background: var(--primary-soft); color: var(--primary); }
+  .tl-row { display: flex; gap: 8px; align-items: stretch; padding: 7px 12px; border-bottom: 1px solid var(--border); cursor: pointer; }
+  .tl-row:last-child { border-bottom: none; }
+  .tl-row .time { width: 40px; font-size: 10px; color: var(--text-3); font-weight: 700; padding-top: 4px; flex-shrink: 0; }
+  .tl-row .bar { width: 3px; border-radius: 2px; background: var(--primary); flex-shrink: 0; }
+  .tl-row .body { flex: 1; background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; padding: 7px 9px; }
+  .tl-row .body .t { font-size: 11.5px; font-weight: 700; display: block; }
+  .tl-row .body .s { font-size: 10px; color: var(--text-2); display: block; margin-top: 1px; }
+  .tl-row.past { opacity: .5; }
+  .tl-row.now .time { color: var(--primary); font-weight: 900; }
+  .tl-row.now .body { border-color: var(--primary); }
+  .qa-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .qa { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 9px 2px; background: var(--surface); border: 1px solid var(--border); border-radius: 11px; font-size: 9.5px; color: var(--text-2); cursor: pointer; }
+  .qa .ic { width: 30px; height: 30px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 15px; background: var(--primary-soft); }
+  .qa-more { grid-column: 1 / -1; border: 1.5px dashed var(--border); background: none; color: var(--text-2); font-size: 11px; font-weight: 700; border-radius: 10px; padding: 7px; cursor: pointer; }
+  .b-row { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 12.5px; }
+  .b-row .ring { width: 42px; height: 42px; border-radius: 50%; background: conic-gradient(var(--primary) 0 68%, var(--surface-2) 68% 100%); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .b-row .ring span { width: 32px; height: 32px; border-radius: 50%; background: var(--surface); display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; }
+  .bars { padding: 10px 12px; }
+  .bar-line { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .bar-line .nm { font-size: 11px; width: 88px; color: var(--text-2); }
+  .bar-line .tr { flex: 1; height: 7px; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
+  .bar-line .fl { height: 100%; border-radius: 4px; }
+  .note { font-size: 12px; color: var(--text-2); max-width: 900px; line-height: 1.55; margin: 14px 0; }
+  .note b { color: var(--text-1); }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+  <div class="toolbar">
+    <b>Dashboard Redesign — LOG #065</b>
+    <button class="tb-btn on" id="btnA" onclick="pick('A')">Phương án A — Today-first (ĐÃ CHỌN)</button>
+    <button class="tb-btn" id="btnB" onclick="pick('B')">Phương án B — Command Center</button>
+    <button class="tb-btn on" id="btnL" onclick="theme('light')">Sáng</button>
+    <button class="tb-btn" id="btnD" onclick="theme('dark')">Tối</button>
+    <button class="tb-btn on" id="btnFew" onclick="density('few')">Dữ liệu ít</button>
+    <button class="tb-btn" id="btnMany" onclick="density('many')">Dữ liệu nhiều</button>
+  </div>
+
+  <div class="compare">
+    <!-- ============ PHƯƠNG ÁN A: TODAY-FIRST ============ -->
+    <div class="phone" id="phoneA">
+      <div class="p-head">A — TODAY-FIRST (triển khai v2.4.0) · 390px</div>
+      <div class="p-body">
+        <div>
+          <div class="greet">Chào buổi tối, bạn 👋</div>
+          <div class="greet-sub">Thứ Năm, 17/12/2026 · <span class="lu">Ngày 9 tháng 11 âm · Ất Sửu</span> · <span id="dotA" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--success)"></span> đồng bộ</div>
+        </div>
+        <div class="ov-grid">
+          <div class="ov"><div class="n">3</div><div class="l">Sự kiện</div></div>
+          <div class="ov"><div class="n">3</div><div class="l">Việc cần làm</div></div>
+          <div class="ov"><div class="n">3h</div><div class="l">Đã xếp</div></div>
+          <div class="ov"><div class="n">6h</div><div class="l">Còn trống</div></div>
+        </div>
+        <div class="hero" id="heroA">
+          <div class="when">22:00 · Đang diễn ra</div>
+          <div class="what">Trưa với khách hàng</div>
+          <div class="meta">📍 Phòng họp A</div>
+          <div class="cd">⏱ Còn 56 phút</div>
+        </div>
+        <div class="label warn">⚠️ CẦN XỬ LÝ</div>
+        <div class="card" id="alertsA">
+          <div class="row"><span class="sev d3"></span><span class="grow"><span class="tt">🪪 Căn cước công dân</span><span class="s">Giấy tờ</span></span><span class="chip danger">Đã hết hạn</span></div>
+          <div class="row"><span class="sev d3"></span><span class="grow"><span class="tt">✅ Nộp báo cáo tháng</span><span class="s">Việc</span></span><span class="chip danger">Quá hạn 2 ngày</span></div>
+          <div class="row"><span class="sev d2"></span><span class="grow"><span class="tt">🪪 Đăng kiểm xe ô tô</span><span class="s">Bảo dưỡng</span></span><span class="chip warn">Còn 20 ngày</span></div>
+        </div>
+        <div class="label">DÒNG THỜI GIAN HÔM NAY</div>
+        <div class="card">
+          <div class="tl-row past"><span class="time">19:00</span><span class="bar"></span><span class="body"><span class="t">Tập gym</span><span class="s">19:00 – 20:00 · Phòng A</span></span></div>
+          <div class="tl-row now"><span class="time">22:00</span><span class="bar"></span><span class="body"><span class="t">Trưa với khách hàng ⏳</span><span class="s">22:00 – 23:00 · Phòng A</span></span></div>
+        </div>
+        <div class="label">SẮP TỚI</div>
+        <div class="card">
+          <div class="row"><span>🎂</span><span class="grow"><span class="tt">Sinh nhật vợ</span><span class="s">23/12/2026</span></span><span class="chip warn">⏳ Còn 6 ngày</span></div>
+          <div class="row"><span>🎉</span><span class="grow"><span class="tt">Lễ Giáng sinh</span><span class="s">25/12/2026</span></span><span class="chip info">⏳ Còn 8 ngày</span></div>
+        </div>
+        <div class="label">TRUY CẬP NHANH</div>
+        <div class="qa-grid">
+          <div class="qa"><span class="ic">🤖</span>Planner</div>
+          <div class="qa"><span class="ic">🪪</span>Sổ hạn</div>
+          <div class="qa"><span class="ic">📥</span>Capture</div>
+          <div class="qa"><span class="ic">🕰️</span>Timeline</div>
+          <button class="qa-more" onclick="this.outerText='− Thu gọn'">⋯ Xem tất cả</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ PHƯƠNG ÁN B: COMMAND CENTER ============ -->
+    <div class="phone" id="phoneB">
+      <div class="p-head">B — PRODUCTIVITY COMMAND CENTER (không chọn) · 390px</div>
+      <div class="p-body">
+        <div>
+          <div class="greet">Chào buổi tối, bạn 👋</div>
+          <div class="greet-sub">Thứ Năm, 17/12/2026 · <span class="lu">9/11 âm · Ất Sửu</span></div>
+        </div>
+        <div class="card">
+          <div class="b-row">
+            <div class="ring"><span>68%</span></div>
+            <div class="grow"><span class="tt">Tiến độ hôm nay</span><span class="s">6/9 khung giờ làm đã qua · 1/3 việc xong</span></div>
+          </div>
+        </div>
+        <div class="label">NĂNG SUẤT</div>
+        <div class="card">
+          <div class="bars">
+            <div class="bar-line"><span class="nm">🍅 Pomodoro</span><div class="tr"><div class="fl" style="width:45%;background:var(--danger)"></div></div><b style="font-size:11px">4</b></div>
+            <div class="bar-line"><span class="nm">🎯 Focus</span><div class="tr"><div class="fl" style="width:70%;background:var(--primary)"></div></div><b style="font-size:11px">92m</b></div>
+            <div class="bar-line"><span class="nm">✅ Hoàn thành</span><div class="tr"><div class="fl" style="width:33%;background:var(--success)"></div></div><b style="font-size:11px">1/3</b></div>
+          </div>
+        </div>
+        <div class="label">KẾ HOẠCH SẮP XẾP</div>
+        <div class="card">
+          <div class="row"><span class="grow"><span class="tt">22:00 Trưa với khách hàng</span><span class="s">Đang diễn ra</span></span><span class="chip info">56′</span></div>
+          <div class="row"><span class="grow"><span class="tt">Planner — 2 việc cần xếp</span><span class="s">AI đề xuất 3 khối giờ</span></span><span class="chip info">Xem</span></div>
+        </div>
+        <div class="label">CẢNH BÁO</div>
+        <div class="card">
+          <div class="row"><span class="sev d3"></span><span class="grow"><span class="tt">🪪 Căn cước hết hạn</span></span><span class="chip danger">-10d</span></div>
+        </div>
+        <div class="qa-grid">
+          <div class="qa"><span class="ic">🤖</span>Planner</div>
+          <div class="qa"><span class="ic">🧰</span>Tiện ích</div>
+          <div class="qa"><span class="ic">📊</span>Báo cáo</div>
+          <div class="qa"><span class="ic">⚙️</span>Cài đặt</div>
+        </div>
+        <div class="note" style="margin:4px 0 0;font-size:10.5px">B nhấn mạnh quản trị năng suất — phù hợp power-user, nhưng buổi sáng người dùng phổ thông cần biết "hôm nay có gì" trước.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="note">
+    <b>Chốt: chọn Phương án A — Today-first.</b> Lý do: (1) Lịch Việt Pro là trợ lý đời sống hằng ngày — 5 câu hỏi §6.2 đều xoay quanh "hôm nay"; (2) B phù hợp power-user nhưng chiếm vị trí thị giác đầu cho chỉ số ít hành động ngay; (3) A giữ nguyên kiến trúc khối + toggle hiện có, rủi ro thấp, rollback dễ (chỉ DashboardPage). Chi tiết phân tích: docs/DASHBOARD_REDESIGN.md. Bản thật đã triển khai = A (ảnh: artifacts/dashboard-audit/after-*.png).
+  </div>
+
+<script>
+  function pick(x) {
+    document.getElementById('phoneA').classList.toggle('hidden', x !== 'A');
+    document.getElementById('phoneB').classList.toggle('hidden', x !== 'B');
+    document.getElementById('btnA').classList.toggle('on', x === 'A');
+    document.getElementById('btnB').classList.toggle('on', x === 'B');
+  }
+  function theme(t) {
+    document.documentElement.setAttribute('data-theme', t);
+    document.getElementById('btnL').classList.toggle('on', t === 'light');
+    document.getElementById('btnD').classList.toggle('on', t === 'dark');
+  }
+  function density(d) {
+    document.getElementById('btnFew').classList.toggle('on', d === 'few');
+    document.getElementById('btnMany').classList.toggle('on', d === 'many');
+    const alerts = document.getElementById('alertsA');
+    const hero = document.getElementById('heroA');
+    if (d === 'many') {
+      alerts.insertAdjacentHTML('beforeend',
+        '<div class="row"><span class="sev d2"></span><span class="grow"><span class="tt">✅ Trả lời email đối tác</span><span class="s">Việc</span></span><span class="chip warn">Hạn hôm nay</span></div>' +
+        '<div class="row"><span class="sev d2"></span><span class="grow"><span class="tt">🪪 Hộ chiếu</span><span class="s">Giấy tờ</span></span><span class="chip warn">Còn 25 ngày</span></div>' +
+        '<div class="row"><span class="sev d1" style="background:var(--primary)"></span><span class="grow"><span class="tt">🪪 Bảo hiểm y tế</span><span class="s">Giấy tờ</span></span><span class="chip info">Còn 45 ngày</span></div>');
+      hero.classList.add('empty');
+      hero.innerHTML = '<div class="what">🌤️ Lịch hôm nay đang trống</div><div class="sub">Còn 9h trống trong khung giờ làm — dùng khoảng trống này để xử lý việc ưu tiên</div><button class="cta">Xem lịch rảnh</button>';
+    } else location.reload();
+  }
+</script>
+</body>
+</html>

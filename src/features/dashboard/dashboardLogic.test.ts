@@ -84,3 +84,103 @@ describe('DCC — Dashboard Command Center (Phase C, LOG #056)', () => {
     expect(dayProgressPct(1400, 480, 1020)).toBe(100); // sau giờ làm
   });
 });
+
+// ===== v2.4.0 (LOG #065) — Dashboard Today-first redesign =====
+import { alertsOf, mergeUpcoming, timelineStateOf, type DocAlertLike } from './dashboardLogic';
+
+describe('DASH-A — v2.4.0 Today-first logic', () => {
+  it('DASH-A01: timelineStateOf past/now/future + allDay = now', () => {
+    expect(timelineStateOf(ev({ start: '2026-12-14T08:00', end: '2026-12-14T09:00' }), 600)).toBe('past');
+    expect(timelineStateOf(ev({ start: '2026-12-14T09:00', end: '2026-12-14T11:00' }), 600)).toBe('now');
+    expect(timelineStateOf(ev({ start: '2026-12-14T14:00', end: '2026-12-14T15:00' }), 600)).toBe('future');
+    expect(timelineStateOf(ev({ allDay: true, start: '2026-12-14', end: '2026-12-14' }), 600)).toBe('now');
+  });
+
+  const docs: DocAlertLike[] = [
+    { docId: 'd1', title: 'Căn cước', kind: 'expiry', severity: 3, leftDays: -10 },
+    { docId: 'd2', title: 'Đăng kiểm', kind: 'maintenance', severity: 2, leftDays: 12 },
+  ];
+
+  it('DASH-A02: alertsOf — việc quá hạn severity 3 + chi tiết số ngày', () => {
+    const items = alertsOf(
+      [{ id: 't1', title: 'Nộp báo cáo', dueAt: '2026-12-12T17:00', priority: 'high' }],
+      [],
+      '2026-12-14',
+    );
+    expect(items).toHaveLength(1);
+    expect(items[0].severity).toBe(3);
+    expect(items[0].kind).toBe('task-overdue');
+    expect(items[0].detail).toBe('overdue:2');
+  });
+
+  it('DASH-A03: alertsOf — task hạn hôm nay ưu tiên non-low = severity 2', () => {
+    const items = alertsOf(
+      [
+        { id: 't1', title: 'Low hôm nay', dueAt: '2026-12-14T18:00', priority: 'low' },
+        { id: 't2', title: 'Mid hôm nay', dueAt: '2026-12-14T18:00', priority: 'medium' },
+      ],
+      [],
+      '2026-12-14',
+    );
+    expect(items.map((x) => x.id)).toEqual(['task-t2']);
+    expect(items[0].severity).toBe(2);
+  });
+
+  it('DASH-A04: alertsOf — sắp severity giảm dần (doc hết hạn trước việc quá hạn cùng mức)', () => {
+    const items = alertsOf(
+      [{ id: 't1', title: 'Task overdue', dueAt: '2026-12-10T17:00', priority: 'high' }],
+      docs,
+      '2026-12-14',
+    );
+    expect(items[0].severity).toBe(3);
+    expect(items.length).toBe(3);
+    for (let i = 1; i < items.length; i++) {
+      expect(items[i - 1].severity).toBeGreaterThanOrEqual(items[i].severity);
+    }
+  });
+
+  it('DASH-A05: alertsOf — max cắt đúng, task không hạn không vào alerts', () => {
+    const many = Array.from({ length: 9 }, (_, i) => ({ id: `t${i}`, title: `T${i}`, dueAt: `2026-12-1${i % 4}T17:00`, priority: 'high' as const }));
+    const items = alertsOf(many, docs, '2026-12-14', 5);
+    expect(items).toHaveLength(5);
+    const none = alertsOf([{ id: 'tn', title: 'No due', dueAt: null, priority: 'high' }], [], '2026-12-14');
+    expect(none).toHaveLength(0);
+  });
+
+  it('DASH-A06: mergeUpcoming — gộp lễ + kỷ niệm sort theo daysUntil', () => {
+    const merged = mergeUpcoming(
+      [
+        { nameKey: 'countdown.giangSinh', date: new Date(2026, 11, 25), daysLeft: 8, isLunar: false },
+        { nameKey: 'countdown.tetDL', date: new Date(2027, 0, 1), daysLeft: 15, isLunar: false },
+      ],
+      [{ milestone: { id: 'm1', title: 'Kỷ niệm cưới', icon: '💍' }, daysUntil: 3, nextDate: '2026-12-20' }],
+      (k) => k,
+      'vi-VN',
+      6,
+    );
+    expect(merged.map((x) => x.daysUntil)).toEqual([3, 8, 15]);
+    expect(merged[0].icon).toBe('💍');
+    expect(merged[1].icon).toBe('🎉');
+    expect(merged[1].route).toBe('/calendar?date=2026-12-25');
+  });
+
+  it('DASH-A07: mergeUpcoming — max 6 + lunar tag giữ nguyên', () => {
+    const fests = Array.from({ length: 8 }, (_, i) => ({ nameKey: `k${i}`, date: new Date(2027, 0, i + 1), daysLeft: i + 1, isLunar: i % 2 === 0 }));
+    const merged = mergeUpcoming(fests, [], (k) => k, 'vi-VN', 6);
+    expect(merged).toHaveLength(6);
+    expect(merged[0].lunarTag).toBe(true);
+  });
+
+  it('DASH-A08: alertsOf — chip detail doc variants', () => {
+    const items = alertsOf(
+      [],
+      [
+        { docId: 'd3', title: 'Hộ chiếu', kind: 'expiry', severity: 3, leftDays: 0 },
+        { docId: 'd4', title: 'Bảo hiểm', kind: 'expiry', severity: 1, leftDays: 45 },
+      ],
+      '2026-12-14',
+    );
+    expect(items.find((x) => x.id === 'doc-d3-expiry')?.detail).toBe('docDue');
+    expect(items.find((x) => x.id === 'doc-d4-expiry')?.detail).toBe('docSoon:45');
+  });
+});

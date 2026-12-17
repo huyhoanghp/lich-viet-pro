@@ -132,3 +132,143 @@ export function dayProgressPct(nowMin: number, workStartMin: number, workEndMin:
   const span = Math.max(1, workEndMin - workStartMin);
   return Math.min(100, Math.max(0, Math.round(((nowMin - workStartMin) / span) * 100)));
 }
+
+// ===== v2.4.0 (LOG #065) — Dashboard Today-first redesign =====
+
+export type TimelineState = 'past' | 'now' | 'future';
+
+/** Trạng thái sự kiện trong ngày so với nowMin (allDay coi như đang diễn ra). */
+export function timelineStateOf(ev: EventLike, nowMin: number): TimelineState {
+  if (ev.allDay) return 'now';
+  const s = minutesOf(ev.start);
+  const e = minutesOf(ev.end);
+  if (s === null || e === null) return 'future';
+  if (nowMin >= s && nowMin < e) return 'now';
+  if (nowMin >= e) return 'past';
+  return 'future';
+}
+
+export interface DocAlertLike {
+  docId: string;
+  title: string;
+  kind: 'expiry' | 'maintenance';
+  severity: number;
+  leftDays: number | null;
+}
+
+export interface AlertItem {
+  id: string;
+  kind: 'task-overdue' | 'task-today' | 'doc';
+  title: string;
+  /** 3 = nguy cấp (quá hạn/hết hạn), 2 = cần chú ý (hôm nay/đến hạn), 1 = thông tin */
+  severity: 1 | 2 | 3;
+  detail: string;
+  route: string;
+}
+
+/** daysBetween theo ngày dương (YYYY-MM-DD) — âm = quá hạn. */
+function daysDiff(fromIsoDate: string, todayIsoDate: string): number {
+  const a = new Date(`${fromIsoDate}T00:00:00`).getTime();
+  const b = new Date(`${todayIsoDate}T00:00:00`).getTime();
+  if (Number.isNaN(a) || Number.isNaN(b)) return 0;
+  return Math.round((a - b) / 86400000);
+}
+
+/**
+ * Gộp cảnh báo cần hành động (§6.3.D): việc quá hạn/hạn hôm nay + giấy tờ
+ * hết hạn/đến hạn/bảo dưỡng — sắp theo mức nghiêm trọng giảm dần, tối đa max.
+ */
+export function alertsOf(
+  tasks: readonly TaskLike[],
+  docAlerts: readonly DocAlertLike[],
+  todayIsoDate: string,
+  max = 5,
+): AlertItem[] {
+  const items: AlertItem[] = [];
+  for (const tk of tasks) {
+    if (!tk.dueAt) continue;
+    const dayKey = tk.dueAt.slice(0, 10);
+    const diff = daysDiff(dayKey, todayIsoDate);
+    if (diff < 0) {
+      items.push({
+        id: `task-${tk.id}`,
+        kind: 'task-overdue',
+        title: tk.title,
+        severity: 3,
+        detail: diff === -1 ? 'overdue1' : `overdue:${-diff}`,
+        route: '/tasks',
+      });
+    } else if (diff === 0 && tk.priority !== 'low') {
+      items.push({
+        id: `task-${tk.id}`,
+        kind: 'task-today',
+        title: tk.title,
+        severity: 2,
+        detail: 'dueToday',
+        route: '/tasks',
+      });
+    }
+  }
+  for (const a of docAlerts) {
+    const sev = a.severity >= 3 ? 3 : a.severity === 2 ? 2 : 1;
+    items.push({
+      id: `doc-${a.docId}-${a.kind}`,
+      kind: 'doc',
+      title: a.title,
+      severity: sev,
+      detail: a.kind === 'maintenance' ? (a.leftDays ?? 0) < 0 ? `maintOver:${-(a.leftDays ?? 0)}` : `maintIn:${a.leftDays ?? 0}` : (a.leftDays ?? 0) < 0 ? 'docExpired' : a.leftDays === 0 ? 'docDue' : `docSoon:${a.leftDays ?? 0}`,
+      route: `/docs?edit=${a.docId}`,
+    });
+  }
+  const rank = { 3: 0, 2: 1, 1: 2 } as const;
+  return items.sort((x, y) => rank[x.severity] - rank[y.severity]).slice(0, max);
+}
+
+export interface UpcomingItem {
+  id: string;
+  icon: string;
+  title: string;
+  dateTxt: string;
+  daysUntil: number;
+  lunarTag: boolean;
+  route: string;
+}
+
+/** Gộp lễ/tết + kỷ niệm thành 1 danh sách "Sắp tới" sort theo ngày (§6.3.G). */
+export function mergeUpcoming(
+  festivals: readonly { nameKey: string; date: Date; daysLeft: number; isLunar: boolean }[],
+  anniversaries: readonly { milestone: { id: string; title: string; icon: string | null }; daysUntil: number; nextDate: string }[],
+  festTitle: (nameKey: string) => string,
+  locale: string,
+  max = 6,
+): UpcomingItem[] {
+  const out: UpcomingItem[] = [];
+  for (const f of festivals) {
+    const dTxt = new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit', year: 'numeric' }).format(f.date);
+    const y = f.date.getFullYear();
+    const m = `${f.date.getMonth() + 1}`.padStart(2, '0');
+    const d = `${f.date.getDate()}`.padStart(2, '0');
+    out.push({
+      id: `fest-${f.nameKey}`,
+      icon: f.isLunar ? '🌙' : '🎉',
+      title: festTitle(f.nameKey),
+      dateTxt: dTxt,
+      daysUntil: f.daysLeft,
+      lunarTag: f.isLunar,
+      route: `/calendar?date=${y}-${m}-${d}`,
+    });
+  }
+  for (const a of anniversaries) {
+    const dTxt = a.nextDate.slice(0, 10).split('-').reverse().join('/');
+    out.push({
+      id: `anniv-${a.milestone.id}`,
+      icon: a.milestone.icon ?? '⭐',
+      title: a.milestone.title,
+      dateTxt: dTxt,
+      daysUntil: a.daysUntil,
+      lunarTag: false,
+      route: '/timeline',
+    });
+  }
+  return out.sort((x, y) => x.daysUntil - y.daysUntil).slice(0, max);
+}

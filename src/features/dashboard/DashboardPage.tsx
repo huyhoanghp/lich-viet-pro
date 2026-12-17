@@ -11,11 +11,15 @@ import { EventDetailSheet } from '../events/EventDetailSheet';
 import { useEventRange } from '../events/useEvents';
 import type { EventDisplay } from '../events/eventService';
 import {
+  alertsOf,
   dayProgressPct,
   greetKeyOf,
+  mergeUpcoming,
   nextEventOf,
   priorityTasks,
   summarizeDay,
+  timelineStateOf,
+  type DocAlertLike,
   type TaskLike,
 } from './dashboardLogic';
 import { docAlertsOf, listDocs, todayIso, type DocAlert } from '../docs/docService';
@@ -44,6 +48,7 @@ export function DashboardPage(): React.JSX.Element {
   const [detail, setDetail] = useState<EventDisplay | null>(null);
   const [tasks, setTasks] = useState<TaskLike[]>([]);
   const [pomoCount, setPomoCount] = useState(0);
+  const [qaAll, setQaAll] = useState(false);
 
   // Việc chưa hoàn thành (E Priority Tasks) — pattern như TasksPage (toArray + filter).
   // Reload mỗi lần quay lại Trang chủ (pager mount 1 lần — bài học LOG #056:
@@ -93,15 +98,50 @@ export function DashboardPage(): React.JSX.Element {
     };
   }, [editorOpen, pathname]);
 
+  // v2.4.0 (LOG #065): trạng thái đồng bộ thu gọn trên header (§6.3.A)
+  const [syncState, setSyncState] = useState<'none' | 'ok' | 'pending' | 'error'>('none');
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      try {
+        const [pending, states] = await Promise.all([db.syncQueue.count(), db.googleSyncStates.toArray()]);
+        if (!alive) return;
+        const connected = states.some((s) => s.accountId);
+        if (pending > 0) setSyncState('pending');
+        else if (connected) setSyncState('ok');
+        else setSyncState('none');
+      } catch {
+        if (alive) setSyncState('none');
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [pathname]);
+
   const summary = useMemo(
     () => summarizeDay(events, tasks.length, settings.workStartMin, settings.workEndMin),
     [events, tasks.length, settings.workStartMin, settings.workEndMin],
   );
   const next = useMemo(() => nextEventOf(events, nowMin), [events, nowMin]);
   const topTasks = useMemo(() => priorityTasks(tasks, 3), [tasks]);
+  const locale = settings.language === 'vi' ? 'vi-VN' : 'en-US';
+  const alerts = useMemo(() => alertsOf(tasks as TaskLike[], docAlerts as DocAlertLike[], todayIso(), 5), [tasks, docAlerts]);
+  const upcomingMerged = useMemo(
+    () =>
+      mergeUpcoming(
+        show('upcoming') && settings.showHolidays ? festivals : [],
+        show('milestones') ? anniv : [],
+        (k) => t(k as TranslationKey),
+        locale,
+        6,
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [festivals, anniv, settings.showHolidays, settings.language, pathname, editorOpen],
+  );
   const progress = dayProgressPct(nowMin, settings.workStartMin, settings.workEndMin);
   const greet = greetKeyOf(now.getHours());
-  const locale = settings.language === 'vi' ? 'vi-VN' : 'en-US';
+  const ongoing = next && next.minutesUntil < 0 ? next : null;
 
   const onFab = (kind: FabAction): void => {
     if (kind === 'event') {
@@ -155,16 +195,26 @@ export function DashboardPage(): React.JSX.Element {
               )}
             </div>
           </div>
-          {/* 10#6 (LOG #050): tìm kiếm toàn cục */}
-          <button
-            type="button"
-            className="icon-btn search-entry"
-            data-testid="search-entry"
-            aria-label={t('search.title')}
-            onClick={() => navigate('/search')}
-          >
-            🔍
-          </button>
+          {/* 10#6 (LOG #050): tìm kiếm toàn cục + v2.4.0 trạng thái đồng bộ thu gọn */}
+          <div className="header-actions">
+            <button
+              type="button"
+              className={`sync-dot ${syncState}`}
+              data-testid="sync-dot"
+              aria-label={t('dashboard.syncDot')}
+              title={t('dashboard.syncDot')}
+              onClick={() => navigate('/settings')}
+            />
+            <button
+              type="button"
+              className="icon-btn search-entry"
+              data-testid="search-entry"
+              aria-label={t('search.title')}
+              onClick={() => navigate('/search')}
+            >
+              🔍
+            </button>
+          </div>
         </div>
       </header>
 
@@ -177,23 +227,90 @@ export function DashboardPage(): React.JSX.Element {
         </div>
       )}
 
-      {show('next') && next && (
-        <button
-          type="button"
-          className="next-event hero-btn"
-          data-testid="next-event"
-          onClick={() => setDetail(next.event as unknown as EventDisplay)}
-        >
-          <div className="when">
-            {nextTimeTxt}
-            {next.event.allDay ? '' : next.minutesUntil < 0 ? ' · ' + t('dashboard.happeningNow') : ''}
+      {/* v2.4.0 (LOG #065) Hero 3 trạng thái: đang diễn ra / sắp tới / trống */}
+      {show('next') && (
+        next && ongoing ? (
+          <button
+            type="button"
+            className="next-event hero-btn now"
+            data-testid="next-event"
+            onClick={() => setDetail(ongoing.event as unknown as EventDisplay)}
+          >
+            <div className="when">{nextTimeTxt} · {t('dashboard.happeningNow')}</div>
+            <div className="what">{ongoing.event.title}</div>
+            <div className="meta">
+              {ongoing.event.location ? <span>📍 {ongoing.event.location}</span> : null}
+            </div>
+            <div className="countdown">⏱ {nextCountdown}</div>
+          </button>
+        ) : next ? (
+          <button
+            type="button"
+            className="next-event hero-btn"
+            data-testid="next-event"
+            onClick={() => setDetail(next.event as unknown as EventDisplay)}
+          >
+            <div className="when">{nextTimeTxt}</div>
+            <div className="what">{next.event.title}</div>
+            <div className="meta">
+              {next.event.location ? <span>📍 {next.event.location}</span> : null}
+            </div>
+            <div className="countdown">⏱ {nextCountdown}</div>
+          </button>
+        ) : (
+          <div className="next-event hero-empty" data-testid="hero-empty">
+            <div className="what">🌤️ {t('dashboard.heroEmptyTitle')}</div>
+            <div className="hero-empty-sub">
+              {t('dashboard.heroEmptySub', { n: Math.floor(summary.freeMin / 60) })}
+            </div>
+            <button type="button" className="btn hero-cta" onClick={() => navigate('/tools')}>
+              {t('dashboard.heroEmptyCta')}
+            </button>
           </div>
-          <div className="what">{next.event.title}</div>
-          <div className="meta">
-            {next.event.location ? <span>📍 {next.event.location}</span> : null}
+        )
+      )}
+
+      {/* v2.4.0 (LOG #065) Priority & Alerts — gộp việc quá hạn + giấy tờ/bảo dưỡng,
+          luôn hiện khi có mục (không cho ẩn mất cảnh báo quan trọng §6.6) */}
+      {alerts.length > 0 && (
+        <>
+          <div className="section-label alerts-label">⚠️ {t('dashboard.alertsTitle')}</div>
+          <div className="card" data-testid="dash-alerts">
+            {alerts.map((a) => (
+              <button
+                key={a.id}
+                type="button"
+                className="set-row as-button"
+                data-testid="dash-alert-row"
+                onClick={() => navigate(a.route)}
+              >
+                <span className="alert-main">
+                  <span className={`sev-dot sev-${a.severity}`} />
+                  {a.kind === 'doc' ? '🪪' : '✅'} {a.title}
+                </span>
+                <span className="v">
+                  <span className={`chip ${a.severity >= 3 ? 'danger' : a.severity === 2 ? 'warn' : 'info'}`}>
+                    {a.detail === 'overdue1'
+                      ? t('dashboard.alertOverdue1')
+                      : a.detail.startsWith('overdue:')
+                        ? t('dashboard.alertOverdue', { n: Number(a.detail.slice(8)) })
+                        : a.detail === 'dueToday'
+                          ? t('dashboard.alertDueToday')
+                          : a.detail === 'docExpired'
+                            ? t('dash.docs.docExpired')
+                            : a.detail === 'docDue'
+                              ? t('dash.docs.docDue')
+                              : a.detail.startsWith('docSoon:')
+                                ? t('dash.docs.docSoon', { n: Number(a.detail.slice(8)) })
+                                : a.detail.startsWith('maintOver:')
+                                  ? t('dash.docs.maintOverDate', { n: Number(a.detail.slice(10)) })
+                                  : t('dash.docs.maintDate', { n: Number(a.detail.slice(7)) })}
+                  </span>
+                </span>
+              </button>
+            ))}
           </div>
-          <div className="countdown">⏱ {nextCountdown}</div>
-        </button>
+        </>
       )}
 
       {show('timeline') && (
@@ -207,29 +324,43 @@ export function DashboardPage(): React.JSX.Element {
               </div>
             ) : (
               <div className="timeline">
-                {[...events]
-                  .sort((a, b) => (a.start < b.start ? -1 : 1))
-                  .map((ev) => {
-                    const s = new Date(ev.start.length === 10 ? `${ev.start}T09:00:00` : ev.start);
-                    const e = ev.end.length > 10 ? new Date(ev.end) : null;
-                    const sTxt = Number.isNaN(s.getTime()) ? '' : ev.allDay ? t('dashboard.allDay') : formatTime(s);
-                    const eTxt = e && !Number.isNaN(e.getTime()) && !ev.allDay ? ` – ${formatTime(e)}` : '';
-                    return (
-                      <button
-                        key={ev.id}
-                        type="button"
-                        className="tl-item as-button"
-                        onClick={() => setDetail(ev)}
-                      >
-                        <span className="tl-time">{sTxt}</span>
-                        <span className="tl-bar" style={{ background: ev.color ?? '#2563EB' }} />
-                        <span className="tl-body">
-                          <span className="t">{ev.title}</span>
-                          <span className="s">{`${sTxt}${eTxt}${ev.location ? ` · 📍 ${ev.location}` : ''}`}</span>
-                        </span>
-                      </button>
-                    );
-                  })}
+                {(() => {
+                  const sorted = [...events].sort((a, b) => (a.start < b.start ? -1 : 1));
+                  const shown = sorted.slice(0, 10);
+                  const rest = sorted.length - shown.length;
+                  return (
+                    <>
+                      {shown.map((ev) => {
+                        const s = new Date(ev.start.length === 10 ? `${ev.start}T09:00:00` : ev.start);
+                        const e = ev.end.length > 10 ? new Date(ev.end) : null;
+                        const sTxt = Number.isNaN(s.getTime()) ? '' : ev.allDay ? t('dashboard.allDay') : formatTime(s);
+                        const eTxt = e && !Number.isNaN(e.getTime()) && !ev.allDay ? ` – ${formatTime(e)}` : '';
+                        const st = timelineStateOf(ev, nowMin);
+                        return (
+                          <button
+                            key={ev.id}
+                            type="button"
+                            className={`tl-item as-button ${st === 'past' ? 'past' : st === 'now' ? 'now' : ''}`}
+                            data-testid={`tl-row-${ev.id}`}
+                            onClick={() => setDetail(ev)}
+                          >
+                            <span className="tl-time">{sTxt}</span>
+                            <span className="tl-bar" style={{ background: ev.color ?? '#2563EB' }} />
+                            <span className="tl-body">
+                              <span className="t">{ev.title}{st === 'now' ? <span className="chip warn now-badge">{t('dashboard.happeningNow')}</span> : null}</span>
+                              <span className="s">{`${sTxt}${eTxt}${ev.location ? ` · 📍 ${ev.location}` : ''}`}</span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                      {rest > 0 && (
+                        <button type="button" className="tl-more" onClick={() => navigate('/agenda')}>
+                          {t('dashboard.timelineMore', { n: rest })}
+                        </button>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
             )}
           </div>
@@ -264,108 +395,41 @@ export function DashboardPage(): React.JSX.Element {
         </>
       )}
 
-      {show('upcoming') && settings.showHolidays && festivals.length > 0 && (
+      {/* v2.4.0 (LOG #065): gộp lễ/tết + kỷ niệm thành 1 card "Sắp tới" (§6.3.G) */}
+      {upcomingMerged.length > 0 && (
         <div className="card" data-testid="upcoming-card">
           <div className="section-label">{t('dashboard.upcoming')}</div>
-          {festivals.map((f) => {
-            const dTxt = new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit', year: 'numeric' }).format(f.date);
-            const left = f.daysLeft === 0 ? t('countdown.today') : f.daysLeft === 1 ? t('countdown.tomorrow') : t('countdown.inDays', { n: f.daysLeft });
+          {upcomingMerged.map((u) => {
+            const left =
+              u.daysUntil === 0
+                ? `🎉 ${t('countdown.today')}`
+                : u.daysUntil === 1
+                  ? t('countdown.tomorrow')
+                  : `⏳ ${t('countdown.inDays', { n: u.daysUntil })}`;
             return (
-              <button
-                key={f.nameKey}
-                type="button"
-                className="cd-item"
-                onClick={() => navigate(`/calendar?date=${f.date.getFullYear()}-${`${f.date.getMonth() + 1}`.padStart(2, '0')}-${`${f.date.getDate()}`.padStart(2, '0')}`)}
-              >
-                <span className="cd-icon">{f.isLunar ? '🌙' : '🎉'}</span>
+              <button key={u.id} type="button" className="cd-item" data-testid={`upcoming-row-${u.id}`} onClick={() => navigate(u.route)}>
+                <span className="cd-icon">{u.icon}</span>
                 <span className="cd-main">
-                  <span className="cd-name">{t(f.nameKey as TranslationKey)}</span>
-                  <span className="cd-date">{dTxt}{f.isLunar ? ' · ÂL' : ''}</span>
+                  <span className="cd-name">{u.title}</span>
+                  <span className="cd-date">{u.dateTxt}{u.lunarTag ? ' · ÂL' : ''}</span>
                 </span>
-                <span className={`cd-left${f.daysLeft <= 7 ? ' soon' : ''}`}>{left}</span>
+                <span className={`cd-left${u.daysUntil <= 7 ? ' soon' : ''}`}>{left}</span>
               </button>
             );
           })}
         </div>
       )}
 
-      {show('docs') && docAlerts.length > 0 && (
-        <>
-          <div className="section-label">{t('dash.docs.title')}</div>
-          <div className="card" data-testid="dash-docs">
-            {docAlerts.map((a) => {
-              const label =
-                a.kind === 'maintenance'
-                  ? (a.leftDays ?? 0) < 0
-                    ? t('dash.docs.maintOverDate', { n: -(a.leftDays ?? 0) })
-                    : t('dash.docs.maintDate', { n: a.leftDays ?? 0 })
-                  : a.status === 'expired'
-                    ? t('dash.docs.docExpired')
-                    : a.status === 'due'
-                      ? t('dash.docs.docDue')
-                      : t('dash.docs.docSoon', { n: a.leftDays ?? 0 });
-              const sev = a.severity >= 3 ? 'danger' : a.severity === 2 ? 'warn' : '';
-              return (
-                <button
-                  key={`${a.docId}-${a.kind}`}
-                  type="button"
-                  className="set-row as-button"
-                  data-testid="dash-doc-alert"
-                  onClick={() => navigate(`/docs?edit=${a.docId}`)}
-                >
-                  <span>{a.kind === 'maintenance' ? '🔧' : '🪪'} {a.title}</span>
-                  <span className="v">
-                    <span className={`chip ${sev}`}>{label}</span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </>
-      )}
-
-      {show('milestones') && anniv.length > 0 && (
-        <>
-          <div className="section-label">{t('timeline.dashCard')}</div>
-          <div className="card" data-testid="dash-milestones">
-            {anniv.map((a) => (
-              <button
-                key={a.milestone.id}
-                type="button"
-                className="set-row as-button"
-                data-testid="dash-milestone-row"
-                onClick={() => navigate('/timeline')}
-              >
-                <span>{a.milestone.icon} {a.milestone.title}</span>
-                <span className="v">
-                  <span className={`tl-count ${a.daysUntil <= 7 ? 'urgent' : ''}`}>
-                    {a.daysUntil === 0 ? `🎉 ${t('timeline.today')}` : `⏳ ${t('timeline.inDays', { n: a.daysUntil })}`}
-                  </span>
-                </span>
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-
       {show('quick') && (
         <>
           <div className="section-label">{t('dashboard.quickAccess')}</div>
           <div className="qa-grid" data-testid="dash-quick">
-            <button type="button" className="qa" onClick={() => { setEditing(null); setEditorOpen(true); }}>
-              <span className="ic">📅</span>{t('fab.event')}
-            </button>
-            <button type="button" className="qa" onClick={() => navigate('/tasks')}>
-              <span className="ic">✅</span>{t('fab.task')}
-            </button>
-            <button type="button" className="qa" onClick={() => navigate('/notebook')}>
-              <span className="ic">📝</span>{t('fab.note')}
+            {/* v2.4.0 (LOG #065): 4 lối chính + "Xem tất cả" — không trùng FAB (tạo mới) */}
+            <button type="button" className="qa" onClick={() => navigate('/planner')}>
+              <span className="ic">🤖</span>{t('planner.short')}
             </button>
             <button type="button" className="qa" onClick={() => navigate('/docs')}>
               <span className="ic">🪪</span>{t('fab.doc')}
-            </button>
-            <button type="button" className="qa" onClick={() => navigate('/planner')}>
-              <span className="ic">🤖</span>{t('planner.short')}
             </button>
             <button type="button" className="qa" onClick={() => navigate('/capture')}>
               <span className="ic">📥</span>{t('capture.short')}
@@ -373,8 +437,24 @@ export function DashboardPage(): React.JSX.Element {
             <button type="button" className="qa" onClick={() => navigate('/timeline')}>
               <span className="ic">🕰️</span>{t('timeline.short')}
             </button>
-            <button type="button" className="qa" onClick={() => navigate('/settings')} data-testid="qa-settings">
-              <span className="ic">⚙️</span>{t('settings.title')}
+            {qaAll && (
+              <>
+                <button type="button" className="qa" onClick={() => navigate('/tasks')}>
+                  <span className="ic">✅</span>{t('fab.task')}
+                </button>
+                <button type="button" className="qa" onClick={() => navigate('/notebook')}>
+                  <span className="ic">📝</span>{t('fab.note')}
+                </button>
+                <button type="button" className="qa" onClick={() => navigate('/tools')}>
+                  <span className="ic">🧰</span>{t('tools.short')}
+                </button>
+                <button type="button" className="qa" onClick={() => navigate('/settings')} data-testid="qa-settings">
+                  <span className="ic">⚙️</span>{t('settings.title')}
+                </button>
+              </>
+            )}
+            <button type="button" className="qa-more" data-testid="qa-more" aria-expanded={qaAll} onClick={() => setQaAll((v) => !v)}>
+              {qaAll ? t('dashboard.qaLess') : t('dashboard.qaMore')}
             </button>
           </div>
         </>

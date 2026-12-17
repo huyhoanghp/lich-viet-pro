@@ -192,14 +192,15 @@ const isoToday = () => isoIn(0);
   });
   check('DOC-E2E-09b', 'Ghi bảo dưỡng: log + km cập nhật 30500', maintProbe.logs === 1 && maintProbe.km === 30500, JSON.stringify(maintProbe));
 
-  // ==== DOC-E2E-10: Dashboard card Sắp hết hạn ====
+  // ==== DOC-E2E-10: Dashboard card Cần xử lý (v2.4.0 gộp cảnh báo — LOG #065) ====
   await p.goto(BASE + '#/', { waitUntil: 'load' });
   await sleep(1500);
-  const dashDocs = await p.locator('[data-testid="dash-docs"]').count();
-  const dashAlerts = await p.locator('[data-testid="dash-doc-alert"]').count();
-  check('DOC-E2E-10', 'Dashboard "Sắp hết hạn" hiển thị cảnh báo', dashDocs === 1 && dashAlerts >= 1, `alerts=${dashAlerts}`);
+  const dashDocs = await p.locator('[data-testid="dash-alerts"]').count();
+  const dashAlerts = await p.locator('[data-testid="dash-alert-row"]').count();
+  check('DOC-E2E-10', 'Dashboard "Cần xử lý" hiển thị cảnh báo giấy tờ', dashDocs === 1 && dashAlerts >= 1, `alerts=${dashAlerts}`);
   if (dashAlerts >= 1) {
-    await p.locator('[data-testid="dash-doc-alert"]').first().click();
+    const docRow = p.locator('[data-testid="dash-alert-row"]', { hasText: '🪪' }).first();
+    await docRow.click();
     await sleep(900);
     const editorFromDash = await p.locator('[data-testid="doc-editor"]').count();
     check('DOC-E2E-10b', 'Bấm cảnh báo → mở đúng hồ sơ', editorFromDash === 1, `editor=${editorFromDash}`);

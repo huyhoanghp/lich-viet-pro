@@ -85,12 +85,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const hasDays = /ngày|Today|Hôm nay/i.test(upTxt);
   check('TML-03', 'Mốc lunar 19/11 → card Kỷ niệm sắp đến (27/12/2026)', upVisible && hasWed && hasDays, upTxt.replace(/\n/g, ' | ').slice(0, 110));
 
-  // ==== TML-04: Dashboard card kỷ niệm ====
+  // ==== TML-04: Dashboard card Sắp tới (v2.4.0 gộp lễ + kỷ niệm — LOG #065) ====
   await p.goto(`${BASE}#/`, { waitUntil: 'load' });
   await sleep(1500);
-  const dashCard = await p.locator('[data-testid="dash-milestones"]').isVisible().catch(() => false);
-  const dashTxt = dashCard ? await p.locator('[data-testid="dash-milestones"]').innerText() : '';
-  check('TML-04', 'Dashboard card "Kỷ niệm sắp đến" (dash-milestones)', dashCard && dashTxt.includes('Kỷ niệm cưới ông bà'), dashTxt.replace(/\n/g, ' | ').slice(0, 90));
+  const dashCard = await p.locator('[data-testid="upcoming-card"]').isVisible().catch(() => false);
+  const dashTxt = dashCard ? await p.locator('[data-testid="upcoming-card"]').innerText() : '';
+  check('TML-04', 'Dashboard card "Sắp tới" chứa kỷ niệm cưới', dashCard && dashTxt.includes('Kỷ niệm cưới ông bà'), dashTxt.replace(/\n/g, ' | ').slice(0, 90));
 
   // ==== TML-05: sửa tiêu đề ====
   await p.goto(`${BASE}#/timeline`, { waitUntil: 'load' });

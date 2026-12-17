@@ -1844,6 +1844,92 @@ html[data-theme='dark'] .cal-day.lunar-fullmoon .lunar-sub {
 .next-event .what { font-size: 1.05rem; font-weight: 700; margin-top: 3px; }
 .next-event .meta { font-size: 0.75rem; opacity: .9; margin-top: 5px; display: flex; gap: 12px; }
 .next-event .countdown { margin-top: 8px; font-size: 0.8rem; background: rgba(255,255,255,.18); display: inline-block; padding: 3px 10px; border-radius: 999px; }
+
+/* v2.4.0 (LOG #065): Hero 3 trạng thái + sync dot + alerts + timeline states */
+.next-event.hero-empty {
+  background: var(--surface);
+  color: var(--text-1);
+  border: 1.5px dashed var(--border);
+  box-shadow: none;
+}
+
+.next-event .hero-empty-sub { font-size: 0.78rem; color: var(--text-2); margin-top: 4px; }
+
+.next-event .hero-cta {
+  margin-top: 10px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.next-event.now { outline: 2px solid rgba(255, 255, 255, 0.5); }
+
+.header-actions { display: flex; align-items: center; gap: 6px; }
+
+.sync-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  background: var(--surface-2);
+  padding: 0;
+  cursor: pointer;
+}
+
+.sync-dot.ok { background: var(--success); border-color: var(--success-soft); }
+
+.sync-dot.pending { background: var(--warning); border-color: var(--warning-soft); }
+
+.sync-dot.error { background: var(--danger); border-color: var(--danger-soft); }
+
+.alerts-label { color: var(--warning); }
+
+.alert-main { display: inline-flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+
+.sev-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+.sev-dot.sev-3 { background: var(--danger); }
+
+.sev-dot.sev-2 { background: var(--warning); }
+
+.sev-dot.sev-1 { background: var(--primary); }
+
+.timeline .tl-item.past { opacity: 0.55; }
+
+.timeline .tl-item.now .tl-time { color: var(--primary); font-weight: 800; }
+
+.timeline .tl-item.now .tl-body { border-color: var(--primary); }
+
+.now-badge { margin-left: 6px; font-size: 0.6rem; padding: 1px 6px; vertical-align: middle; }
+
+.tl-more {
+  display: block;
+  width: 100%;
+  border: none;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 8px 0 2px;
+  cursor: pointer;
+  text-align: center;
+}
+
+.qa-more {
+  grid-column: 1 / -1;
+  border: 1.5px dashed var(--border);
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border-radius: var(--radius-btn);
+  padding: 0.5rem;
+  cursor: pointer;
+}
+
+.qa-more:active { background: var(--surface-2); }
 .hero-btn { cursor: pointer; }
 
 /* Timeline */
