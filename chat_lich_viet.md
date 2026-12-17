@@ -1597,6 +1597,10 @@ Deploy **#46** (`21d4d17`) — live v1.9.0 xác minh.
 
 **Kết luận:** 6/6 vấn đề audit có mức P1–P2 đã xử lý; 2 tồn tại OPEN (UX-009 OCR chữ script — chờ ND; UX-010 PWA thiết bị thật — cần ND). Báo cáo đầy đủ trong docs/UX_AUDIT_2026-12-17.md + docs/DASHBOARD_REDESIGN.md.
 
+**Bài học:**
+- (78) **TDZ trong useMemo: unit + TS đều không bắt được** — biến khai báo SAU useMemo nhưng closure tham chiếu → build pass, chỉ nổ runtime "Cannot access before initialization" khi mở preview (bundle minified tên biến khó truy vết) → luôn smoke-test preview sau build trước deploy; khai báo const trước mọi useMemo dùng nó.
+- (79) **Seed dữ liệu test phải theo schema + múi giờ thật** — tasks dùng `dueAt` (không phải `due`); event start/end dùng ISO local thủ công (toISOString lệch múi giờ → deadline sai ngày); đóng reminder toast trước khi chụp ảnh E2E.
+
 ## 6. Nhật ký quyết định kỹ thuật (ADR)
 
 ### ADR-001 — Tech stack: React 19 + TypeScript + Vite + Dexie
@@ -2251,6 +2255,23 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | Run | ✅ success |
 | URL | https://huyhoanghp.github.io/lich-viet-pro/ — HTTP 200 |
 | Xác minh live | bundle `index-BKVPtq70.js` chứa "2.4.0" ✅ + hero-empty ✅ + "Cần xử lý" ✅ |
+
+### Deploy #69 — 2026-12-17 (LOG #065 phụ lục — đồng bộ registry/docs dự án)
+
+| Hạng mục | Giá trị |
+|---|---|
+| Commit | docs: bài học (78)(79) + Deploy #68/#69 + README v2.4.0 (12 phân hệ) + UI_UX_REDESIGN §4.1 cập nhật Dashboard |
+| Run | ✅ success |
+| URL | https://huyhoanghp.github.io/lich-viet-pro/ |
+| Ghi chú | chỉ docs — bundle không đổi (`index-BKVPtq70.js`) |
+
+### Deploy #68 — 2026-12-17 (LOG #065 docs)
+
+| Hạng mục | Giá trị |
+|---|---|
+| Commit | `b029280` — docs(LOG #065): §5.11 + §8 Deploy #67 + §10 + §11 row 2.4.0 |
+| Run | ✅ success |
+| URL | https://huyhoanghp.github.io/lich-viet-pro/ |
 
 ### Deploy #56 — 2026-12-17 (LOG #061 nâng cấp Capture M1–M3 — v2.1.1)
 

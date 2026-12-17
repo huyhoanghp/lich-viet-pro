@@ -39,6 +39,16 @@ Bottom Sheet · Toast (đã có) — bổ sung chuẩn hóa: **Card** (title + a
 - **Tùy chỉnh:** mỗi khối ẩn/hiện + đổi thứ tự (Cài đặt → Trang chủ). Mặc định giữ nguyên hiện hữu nếu ND không đổi.
 - Nguồn dữ liệu: service có sẵn + upcomingFestivals mở rộng thêm hồ sơ/bảo dưỡng ở Phase E — **không tạo nguồn dữ liệu mới**.
 
+> **Cập nhật v2.4.0 (LOG #065, ĐÃ ÁP DỤNG — Deep UX audit theo Nang_cap_Prompt_V2):**
+> 1. **Hero 3 trạng thái** — đang diễn ra (viền + badge + đếm ngược còn lại) / sắp tới / **trống** (🌤️ + số giờ trống + CTA "Xem lịch rảnh" → Tiện ích).
+> 2. **Block "⚠️ Cần xử lý" (mới)** — gộp việc quá hạn (sev 3) + việc hạn hôm nay non-low (sev 2) + giấy tờ hết hạn/đến hạn/còn n ngày + bảo dưỡng; sort severity giảm dần, max 5; **luôn hiện khi có mục (không cho ẩn)** — thay card "Sắp hết hạn" riêng của thiết kế cũ (F).
+> 3. **Timeline hôm nay** phân biệt past (mờ) / now (giờ primary + viền + badge "Đang diễn ra") / future; cap 10 + "+n sự kiện khác → Agenda".
+> 4. **Quick Access 4 chính + "Xem tất cả"** mở 4 phụ (Việc/Ghi chú/Tiện ích/Cài đặt) — bỏ ô "tạo sự kiện" trùng FAB.
+> 5. **Sắp tới gộp** lễ/tết + kỷ niệm 1 card sort theo ngày (thay 2 card rời).
+> 6. **Sync-dot header** (xanh/vàng/xám, bấm → Cài đặt) + Overview 4 ô bấm được.
+>
+> Chi tiết + phương án A/B: [DASHBOARD_REDESIGN.md](./DASHBOARD_REDESIGN.md) · prototype `design/dashboard_redesign_preview.html` · audit [UX_AUDIT_2026-12-17.md](./UX_AUDIT_2026-12-17.md).
+
 ### 4.2 Lịch tháng (màn 2)
 Giữ nguyên cấu trúc 4+1 view + panel ngày. Chuẩn hóa: 7 cột `minmax(0,1fr)` (đã fix P41), chip sự kiện ≤2 + "+N", panel kéo được trần 42% (đã có), caption âm lịch màu `--lunar`. Thêm: ô hôm nay viền cobalt + ô chọn nền cobalt (hiện chỉ ring). **Không đổi thao tác** — mọi cử chỉ giữ nguyên; nav ‹ Hôm nay › + seg vẫn là cách chính (không bắt buộc biết vuốt).
 
