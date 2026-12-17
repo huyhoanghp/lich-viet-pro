@@ -15,6 +15,7 @@ import { NotebookPage } from '../features/notebook/NotebookPage';
 import { DocsPage } from '../features/docs/DocsPage';
 import { PlannerPage } from '../features/planner/PlannerPage';
 import { CapturePage } from '../features/capture/CapturePage';
+import { TimelinePage } from '../features/timeline/TimelinePage';
 
 /**
  * Hash Router — phù hợp GitHub Pages project site (ADR-004):
@@ -42,9 +43,10 @@ export function AppRouter(): React.JSX.Element {
             <Route path="/sync" element={<SyncCenterPage />} />
             <Route path="/notebook" element={<NotebookPage />} />
             <Route path="/docs" element={<DocsPage />} />
-            {/* Phase F (LOG #059): Smart Planner; Phase G (LOG #060): Smart Capture */}
+            {/* Phase F (LOG #059): Smart Planner; Phase G (LOG #060): Smart Capture; Phase H (LOG #062): Timeline */}
             <Route path="/planner" element={<PlannerPage />} />
             <Route path="/capture" element={<CapturePage />} />
+            <Route path="/timeline" element={<TimelinePage />} />
             <Route path="*" element={<DashboardPage />} />
           </Route>
         </Routes>

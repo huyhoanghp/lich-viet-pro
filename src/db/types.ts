@@ -473,6 +473,40 @@ export interface MaintenanceRecord {
   createdAt: string;
 }
 
+/**
+ * Phase H — Life Timeline (LOG #062, v2.2.0; đặc tả Nang_cap_Prompt.md §IX):
+ * dấu mốc cá nhân (sinh/kết hôn/sinh con/bắt đầu công việc/thành tựu/kỷ niệm).
+ * Âm lịch TÁI DỤNG Lunar Engine (§IX "Không viết thuật toán lịch âm riêng").
+ * KHÔNG biến Timeline thành bản sao Agenda — đây là dải thời gian theo NĂM.
+ */
+export type MilestoneKind = 'birth' | 'wedding' | 'child' | 'career' | 'achievement' | 'memory' | 'other';
+
+export interface Milestone {
+  id: string;
+  title: string;
+  kind: MilestoneKind;
+  /** ISO ngày dương của mốc (năm đầu — với lunar là lần đầu ghi nhận). */
+  dateISO: string;
+  /** 'solar' = lặp theo ngày dương; 'lunar' = lặp theo ngày âm (Lunar Engine). */
+  calendarKind: 'solar' | 'lunar';
+  /** chỉ dùng khi calendarKind='lunar'. */
+  lunarDay: number | null;
+  lunarMonth: number | null;
+  lunarLeap: boolean;
+  /** true = kỷ niệm lặp hàng năm; false = mốc một lần (timeline hiển thị gốc). */
+  yearly: boolean;
+  icon: string;
+  /** ảnh tùy chọn (dataURL jpeg nhỏ ≤160px) — optional. */
+  photo: string | null;
+  notes: string;
+  /** nhắc trước N ngày (Dashboard "Kỷ niệm sắp đến"); 0 = tắt. */
+  remindDaysBefore: number;
+  archived: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+
 export interface AppMetadata {
   key: string;
   value: unknown;

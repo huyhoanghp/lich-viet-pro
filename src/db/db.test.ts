@@ -13,10 +13,10 @@ describe('Dexie schema v1', () => {
     await db.open();
   });
 
-  it('DB-TEST-01: mở DB v5 với đủ 27 bảng (v2/v3/v4 + v5 docs — 8.9/8.10/Phase D/E)', () => {
+  it('DB-TEST-01: mở DB v6 với đủ 28 bảng (v2/v3/v4/v5 + v6 milestones — 8.9/8.10/D/E/H)', () => {
     const tableNames = db.tables.map((t) => t.name).sort();
-    expect(db.verno).toBe(5);
-    expect(tableNames).toHaveLength(27);
+    expect(db.verno).toBe(6);
+    expect(tableNames).toHaveLength(28);
     for (const expected of [
       'activityLog',
       'appMetadata',
@@ -35,6 +35,7 @@ describe('Dexie schema v1', () => {
       'googleAccounts',
       'googleSyncStates',
       'lunarRules',
+      'milestones',
       'notebooks',
       'notes',
       'notificationHistory',

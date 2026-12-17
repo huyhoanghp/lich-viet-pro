@@ -34,7 +34,7 @@ import type {
   Notebook,
   RenewalRecord,
   Task,
-} from '../../db/types';
+ Milestone } from '../../db/types';
 import { getCloudAccount } from '../cloud/cloudAuth';
 import { getFirebaseRuntime } from '../cloud/firebase';
 
@@ -49,7 +49,8 @@ export type RtTable =
   | 'notes'
   | 'docs'
   | 'doc_renewals'
-  | 'doc_maintenances';
+  | 'doc_maintenances'
+  | 'milestones';
 export const RT_SETTINGS_ID = 'app';
 
 /**
@@ -186,7 +187,8 @@ async function pushTableRecords(
     | 'notes'
     | 'docs'
     | 'doc_renewals'
-    | 'doc_maintenances',
+    | 'doc_maintenances'
+    | 'milestones',
 ): Promise<void> {
   const account = await getCloudAccount();
   if (!account) return;
@@ -207,6 +209,7 @@ async function pushTableRecords(
         | DocProfile
         | RenewalRecord
         | MaintenanceRecord
+        | Milestone
       >
     >
   > = {
@@ -220,6 +223,7 @@ async function pushTableRecords(
     docs: () => db.docProfiles.toArray(),
     doc_renewals: () => db.docRenewals.toArray(),
     doc_maintenances: () => db.docMaintenances.toArray(),
+    milestones: () => db.milestones.toArray(),
   };
   const records = await getRecords[table]();
   const dirty = records.filter((r) => {
@@ -331,6 +335,10 @@ async function applyRecord(table: RtTable, id: string, d: RtDoc): Promise<void> 
       if (d.d === 1) await db.docMaintenances.delete(id);
       else await db.docMaintenances.put(d.p as MaintenanceRecord);
       return;
+    case 'milestones':
+      if (d.d === 1) await db.milestones.delete(id);
+      else await db.milestones.put(d.p as Milestone);
+      return;
     case 'settings': {
       const remote = d.p as AppSettings;
       const local = await db.settings.get('app');
@@ -372,6 +380,7 @@ async function openListeners(uid: string): Promise<void> {
     'docs',
     'doc_renewals',
     'doc_maintenances',
+    'milestones',
   ];
   for (const table of tables) {
     const colRef = collection(firestore as never, 'users', uid, rtCollectionName(table));

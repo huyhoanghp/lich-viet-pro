@@ -15,6 +15,7 @@ import {
   type GoogleAccount,
   type GoogleSyncState,
   type LunarRule,
+  type Milestone,
   type MaintenanceRecord,
   type NotificationHistory,
   type Notebook,
@@ -110,6 +111,7 @@ export class LichVietDB extends Dexie {
   docProfiles!: Table<DocProfile, string>;
   docRenewals!: Table<RenewalRecord, string>;
   docMaintenances!: Table<MaintenanceRecord, string>;
+  milestones!: Table<Milestone, string>;
 
   constructor() {
     super('lich-viet-pro');
@@ -156,6 +158,11 @@ export class LichVietDB extends Dexie {
       docProfiles: 'id, group, expiresAt, archived, updatedAt',
       docRenewals: 'id, docId, renewedAt',
       docMaintenances: 'id, vehicleId, date',
+    });
+
+    // Phase H (LOG #062): Life Timeline — dấu mốc cá nhân (§IX).
+    this.version(6).stores({
+      milestones: 'id, kind, dateISO, archived, updatedAt',
     });
   }
 }

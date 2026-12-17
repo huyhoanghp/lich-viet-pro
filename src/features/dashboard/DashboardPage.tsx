@@ -19,6 +19,8 @@ import {
   type TaskLike,
 } from './dashboardLogic';
 import { docAlertsOf, listDocs, todayIso, type DocAlert } from '../docs/docService';
+import { upcomingOf, type AnniversaryInfo } from '../timeline/milestoneLogic';
+import { listMilestones } from '../timeline/milestoneService';
 
 /**
  * Dashboard — Personal Command Center (Phase C, LOG #056 — Nang_cap_Prompt §4.2).
@@ -71,6 +73,20 @@ export function DashboardPage(): React.JSX.Element {
       const docs = await listDocs();
       if (!alive) return;
       setDocAlerts(docAlertsOf(docs, todayIso()));
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [editorOpen, pathname]);
+
+  // Phase H (LOG #062): card "Kỷ niệm sắp đến" — Life Timeline (§IX)
+  const [anniv, setAnniv] = useState<AnniversaryInfo[]>([]);
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const rows = await listMilestones();
+      if (!alive) return;
+      setAnniv(upcomingOf(rows, new Date(), 3, 60));
     })();
     return () => {
       alive = false;
@@ -308,6 +324,30 @@ export function DashboardPage(): React.JSX.Element {
         </>
       )}
 
+      {show('docs') && anniv.length > 0 && (
+        <>
+          <div className="section-label">{t('timeline.dashCard')}</div>
+          <div className="card" data-testid="dash-milestones">
+            {anniv.map((a) => (
+              <button
+                key={a.milestone.id}
+                type="button"
+                className="set-row as-button"
+                data-testid="dash-milestone-row"
+                onClick={() => navigate('/timeline')}
+              >
+                <span>{a.milestone.icon} {a.milestone.title}</span>
+                <span className="v">
+                  <span className={`chip ${a.daysUntil <= 7 ? 'warn' : ''}`}>
+                    {a.daysUntil === 0 ? t('timeline.today') : t('timeline.inDays', { n: a.daysUntil })}
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+
       {show('quick') && (
         <>
           <div className="section-label">{t('dashboard.quickAccess')}</div>
@@ -329,6 +369,9 @@ export function DashboardPage(): React.JSX.Element {
             </button>
             <button type="button" className="qa" onClick={() => navigate('/capture')}>
               <span className="ic">📥</span>{t('capture.short')}
+            </button>
+            <button type="button" className="qa" onClick={() => navigate('/timeline')}>
+              <span className="ic">🕰️</span>{t('timeline.short')}
             </button>
           </div>
         </>

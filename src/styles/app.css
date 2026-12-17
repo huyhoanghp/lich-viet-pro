@@ -2076,4 +2076,40 @@ html[data-theme='dark'] .cal-day.lunar-fullmoon .lunar-sub {
 
 .capture-origin { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13.5px; }
 
-.capture-lang-label { font-size: 12.5px; margin-left: auto; }
+.capture-lang-label { font-size: 12.5px; margin-left: auto; }
+
+/* ===== Phase H (LOG #062): Life Timeline ===== */
+
+.tl-toolbar { display: flex; justify-content: flex-end; margin: 10px 12px 4px; }
+
+.tl-up-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--border, rgba(127, 127, 127, 0.12)); }
+
+.tl-up-row:last-child { border-bottom: none; }
+
+.tl-up-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+
+.tl-ic { font-size: 22px; width: 30px; text-align: center; }
+
+.tl-title { font-weight: 600; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.tl-kind-row { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.tl-cal-row { display: flex; gap: 6px; }
+
+.tl-lunar-row { display: flex; align-items: center; gap: 8px; }
+
+.tl-lunar-row .input { width: 96px; }
+
+.tl-year-block { margin: 10px 12px; }
+
+.tl-year-head { display: flex; align-items: baseline; gap: 8px; padding: 4px 2px; }
+
+.tl-year { font-size: 20px; font-weight: 700; color: var(--primary); }
+
+.tl-item { display: flex; align-items: center; gap: 10px; margin: 8px 0; padding: 10px 12px; }
+
+.tl-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+
+.tl-notes { font-size: 13px; color: var(--muted); }
+
+.tl-actions { display: flex; gap: 2px; }
