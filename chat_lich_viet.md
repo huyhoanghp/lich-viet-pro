@@ -1570,6 +1570,33 @@ Deploy **#46** (`21d4d17`) — live v1.9.0 xác minh.
 - (76) **đổi tên class chung phải grep toàn bộ test scripts**: `.tl-item`/`.cal-switch` là class dùng chung code + E2E — đổi tên/CSS phải `grep 'cal-switch' scripts/` để patch selector E2E cùng lúc (pw-pro10/phase35 fail trong regression là phát hiện, không phải sự cố).
 - (77) **flex: 1 trên tab bar nhiều tab = cắt nhãn**: >5 tab không dùng flex:1 ép 1 hàng — dùng grid N cột (nhãn nguyên vẹn) hoặc cho wrap với min-width; verify bằng probe clip (scrollWidth > clientWidth) chứ không chỉ nhìn qua ảnh.
 
+§5.11 — ND V2: DEEP UX AUDIT + DASHBOARD TODAY-FIRST REDESIGN (v2.4.0, LOG #065)
+
+**Yêu cầu ND (Nang_cap_Prompt_V2.md):** audit toàn app theo THINH→AUDIT→ANALYZE→PLAN→DESIGN→IMPLEMENT→TEST→REVIEW→REPORT; redesign Dashboard theo mô hình Today-first; prototype A/B trước; triển khai thật, không dừng ở báo cáo.
+
+**Audit — phát hiện chính (bảng đầy đủ: docs/UX_AUDIT_2026-12-17.md):**
+- **P1 UX-001 cảnh báo bị chìm:** việc quá hạn/giấy tờ hết hạn nằm sâu dưới 5 khối — journey "mở app buổi sáng" FAIL.
+- **P1 UX-002 Hero trống** khi không có sự kiện.
+- **P1 UX-003 Timeline** hiện cả sự kiện đã qua không phân biệt (nhìn stale buổi tối).
+- **P2 UX-004** QA trùng FAB (ô "tạo sự kiện") + nhồi 8 ô; **P2 UX-005** lễ + kỷ niệm 2 card rời; **P3 UX-006** không có tín hiệu đồng bộ trên Home.
+
+**DESIGN:** prototype tương tác `design/dashboard_redesign_preview.html` — A Today-first vs B Productivity Command Center (đổi A/B, sáng/tối, dữ liệu ít/nhiều). **Chốt A**: 5 câu hỏi §6.2 xoay quanh "hôm nay"; B thiếu cơ sở số liệu (vi phạm "không tạo dữ liệu giả"); A rủi ro thấp giữ kiến trúc khối.
+
+**IMPLEMENT v2.4.0 (DashboardPage + dashboardLogic + CSS + i18n 12 keys):**
+1. **Hero 3 trạng thái** — đang diễn ra (viền + badge) / sắp tới / trống (🌤️ + số giờ trống + CTA "Xem lịch rảnh" → Tiện ích).
+2. **⚠️ CẦN XỬ LÝ (mới, luôn hiện khi có mục — không cho ẩn §6.6):** `alertsOf` gộp việc quá hạn (sev3 "Quá hạn n ngày") + việc hạn hôm nay non-low (sev2) + giấy tờ hết hạn/đến hạn/còn n ngày + bảo dưỡng — sort severity giảm dần, max 5, sev-dot + chip, bấm → đúng module.
+3. **Timeline states:** past (opacity .55) / now (giờ primary + viền + badge "Đang diễn ra") / future; **cap 10** + "+n sự kiện khác → Agenda" (20 events không vỡ trang).
+4. **QA 4 chính** (Planner/Sổ hạn/Capture/Timeline) + "⋯ Xem tất cả" mở 4 phụ (Việc/Ghi chú/Tiện ích/Cài đặt); bỏ ô trùng FAB.
+5. **Sắp tới gộp:** lễ + kỷ niệm 1 card sort theo ngày (`mergeUpcoming`, max 6); toggle upcoming/milestones vẫn kiểm soát nguồn.
+6. **Sync-dot header** (xanh/vàng/xám theo syncQueue + googleSyncStates, bấm → Cài đặt).
+7. Cài đặt → Trang chủ: bỏ row 'docs' (cảnh báo luôn hiện), giữ 9 khối + tiết khí.
+
+**TEST:** unit **356/356** (8 mới DASH-A01..08); lint 0 error; **pw-pro19 mới 11/11** (DASH-01..11: header+sync-dot/hero/hero-empty/overview-nav/alerts severity/timeline states/QA expand/upcoming gộp/ẩn–hiện block/20-events cap/dark); regression **28/29 + pw-pro2 standalone 15/15** (patch pw-pro13 → dash-alerts, pw-pro17 → upcoming-card); TDZ lesson: useMemo dùng biến khai báo sau → build lỗi runtime "Cannot access before initialization" — chỉ phát hiện khi chạy thật, **unit không bắt được** → luôn smoke-test preview sau build trước deploy.
+- Ảnh trước/sau: artifacts/dashboard-audit/before-*/after-*.png (light 360/390/430 + dark 390 + huge). Sau: hero "Đang diễn ra" + CẦN XỬ LÝ đứng ngay dưới hero.
+- Fix seed chụp ảnh: tasks field `dueAt` (không phải `due`) + ISO local thủ công (toISOString bị lệch múi giờ) + đóng reminder toast trước chụp.
+
+**Kết luận:** 6/6 vấn đề audit có mức P1–P2 đã xử lý; 2 tồn tại OPEN (UX-009 OCR chữ script — chờ ND; UX-010 PWA thiết bị thật — cần ND). Báo cáo đầy đủ trong docs/UX_AUDIT_2026-12-17.md + docs/DASHBOARD_REDESIGN.md.
+
 ## 6. Nhật ký quyết định kỹ thuật (ADR)
 
 ### ADR-001 — Tech stack: React 19 + TypeScript + Vite + Dexie
@@ -2216,6 +2243,15 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | URL | https://huyhoanghp.github.io/lich-viet-pro/ — HTTP 200 |
 | Xác minh live | bundle `index-CspwvCvB.js` chứa "2.3.1" ✅ + tools-tabs ✅ + chip.brand ✅ |
 
+### Deploy #67 — 2026-12-17 (LOG #065 Deep UX audit + Dashboard Today-first — v2.4.0)
+
+| Hạng mục | Giá trị |
+|---|---|
+| Commit | `7c0b1a8` — feat(ND V2, LOG #065): Hero 3 trạng thái + Cần xử lý gộp severity + Timeline states + QA expand + Sắp tới gộp + sync-dot; 8 unit mới (356/356) + pw-pro19 11/11; prototype + 2 docs + before/after |
+| Run | ✅ success |
+| URL | https://huyhoanghp.github.io/lich-viet-pro/ — HTTP 200 |
+| Xác minh live | bundle `index-BKVPtq70.js` chứa "2.4.0" ✅ + hero-empty ✅ + "Cần xử lý" ✅ |
+
 ### Deploy #56 — 2026-12-17 (LOG #061 nâng cấp Capture M1–M3 — v2.1.1)
 
 | Hạng mục | Giá trị |
@@ -2506,7 +2542,7 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 
 ## 10. Working Checkpoint
 
-- **Phase hiện tại:** **v2.3.1 (deploy #65, LOG #064)** — **phản hồi ND #66 XONG**: Tools tabs grid 4 cột hết cắt nhãn (ảnh verify 360/390px); Dashboard 5 cải tiến (tl-item conflict → mil-item, chip.brand CSS, qa 8 ô ⚙️, toggle milestones/tietkhi, overview bấm được); unit 348/348 + regression 28/28 (patch 3 test selector); bài học (76)(77). **9 phase A–I + 2 vòng phản hồi ND hoàn tất — chờ ND kiểm tra live + hướng tiếp.**
+- **Phase hiện tại:** **v2.4.0 (deploy #67, LOG #065)** — **Deep UX audit + Dashboard Today-first redesign XONG theo Nang_cap_Prompt_V2**: 6 vấn đề P1–P2 xử lý (Hero 3 trạng thái, Cần xử lý gộp severity luôn hiện, Timeline past/now/future, QA 4+expand, Sắp tới gộp, sync-dot); unit 356/356 + pw-pro19 11/11 + regression 28/29 (pw-pro2 standalone 15/15); prototype A/B + UX_AUDIT + DASHBOARD_REDESIGN + before/after screenshots. **Chờ ND nghiệm thu live + thiết bị thật.**
 - **Việc đã hoàn thành:** Phase 1–3.6 ACCEPTED; Phase 4 + LIVE TEST 9/9 (LOG #014); Phase 4.1–4.11; Phase 5.1–5.3 (LOG #037) + console + verify thật (LOG #038); Phase 6 (LOG #039) + 6.1 (LOG #040); Phase 7 realtime (LOG #041 duyệt, 0.12.0); **Phase 8 13/13 (LOG #042 duyệt, 0.14.0)**; fix phản hồi ND (LOG #043/#043b); audit sâu (LOG #044, 0.15.0); **Phase 9A (LOG #045, 1.0.0)**; **Phase 10 #5 (LOG #046, 1.1.0)** + fix ND (#047–#049, 1.1.1–1.1.3); **10#6 đủ 6/6 (LOG #050/#051, 1.2.0–1.3.0)**; **fix vuốt + 5 tính năng PRO (LOG #052–#054, 1.3.1–1.5.0)**; **Phase A audit (LOG #055, 1.6.0)**.
 - **Việc đang thực hiện:** (không) — checkpoint deploy #44 xong, docs cập nhật; chuẩn bị Phase E Sổ hạn giấy tờ. pw-phase4-live (Google live) chờ ND đăng nhập popup để chạy lại.
 - **Việc chưa thực hiện (kế hoạch v2 đã duyệt):** Phase B prototype 12 màn → ND duyệt → C UI Foundation (1.7.0) → D Notebook (1.8.0) → E Sổ hạn + bảo dưỡng (1.9.0) → F AI Smart Planner (2.0.0) → G Smart Capture (2.1.0) → H Life Timeline (2.2.0) → I Final QA (2.3.0); đặc tả roadmap mở (Family Hub/Habit/Push) trong Phase A docs; các KI cũ (KI-004 PWA install máy thật, KI-011 GIS timeout).
@@ -2566,6 +2602,7 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | 1.9.0 | 2026-12-15 | **LOG #058 — Phase E Sổ hạn giấy tờ (ND duyệt):** Dexie **v5** thêm `docProfiles`/`docRenewals`/`docMaintenances` (schema data 2→3 — backup mới chặn restore về app cũ); **hồ sơ là nguồn gốc** — Calendar/Tasks tham chiếu qua eventLink/taskLink chống trùng (§7.9); **DocsPage** (#/docs thật thay coming soon — chips nhóm cá nhân/phương tiện/hợp đồng + lưu trữ, card cảnh báo severity, card hồ sơ status chip tự tính + hạn + identity che `•••• XXXX` + cảnh báo bảo dưỡng); **DocEditor** (mốc nhắc 90/30/7/1/0 tắt/bật, vehicle fields biển số/km/chu kỳ ngày∨km∨cả-hai, lịch sử gia hạn + bảo dưỡng); nút nhanh **Gia hạn / Tạo sự kiện / Tạo việc / Ghi bảo dưỡng** (prompt flow — event allDay đúng hạn + reminders từ mốc nhắc ×1440′, task "Gia hạn:"/"Đưa X đi bảo dưỡng"); **Dashboard card "Sắp hết hạn"** (severity≥2, tối đa 4, bấm mở đúng hồ sơ); RT mở rộng docs/doc_renewals/doc_maintenances (tombstone) — cloud backup/restore tự phủ; SearchPage "Giấy tờ ({n})". **Lỗi thật fix:** flow tạo mới hỏng (save() guard doc null — editor mới render doc={null}); effect mở editor clear params → re-run đóng ngay; toggleArchive ghi DB nhưng form stale → save-on-close ghi đè ngược. Unit **292/292** (DOC 16) + pw-pro13 15/15 + pw-pro11 17/17 (patch /docs trang thật) + regression 23 suite + rt 7/7 + cloud 12/12; deploy #46 — live v1.9.0 |
 | 1.9.1 | 2026-12-15 | **LOG #058a — fix phản hồi ND (editor hồ sơ bị che):** pattern overlay Notebook tái dùng cho DocEditor nhưng không có scroll container — form hồ sơ dài vượt viewport → các trường dưới fold bị che không cuộn được. Thêm `.nb-editor-body` (flex:1 + min-height:0 + overflow-y:auto) bọc toàn bộ nội dung dưới header + textarea note trong form rút 180→96px (form tạo mới gọn vừa màn hình). E2E thêm DOC-E2E-13 — pro13 **16/16**; deploy #48 — live v1.9.1 |
 | 2.2.2 | 2026-12-17 | **LOG #062 — fix yêu cầu ND: count down nổi bật:** badge `tl-count` solid `--primary`/`--danger` + `--on-primary` (token theme → tương phản đúng cả sáng/tối, verify computed-style 2 chế độ + screenshot) trong Timeline "Kỷ niệm sắp đến" + Dashboard card; deploy #62 — live v2.2.2 |
+| 2.4.0 | 2026-12-17 | **LOG #065 — Deep UX audit + Dashboard Today-first (Nang_cap_Prompt_V2):** audit toàn app → 6 P1–P2 (cảnh báo chìm, hero trống, timeline stale, QA trùng FAB, 2 card rời, thiếu sync signal); prototype A/B (chốt A Today-first); Hero 3 trạng thái + block Cần xử lý (alertsOf severity, luôn hiện) + Timeline past/now/future cap 10 + QA 4+Xem tất cả + Sắp tới gộp lễ+kỷ niệm + sync-dot; logic thuần 3 hàm mới + 8 unit DASH-A (356/356); pw-pro19 11/11; regression 28/29 (pro2 standalone 15/15); docs UX_AUDIT_2026-12-17 + DASHBOARD_REDESIGN + prototype HTML + 10 ảnh before/after; deploy #67 — live v2.4.0 |
 | 2.3.1 | 2026-12-17 | **LOG #064 — phản hồi ND #66 (UX Tiện ích + Dashboard):** tools tabs 7 tab ép 1 hàng 49px cắt toàn bộ nhãn → grid 4 cột 2 hàng + nhãn "Âm–dương"; Dashboard — CSS .tl-item xung đột TimelinePage đè Phase C → đổi mil-item; .chip.brand thiếu CSS → định nghĩa + Capture tabs active/aria-pressed; qa-grid 8 ô thêm ⚙️ Cài đặt; Kỷ niệm tách toggle riêng + Tiết khí vào home-blocks (10 khối); overview 4 ô bấm được; unit 348/348 + regression 28/28; bài học (76)(77); deploy #65 — live v2.3.1 |
 | 2.3.0 | 2026-12-17 | **LOG #063 — Phase I Final QA (9/9 phase hoàn tất):** I-1 regression 28 suites + unit 348/348; I-2 real-touch pw-pro2 15/15 + multi-device pw-rt 7/7 + backup/restore pw-cloud 12/12 (máy mới khôi phục); I-3 device test pw-pro18 mới — 4 viewport 360/390/768/1280 không tràn ngang + perf load 140ms / JS 0.21MB (6/6); I-4 security scan — firebase apiKey public-by-design (rules là hàng rào thật), eval false positive, .env sạch; bài học (74)(75); deploy #63 — live v2.3.0 |
 | 2.2.1 | 2026-12-17 | **LOG #062 — fix UX chip Timeline (ND báo):** chip chọn không phản hồi vì class `brand` không có trong CSS → đổi `active` (nền xanh sẵn có) ở 4 nhóm kind/cal-solar-lunar/icon/remind + thêm `aria-pressed` (a11y) + giữ icon người dùng chọn khi đổi loại mốc; bài học (73); unit 348/348 + pw-pro17 8/8; deploy #60 — live v2.2.1 |
