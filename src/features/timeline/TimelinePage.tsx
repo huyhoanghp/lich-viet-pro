@@ -143,9 +143,12 @@ export function TimelineBody(): React.JSX.Element {
               <span className="tl-up-main">
                 <span className="tl-title">{a.milestone.title}</span>
                 <span className="muted search-hit-sub">
-                  {a.nextDate} · {nthLabelOf(a) !== null ? `${t('timeline.nth', { n: a.yearsDone })} · ` : ''}
-                  {a.daysUntil === 0 ? t('timeline.today') : t('timeline.inDays', { n: a.daysUntil })}
+                  {a.nextDate}
+                  {nthLabelOf(a) !== null ? ` · ${t('timeline.nth', { n: a.yearsDone })}` : ''}
                 </span>
+              </span>
+              <span className={`tl-count ${a.daysUntil <= 7 ? 'urgent' : ''}`} data-testid="tl-count-badge">
+                {a.daysUntil === 0 ? `🎉 ${t('timeline.today')}` : `⏳ ${t('timeline.inDays', { n: a.daysUntil })}`}
               </span>
               {shouldRemind(a) && <span className="chip warn">{t('timeline.remind')}</span>}
             </div>

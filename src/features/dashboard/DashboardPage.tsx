@@ -338,8 +338,8 @@ export function DashboardPage(): React.JSX.Element {
               >
                 <span>{a.milestone.icon} {a.milestone.title}</span>
                 <span className="v">
-                  <span className={`chip ${a.daysUntil <= 7 ? 'warn' : ''}`}>
-                    {a.daysUntil === 0 ? t('timeline.today') : t('timeline.inDays', { n: a.daysUntil })}
+                  <span className={`tl-count ${a.daysUntil <= 7 ? 'urgent' : ''}`}>
+                    {a.daysUntil === 0 ? `🎉 ${t('timeline.today')}` : `⏳ ${t('timeline.inDays', { n: a.daysUntil })}`}
                   </span>
                 </span>
               </button>

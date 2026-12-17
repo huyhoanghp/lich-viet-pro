@@ -2113,3 +2113,20 @@ html[data-theme='dark'] .cal-day.lunar-fullmoon .lunar-sub {
 .tl-notes { font-size: 13px; color: var(--muted); }
 
 .tl-actions { display: flex; gap: 2px; }
+
+/* v2.2.2 (LOG #062): badge đếm ngược nổi bật — token theme → đúng tương phản sáng/tối */
+.tl-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: var(--primary);
+  color: var(--on-primary);
+  border-radius: 999px;
+  padding: 0.18rem 0.65rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.tl-count.urgent { background: var(--danger); }
