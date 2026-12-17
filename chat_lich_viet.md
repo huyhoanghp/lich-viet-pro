@@ -1601,6 +1601,25 @@ Deploy **#46** (`21d4d17`) — live v1.9.0 xác minh.
 - (78) **TDZ trong useMemo: unit + TS đều không bắt được** — biến khai báo SAU useMemo nhưng closure tham chiếu → build pass, chỉ nổ runtime "Cannot access before initialization" khi mở preview (bundle minified tên biến khó truy vết) → luôn smoke-test preview sau build trước deploy; khai báo const trước mọi useMemo dùng nó.
 - (79) **Seed dữ liệu test phải theo schema + múi giờ thật** — tasks dùng `dueAt` (không phải `due`); event start/end dùng ISO local thủ công (toISOString lệch múi giờ → deadline sai ngày); đóng reminder toast trước khi chụp ảnh E2E.
 
+§5.12 — PHẢN HỒI ND: CÀI ĐẶT TRÙNG + XOÁ BACKUP CLOUD + XOÁ HOÀN TẠC (v2.4.1, LOG #066)
+
+**Yêu cầu ND (3 ý):** (1) "Cài đặt" xuất hiện trùng ở Dashboard và giao diện chính; (2) Cài đặt nâng cao cần thêm chức năng Xoá bản backup trên đám mây; (3) "Hoạt động và hoàn tác" có nhiều mục hoàn tác — tại sao? — và ND muốn xoá vĩnh viễn.
+
+**AUDIT — nguyên nhân gốc:**
+- (1) v2.4.0 thêm ô "Cài đặt" vào QA mở rộng Dashboard — trùng tab Cài đặt trên bottom nav (luôn hiển thị) → bỏ ô khỏi Dashboard (qa-more mở còn 3 ô phụ).
+- (2) Cloud backup chỉ có nút "Khôi phục"; prune tự động giữ ≤5 bản lưu tay — không có xoá tay.
+- (3) MỌI mutation (tạo/sửa/xoá/tách/nhân bản/nhập sự kiện + việc) đều ghi 1 entry vào activityLog (cap 50, hiển thị 8 gần nhất); entry đã hoàn tác vẫn nằm; chưa có cách xoá → danh sách phình là ĐÚNG thiết kế cũ, giờ thêm xoá vĩnh viễn.
+
+**IMPLEMENT v2.4.1:**
+1. DashboardPage: bỏ ô qa-settings (DASH-07 đổi: qa-more → 7, settings=0).
+2. cloudBackup.ts: `deleteCloudBackup(id)` (xoá parts + meta doc Firestore) + `metaAfterDelete` thuần (id === lastId → clear dedupe để auto chạy lại); CloudBackupSection: nút 🗑 mỗi row + confirm-sheet; i18n `settings.cloudDelete/Deleting/Deleted/DeleteConfirmTitle/Body` (vi/en).
+3. activityLog.ts: `deleteActivityEntry(id)` + `clearActivityLog()`; ActivityLogSection: nút 🗑 từng entry + nút "Xoá tất cả" (confirm-sheet cảnh báo không hoàn tác lại được); CSS .activity-head/.activity-clear/.activity-del; i18n `activity.delete/deleteAll/clearing/clearConfirmTitle/Body` (vi/en).
+
+**FIX BUG THẬT phát hiện qua E2E:** sự kiện qua nửa đêm (23:00–00:00) bị coi là PAST vì `minutesOf` chỉ lấy HH:mm bỏ ngày (end 00:00 = 0 phút ≤ now) → hero biến mất, timeline sai, giờ trống sai. Fix `endOffsetMin(start,end)` (+1440/ngày chênh) áp cho summarizeDay + nextEventOf + timelineStateOf; 3 unit DASH-A09..11 (23:00–00:00 → future lúc 22:05, now lúc 23:30; 20:00 17/12→02:00 19/12 = 30h). Unit không bắt được vì test cũ chỉ dùng end cùng ngày.
+
+**E2E:** pw-pro20 mới 6/6 (SET-01..06: QA không Cài đặt / 🗑 từng mục + Xoá tất cả / xoá 1 biến mất / clear confirm / cloud section render chưa đăng nhập / 0 pageerror); pw-cloud thêm CLD-E2E-12 (xoá backup thật trên Firestore emulator: 6→5 rows) — 13/13; patch pw-pro11 slot DASH-02 hợp lệ mọi giờ (23h → 23:30–00:15 cross-midnight, giờ khác → now+5') + pw-pro19 DASH-07; patch pw-cloud CLD-E2E-10 selector (row giờ có 2 nút → hasText 'Khôi phục').
+
+**Kết quả:** unit **363/363** (7 mới); lint 0 error; pw-pro19 11/11; pw-pro20 6/6; pw-cloud 13/13; regression **28/29 + pw-pro2 standalone 15/15 ×2** (16b.1 RT flake 30.8s sát timeout khi emulator gánh cloud suite — không phải bug code, standalone pass liên tục).
 ## 6. Nhật ký quyết định kỹ thuật (ADR)
 
 ### ADR-001 — Tech stack: React 19 + TypeScript + Vite + Dexie
@@ -2256,6 +2275,15 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | URL | https://huyhoanghp.github.io/lich-viet-pro/ — HTTP 200 |
 | Xác minh live | bundle `index-BKVPtq70.js` chứa "2.4.0" ✅ + hero-empty ✅ + "Cần xử lý" ✅ |
 
+### Deploy #70 — 2026-12-17 (LOG #066 phản hồi ND — v2.4.1)
+
+| Hạng mục | Giá trị |
+|---|---|
+| Commit | `5c068cc` — feat(ND LOG #066): bỏ ô Cài đặt trùng + xoá backup cloud + xoá vĩnh viễn hoàn tác; FIX cross-midnight; pw-pro20 6/6 + CLD-E2E-12; 363/363 |
+| Run | ✅ success |
+| URL | https://huyhoanghp.github.io/lich-viet-pro/ — HTTP 200 |
+| Xác minh live | bundle `index-wbt1HtwD.js` chứa "2.4.1" ✅ + activity-clear ✅ + confirm xoá backup ✅ |
+
 ### Deploy #69 — 2026-12-17 (LOG #065 phụ lục — đồng bộ registry/docs dự án)
 
 | Hạng mục | Giá trị |
@@ -2563,7 +2591,7 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 
 ## 10. Working Checkpoint
 
-- **Phase hiện tại:** **v2.4.0 (deploy #67, LOG #065)** — **Deep UX audit + Dashboard Today-first redesign XONG theo Nang_cap_Prompt_V2**: 6 vấn đề P1–P2 xử lý (Hero 3 trạng thái, Cần xử lý gộp severity luôn hiện, Timeline past/now/future, QA 4+expand, Sắp tới gộp, sync-dot); unit 356/356 + pw-pro19 11/11 + regression 28/29 (pw-pro2 standalone 15/15); prototype A/B + UX_AUDIT + DASHBOARD_REDESIGN + before/after screenshots. **Chờ ND nghiệm thu live + thiết bị thật.**
+- **Phase hiện tại:** **v2.4.1 (deploy #70, LOG #066)** — **3 phản hồi ND XONG**: bỏ ô Cài đặt trùng bottom nav, nút xoá vĩnh viễn backup cloud (emulator CLD-E2E-12), nút 🗑 từng mục + Xoá tất cả lịch sử hoạt động; **fix bug thật** sự kiện qua nửa đêm bị coi là past (endOffsetMin + DASH-A09..11); unit 363/363 + pw-pro20 6/6 + pw-cloud 13/13; regression 28/29 (pro2 standalone 15/15 ×2 — RT flake). **Chờ ND nghiệm thu live.**
 - **Việc đã hoàn thành:** Phase 1–3.6 ACCEPTED; Phase 4 + LIVE TEST 9/9 (LOG #014); Phase 4.1–4.11; Phase 5.1–5.3 (LOG #037) + console + verify thật (LOG #038); Phase 6 (LOG #039) + 6.1 (LOG #040); Phase 7 realtime (LOG #041 duyệt, 0.12.0); **Phase 8 13/13 (LOG #042 duyệt, 0.14.0)**; fix phản hồi ND (LOG #043/#043b); audit sâu (LOG #044, 0.15.0); **Phase 9A (LOG #045, 1.0.0)**; **Phase 10 #5 (LOG #046, 1.1.0)** + fix ND (#047–#049, 1.1.1–1.1.3); **10#6 đủ 6/6 (LOG #050/#051, 1.2.0–1.3.0)**; **fix vuốt + 5 tính năng PRO (LOG #052–#054, 1.3.1–1.5.0)**; **Phase A audit (LOG #055, 1.6.0)**.
 - **Việc đang thực hiện:** (không) — checkpoint deploy #44 xong, docs cập nhật; chuẩn bị Phase E Sổ hạn giấy tờ. pw-phase4-live (Google live) chờ ND đăng nhập popup để chạy lại.
 - **Việc chưa thực hiện (kế hoạch v2 đã duyệt):** Phase B prototype 12 màn → ND duyệt → C UI Foundation (1.7.0) → D Notebook (1.8.0) → E Sổ hạn + bảo dưỡng (1.9.0) → F AI Smart Planner (2.0.0) → G Smart Capture (2.1.0) → H Life Timeline (2.2.0) → I Final QA (2.3.0); đặc tả roadmap mở (Family Hub/Habit/Push) trong Phase A docs; các KI cũ (KI-004 PWA install máy thật, KI-011 GIS timeout).
@@ -2623,6 +2651,7 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | 1.9.0 | 2026-12-15 | **LOG #058 — Phase E Sổ hạn giấy tờ (ND duyệt):** Dexie **v5** thêm `docProfiles`/`docRenewals`/`docMaintenances` (schema data 2→3 — backup mới chặn restore về app cũ); **hồ sơ là nguồn gốc** — Calendar/Tasks tham chiếu qua eventLink/taskLink chống trùng (§7.9); **DocsPage** (#/docs thật thay coming soon — chips nhóm cá nhân/phương tiện/hợp đồng + lưu trữ, card cảnh báo severity, card hồ sơ status chip tự tính + hạn + identity che `•••• XXXX` + cảnh báo bảo dưỡng); **DocEditor** (mốc nhắc 90/30/7/1/0 tắt/bật, vehicle fields biển số/km/chu kỳ ngày∨km∨cả-hai, lịch sử gia hạn + bảo dưỡng); nút nhanh **Gia hạn / Tạo sự kiện / Tạo việc / Ghi bảo dưỡng** (prompt flow — event allDay đúng hạn + reminders từ mốc nhắc ×1440′, task "Gia hạn:"/"Đưa X đi bảo dưỡng"); **Dashboard card "Sắp hết hạn"** (severity≥2, tối đa 4, bấm mở đúng hồ sơ); RT mở rộng docs/doc_renewals/doc_maintenances (tombstone) — cloud backup/restore tự phủ; SearchPage "Giấy tờ ({n})". **Lỗi thật fix:** flow tạo mới hỏng (save() guard doc null — editor mới render doc={null}); effect mở editor clear params → re-run đóng ngay; toggleArchive ghi DB nhưng form stale → save-on-close ghi đè ngược. Unit **292/292** (DOC 16) + pw-pro13 15/15 + pw-pro11 17/17 (patch /docs trang thật) + regression 23 suite + rt 7/7 + cloud 12/12; deploy #46 — live v1.9.0 |
 | 1.9.1 | 2026-12-15 | **LOG #058a — fix phản hồi ND (editor hồ sơ bị che):** pattern overlay Notebook tái dùng cho DocEditor nhưng không có scroll container — form hồ sơ dài vượt viewport → các trường dưới fold bị che không cuộn được. Thêm `.nb-editor-body` (flex:1 + min-height:0 + overflow-y:auto) bọc toàn bộ nội dung dưới header + textarea note trong form rút 180→96px (form tạo mới gọn vừa màn hình). E2E thêm DOC-E2E-13 — pro13 **16/16**; deploy #48 — live v1.9.1 |
 | 2.2.2 | 2026-12-17 | **LOG #062 — fix yêu cầu ND: count down nổi bật:** badge `tl-count` solid `--primary`/`--danger` + `--on-primary` (token theme → tương phản đúng cả sáng/tối, verify computed-style 2 chế độ + screenshot) trong Timeline "Kỷ niệm sắp đến" + Dashboard card; deploy #62 — live v2.2.2 |
+| 2.4.1 | 2026-12-17 | **LOG #066 — 3 phản hồi ND + fix bug:** bỏ ô Cài đặt khỏi Dashboard QA (trùng bottom nav); nút xoá vĩnh viễn backup đám mây (deleteCloudBackup + metaAfterDelete + confirm; CLD-E2E-12 emulator 6→5); Hoạt động & hoàn tác: 🗑 từng mục + Xoá tất cả (deleteActivityEntry + clearActivityLog + ACT-06/07) — nguyên nhân nhiều mục: mọi mutation ghi 1 entry (cap 50) + entry undone vẫn nằm; **FIX thật: sự kiện qua nửa đêm (23:00–00:00) bị coi là past** (endOffsetMin +1440/ngày; hero/timeline/giờ trống sai) + 3 unit DASH-A09..11; pw-pro20 6/6; patch pro11/pro19/cloud; 363/363; deploy #70 — live v2.4.1 |
 | 2.4.0 | 2026-12-17 | **LOG #065 — Deep UX audit + Dashboard Today-first (Nang_cap_Prompt_V2):** audit toàn app → 6 P1–P2 (cảnh báo chìm, hero trống, timeline stale, QA trùng FAB, 2 card rời, thiếu sync signal); prototype A/B (chốt A Today-first); Hero 3 trạng thái + block Cần xử lý (alertsOf severity, luôn hiện) + Timeline past/now/future cap 10 + QA 4+Xem tất cả + Sắp tới gộp lễ+kỷ niệm + sync-dot; logic thuần 3 hàm mới + 8 unit DASH-A (356/356); pw-pro19 11/11; regression 28/29 (pro2 standalone 15/15); docs UX_AUDIT_2026-12-17 + DASHBOARD_REDESIGN + prototype HTML + 10 ảnh before/after; deploy #67 — live v2.4.0 |
 | 2.3.1 | 2026-12-17 | **LOG #064 — phản hồi ND #66 (UX Tiện ích + Dashboard):** tools tabs 7 tab ép 1 hàng 49px cắt toàn bộ nhãn → grid 4 cột 2 hàng + nhãn "Âm–dương"; Dashboard — CSS .tl-item xung đột TimelinePage đè Phase C → đổi mil-item; .chip.brand thiếu CSS → định nghĩa + Capture tabs active/aria-pressed; qa-grid 8 ô thêm ⚙️ Cài đặt; Kỷ niệm tách toggle riêng + Tiết khí vào home-blocks (10 khối); overview 4 ô bấm được; unit 348/348 + regression 28/28; bài học (76)(77); deploy #65 — live v2.3.1 |
 | 2.3.0 | 2026-12-17 | **LOG #063 — Phase I Final QA (9/9 phase hoàn tất):** I-1 regression 28 suites + unit 348/348; I-2 real-touch pw-pro2 15/15 + multi-device pw-rt 7/7 + backup/restore pw-cloud 12/12 (máy mới khôi phục); I-3 device test pw-pro18 mới — 4 viewport 360/390/768/1280 không tràn ngang + perf load 140ms / JS 0.21MB (6/6); I-4 security scan — firebase apiKey public-by-design (rules là hàng rào thật), eval false positive, .env sạch; bài học (74)(75); deploy #63 — live v2.3.0 |
