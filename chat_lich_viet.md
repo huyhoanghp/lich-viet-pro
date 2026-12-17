@@ -1530,6 +1530,24 @@ Deploy **#46** (`21d4d17`) — live v1.9.0 xác minh.
 - (73) **class trạng thái chọn phải tồn tại trong CSS**: dùng `chip brand` làm trạng thái chọn mà CSS chỉ có `.chip.active` → chip chọn trông giống hệt chưa chọn (ND báo lỗi). Khi thêm UI trạng thái chọn: dùng lại class `active` có sẵn style + thêm `aria-pressed`, và kiểm tra class trong CSS tồn tại (grep) trước khi xong phase.
 
 
+§5.9 — PHASE I: FINAL QA (v2.3.0, LOG #063)
+
+**Đặc tả §Phase I:** Regression, E2E, Real-touch, Device test, Performance, Backup/Restore, Multi-device, Security — KHÔNG gộp 1 commit khổng lồ → chia 4 mốc kiểm tra, mỗi mốc có bằng chứng riêng.
+
+**I-1 Regression + E2E tổng (28 suites):** runner `run-regression.ps1` (pro1–18 + phase2/3/35/4/41/44 + real-touch + audit36/39/deep) — **26/28 + pw-pro2 standalone 15/15** (flake runner PRO-E2E-16b.1 RT timing đã biết, standalone xanh). Unit **348/348** (37 files).
+
+**I-2 Real-touch + Multi-device + Backup/Restore (emulator auth+firestore):** pw-pro2 **15/15** (RT thời gian thật A/B); pw-rt **7/7** (tombstone, settings sync, chống vòng lặp 1 sự kiện = 1 rt doc); pw-cloud **12/12** (auto backup ghi đè đúng 1 bản "Tự động", prune ≤5 lưu tay + 1 auto, đăng nhập Google emulator pill email, **máy mới xóa IDB → đăng nhập lại → thấy backup cũ → khôi phục sự kiện quay lại**).
+
+**I-3 Device test + Performance — pw-pro18 mới (6/6):** 4 viewport 360/390/768/1280 — không tràn ngang + bottom nav + Timeline render + 0 pageerror; Performance: load **140ms** (< 6000), tổng JS **0.21MB** (< 3MB), 2 resources (SW cache trả 0 transfer). Thêm vào runner → 28 suites.
+
+**I-4 Security scan:** `dist/assets` quét 7 pattern (Google key/private key/GitHub-Slack token/JWT/password/secret): tìm thấy **firebase apiKey AIzaSy... — PUBLIC-BY-DESIGN** (firebase.ts:23 đã chú thích: bảo mật do Firestore Rules + authorized domains, config không phải bí mật — kiến trúc Firebase web chuẩn); khuyến nghị ND: giới hạn HTTP-referrer cho key trong Google Cloud Console. `eval()` x4 trong index.esm — **false positive** (method `.eval()` của class filter truy vấn, không phải global eval). `.env` không commit (chỉ .env.example placeholder), 0 secret thật trong repo.
+
+**Bài học Phase I:**
+- (74) **quét `eval(` regex bắt nhầm method-name**: class truy vấn có method tên `eval` → đếm dương giả; khi báo cáo security phải xem ngữ cảnh (method trong class ≠ `window.eval`) trước khi kết luận.
+- (75) **Firebase web apiKey trong bundle là bình thường** — không phải "lộ secret": bảo mật dữ liệu nằm ở Firestore Security Rules + hạn chế referrer/domain của key; kiểm tra rules (không phải giấu config) mới là hành động đúng.
+
+**KẾT LUẬN: toàn bộ 9 phase A–I kế hoạch nâng cấp v2 HOÀN TẤT — live v2.3.0.**
+
 ## 6. Nhật ký quyết định kỹ thuật (ADR)
 
 ### ADR-001 — Tech stack: React 19 + TypeScript + Vite + Dexie
@@ -2158,6 +2176,15 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | URL | https://huyhoanghp.github.io/lich-viet-pro/ — HTTP 200 |
 | Xác minh live | bundle `index-CMTokjx3.js` chứa "2.2.1" ✅ + aria-pressed ✅ |
 
+### Deploy #63 — 2026-12-17 (LOG #063 Phase I Final QA — v2.3.0)
+
+| Hạng mục | Giá trị |
+|---|---|
+| Commit | `ddb600d` — test(Phase I, LOG #063): pw-pro18 device 4 viewport + perf 6/6; security scan; regression 28 suites |
+| Run | ✅ success |
+| URL | https://huyhoanghp.github.io/lich-viet-pro/ — HTTP 200 |
+| Xác minh live | bundle `index-BbggkIm7.js` chứa "2.3.0" ✅ |
+
 ### Deploy #56 — 2026-12-17 (LOG #061 nâng cấp Capture M1–M3 — v2.1.1)
 
 | Hạng mục | Giá trị |
@@ -2448,7 +2475,7 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 
 ## 10. Working Checkpoint
 
-- **Phase hiện tại:** **v2.2.1 (deploy #60, LOG #062)** — **Phase H Life Timeline XONG + fix UX chip chọn** (brand → active 4 nhóm + aria-pressed + giữ icon khi đổi kind — bài học (73)); unit 348/348 + pw-pro17 8/8; live 2.2.1. Phase A–H hoàn tất — **còn Phase I Final QA (kiểm thử tổng v2 + polish) — chờ ND duyệt checkpoint.**
+- **Phase hiện tại:** **v2.3.0 (deploy #63, LOG #063)** — **PHASE I FINAL QA XONG — toàn bộ 9 phase A–I kế hoạch nâng cấp v2 HOÀN TẤT**: regression 28 suites (26/28 + pw-pro2 standalone 15/15), unit 348/348, real-touch pw-pro2 15/15 + pw-rt 7/7 (multi-device), backup/restore pw-cloud 12/12 (máy mới khôi phục OK), device test pw-pro18 4 viewport 6/6, perf load 140ms / JS 0.21MB, security scan (firebase key public-by-design + rules; eval false positive — bài học (74)(75)). **Chờ ND tổng kết + định hướng tiếp theo.**
 - **Việc đã hoàn thành:** Phase 1–3.6 ACCEPTED; Phase 4 + LIVE TEST 9/9 (LOG #014); Phase 4.1–4.11; Phase 5.1–5.3 (LOG #037) + console + verify thật (LOG #038); Phase 6 (LOG #039) + 6.1 (LOG #040); Phase 7 realtime (LOG #041 duyệt, 0.12.0); **Phase 8 13/13 (LOG #042 duyệt, 0.14.0)**; fix phản hồi ND (LOG #043/#043b); audit sâu (LOG #044, 0.15.0); **Phase 9A (LOG #045, 1.0.0)**; **Phase 10 #5 (LOG #046, 1.1.0)** + fix ND (#047–#049, 1.1.1–1.1.3); **10#6 đủ 6/6 (LOG #050/#051, 1.2.0–1.3.0)**; **fix vuốt + 5 tính năng PRO (LOG #052–#054, 1.3.1–1.5.0)**; **Phase A audit (LOG #055, 1.6.0)**.
 - **Việc đang thực hiện:** (không) — checkpoint deploy #44 xong, docs cập nhật; chuẩn bị Phase E Sổ hạn giấy tờ. pw-phase4-live (Google live) chờ ND đăng nhập popup để chạy lại.
 - **Việc chưa thực hiện (kế hoạch v2 đã duyệt):** Phase B prototype 12 màn → ND duyệt → C UI Foundation (1.7.0) → D Notebook (1.8.0) → E Sổ hạn + bảo dưỡng (1.9.0) → F AI Smart Planner (2.0.0) → G Smart Capture (2.1.0) → H Life Timeline (2.2.0) → I Final QA (2.3.0); đặc tả roadmap mở (Family Hub/Habit/Push) trong Phase A docs; các KI cũ (KI-004 PWA install máy thật, KI-011 GIS timeout).
@@ -2507,6 +2534,8 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | 1.8.0 | 2026-12-15 | **LOG #057 — Phase D Notebook (ND duyệt):** Dexie **v4** thêm `notebooks`/`notes` (schema data 1→2 — backup mới chặn restore về app cũ, bảng mới tự vào backup/cloud); sổ mặc định "Ghi chú" id cố định seed lazily; **NotebookPage** (#/notebook thật thay coming soon — chips lọc Ghim/Yêu thích/Lưu trữ/Thùng rác + chips sổ CRUD + search trong trang + FAB tạo ngay note-rỗng-trước); **NoteEditor** overlay (toolbar markdown-lite H/B/I/list/checklist/link, **autosave 800ms + "Đang lưu…/Đã lưu"**, flush pagehide/visibilitychange/unmount, **draft recovery banner** khi app chết, preview checklist click-toggle sửa source, tags, chọn sổ); **notesRender thuần** (chặn javascript: link); RT mở rộng notebooks/notes (tombstone) — cloud backup/restore tự phủ; SearchPage thêm "Ghi chú ({n})". **Lỗi thật fix:** EventEditor cho tạo event end<start (16:30–10:00 — lộ khi suite chạy buổi chiều, PASS lúc rạng sáng — B-5 lặp #4) → editorTime.ts giữ thời lượng; hash-only goto same-document; .fab top:-3.5rem ghi đè fixed bottom; pw-phase4/audit39 SÓT patch set-adv từ Phase C (navTo). Unit **276/276** (NDB 15 + EDT 4) + pw-pro12 13/13 + regression 22 suite + rt 7/7 + cloud 12/12; deploy #44 — live v1.8.0 |
 | 1.9.0 | 2026-12-15 | **LOG #058 — Phase E Sổ hạn giấy tờ (ND duyệt):** Dexie **v5** thêm `docProfiles`/`docRenewals`/`docMaintenances` (schema data 2→3 — backup mới chặn restore về app cũ); **hồ sơ là nguồn gốc** — Calendar/Tasks tham chiếu qua eventLink/taskLink chống trùng (§7.9); **DocsPage** (#/docs thật thay coming soon — chips nhóm cá nhân/phương tiện/hợp đồng + lưu trữ, card cảnh báo severity, card hồ sơ status chip tự tính + hạn + identity che `•••• XXXX` + cảnh báo bảo dưỡng); **DocEditor** (mốc nhắc 90/30/7/1/0 tắt/bật, vehicle fields biển số/km/chu kỳ ngày∨km∨cả-hai, lịch sử gia hạn + bảo dưỡng); nút nhanh **Gia hạn / Tạo sự kiện / Tạo việc / Ghi bảo dưỡng** (prompt flow — event allDay đúng hạn + reminders từ mốc nhắc ×1440′, task "Gia hạn:"/"Đưa X đi bảo dưỡng"); **Dashboard card "Sắp hết hạn"** (severity≥2, tối đa 4, bấm mở đúng hồ sơ); RT mở rộng docs/doc_renewals/doc_maintenances (tombstone) — cloud backup/restore tự phủ; SearchPage "Giấy tờ ({n})". **Lỗi thật fix:** flow tạo mới hỏng (save() guard doc null — editor mới render doc={null}); effect mở editor clear params → re-run đóng ngay; toggleArchive ghi DB nhưng form stale → save-on-close ghi đè ngược. Unit **292/292** (DOC 16) + pw-pro13 15/15 + pw-pro11 17/17 (patch /docs trang thật) + regression 23 suite + rt 7/7 + cloud 12/12; deploy #46 — live v1.9.0 |
 | 1.9.1 | 2026-12-15 | **LOG #058a — fix phản hồi ND (editor hồ sơ bị che):** pattern overlay Notebook tái dùng cho DocEditor nhưng không có scroll container — form hồ sơ dài vượt viewport → các trường dưới fold bị che không cuộn được. Thêm `.nb-editor-body` (flex:1 + min-height:0 + overflow-y:auto) bọc toàn bộ nội dung dưới header + textarea note trong form rút 180→96px (form tạo mới gọn vừa màn hình). E2E thêm DOC-E2E-13 — pro13 **16/16**; deploy #48 — live v1.9.1 |
+| 2.2.2 | 2026-12-17 | **LOG #062 — fix yêu cầu ND: count down nổi bật:** badge `tl-count` solid `--primary`/`--danger` + `--on-primary` (token theme → tương phản đúng cả sáng/tối, verify computed-style 2 chế độ + screenshot) trong Timeline "Kỷ niệm sắp đến" + Dashboard card; deploy #62 — live v2.2.2 |
+| 2.3.0 | 2026-12-17 | **LOG #063 — Phase I Final QA (9/9 phase hoàn tất):** I-1 regression 28 suites + unit 348/348; I-2 real-touch pw-pro2 15/15 + multi-device pw-rt 7/7 + backup/restore pw-cloud 12/12 (máy mới khôi phục); I-3 device test pw-pro18 mới — 4 viewport 360/390/768/1280 không tràn ngang + perf load 140ms / JS 0.21MB (6/6); I-4 security scan — firebase apiKey public-by-design (rules là hàng rào thật), eval false positive, .env sạch; bài học (74)(75); deploy #63 — live v2.3.0 |
 | 2.2.1 | 2026-12-17 | **LOG #062 — fix UX chip Timeline (ND báo):** chip chọn không phản hồi vì class `brand` không có trong CSS → đổi `active` (nền xanh sẵn có) ở 4 nhóm kind/cal-solar-lunar/icon/remind + thêm `aria-pressed` (a11y) + giữ icon người dùng chọn khi đổi loại mốc; bài học (73); unit 348/348 + pw-pro17 8/8; deploy #60 — live v2.2.1 |
 | 2.2.0 | 2026-12-17 | **LOG #062 — Phase H Life Timeline:** Dexie v6 bảng milestones (28 bảng) + RT rt_milestones (5 chỗ rtSync); milestoneLogic — nextOccurrence dương/âm (lunar2Solar tái dùng, fallback nhuận [0,0,0]), anniversaries 60 ngày limit 5, shouldRemind, timelineYears nhóm năm DESC, nthLabel yearsDone>0; milestoneService CRUD + notify (backup quét db.tables động tự bao gồm); TimelinePage — form inline (kind 7 loại, dương/âm, lunar d-m, yearly, icon 12, remind 1/3/7/30), nhóm năm "1990 · 1 mốc", card KỶ NIỆM SẮP ĐẾN; Dashboard card dash-milestones top 3 + quick action 🕰️; i18n 36 keys; DB-TEST-01 v6/28 bảng; unit TML-01..11 — **348/348**; pw-pro17 **8/8** (persist-reload + evaluate-poll bài học 68-69); regression 26/27 (pw-pro2 standalone 15/15); deploy #58 — live v2.2.0 |
 | 2.1.1 | 2026-12-17 | **LOG #061 — nâng cấp Capture cho thiệp cưới (M1–M3, phản hồi ND):** M1 OCR `vie` mặc định + chip VI/EN + tiền xử lý canvas (2x, grayscale, autoLevels dãn histogram, soft-threshold); M2 parser thiệp — poster "CHỦ NHẬT 27 THÁNG 12" xếp dọc + suy năm, âm lịch "nhằm ngày N tháng M năm Can-Chi" → lunar2Solar (so khớp không dấu, Can-Chi gần năm hiện tại: Bính Ngọ = 2026 → 19/11 âm = 27/12 dương khớp poster), từ khóa tân hôn/hôn lễ → Sự kiện, giờ OCR o↔0; M3 word-bbox + reflow 2 cột (histogram gap ≥12%); unit 337 (CAP-19..28) + pw-pro16 6/6 thiệp giả lập + regression 25/26; giới hạn: script/serif-hoa ND điền tay; deploy #56 |
