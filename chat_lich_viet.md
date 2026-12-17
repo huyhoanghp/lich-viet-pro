@@ -1548,6 +1548,28 @@ Deploy **#46** (`21d4d17`) — live v1.9.0 xác minh.
 
 **KẾT LUẬN: toàn bộ 9 phase A–I kế hoạch nâng cấp v2 HOÀN TẤT — live v2.3.0.**
 
+§5.10 — PHẢN HỒI ND #66: UX TIỆN ÍCH + DASHBOARD (v2.3.1, LOG #064)
+
+**ND báo:** (a) mục Tìm kiếm & Tiện ích các tab chồng lấn lên nhau; (b) đánh giá lại trải nghiệm Dashboard toàn diện, cải tiến sâu.
+
+**Phân tích (xem kỹ + ảnh thật 360/390px + probe computed-style):**
+- **Tools tabs — xác nhận bug:** 7 tab dùng `.seg.cal-switch` với `.cal-switch .seg-item { flex: 1 }` → mỗi tab bị ép **49px** trên 360–390px, toàn bộ nhãn cắt thành "Tìm… Đế… Tín… Đổ… Bá… Va… Lic…" (không đọc được, nhìn như chồng đè).
+- **Dashboard — 6 vấn đề tìm thấy:** (1) **xung đột CSS thật**: `.tl-item` của TimelinePage (line 2111) ghi đè `.tl-item` của Dashboard Phase C (line 1821) cùng specificity — row timeline trong ngày của Dashboard nhận padding/margin/align SAI thiết kế; (2) `.chip.brand` dùng ở 3 nơi (Capture tabs chọn, Planner chip "Đề xuất", Dashboard chip pomodoro) nhưng **không có rule CSS** — chọn Capture không phản hồi (cùng gốc rễ bài học (73)); (3) qa-grid 7 ô lệch hàng (4+3); (4) block Kỷ niệm bị khóa toggle id 'docs', 'tietkhi' không có toggle; (5) overview 4 ô chỉ hiển thị không bấm được; (6) nhãn "Đổi âm–dương" dài nhất vẫn clip sau khi đổi layout.
+
+**Triển khai v2.3.1:**
+1. Tools tabs → `.tools-tabs` **grid 4 cột** (2 hàng: 4+3), nhãn luôn đầy đủ; đổi nhãn 'Đổi âm–dương' → 'Âm–dương' (vi). Verify probe: 2 hàng, 0 clip, 0 overlap ở cả 360 + 390px.
+2. Đổi class TimelinePage `.tl-item` → `.mil-item` (CSS + markup; data-testid giữ nguyên) — Dashboard timeline lấy lại layout đúng (probe padding 0px).
+3. Định nghĩa CSS `.chip.brand` (solid primary — nhãn tĩnh Planner/Dashboard); Capture tabs → `active` + `aria-pressed` + `flex-wrap` (áp dụng bài học (73)).
+4. qa-grid thêm ô thứ 8 **⚙️ Cài đặt** → grid 4×2 hoàn chỉnh.
+5. Kỷ niệm tách toggle id `'milestones'` riêng + thêm `'milestones'` + `'tietkhi'` vào Settings home-blocks (10 khối, i18n mới).
+6. Overview 4 ô thành **button bấm được** (Sự kiện → Lịch, Việc → Tasks, Đã xếp → Agenda, Còn trống → Tiện ích) + :active scale.
+
+**Verify:** unit 348/348; lint 0 error; regression 28/28 (patch 3 script dùng selector cũ: pw-pro10 'Lịch rảnh' + pw-phase35 'Đổi âm–dương'→'Âm–dương' + pw-audit36 seg measure); dashboard probe qa=8/ov button/tl padding 0/overflow false/0 pageerror. Deploy #65 — live v2.3.1 (tools-tabs + chip.brand CSS trong bundle).
+
+**Bài học:**
+- (76) **đổi tên class chung phải grep toàn bộ test scripts**: `.tl-item`/`.cal-switch` là class dùng chung code + E2E — đổi tên/CSS phải `grep 'cal-switch' scripts/` để patch selector E2E cùng lúc (pw-pro10/phase35 fail trong regression là phát hiện, không phải sự cố).
+- (77) **flex: 1 trên tab bar nhiều tab = cắt nhãn**: >5 tab không dùng flex:1 ép 1 hàng — dùng grid N cột (nhãn nguyên vẹn) hoặc cho wrap với min-width; verify bằng probe clip (scrollWidth > clientWidth) chứ không chỉ nhìn qua ảnh.
+
 ## 6. Nhật ký quyết định kỹ thuật (ADR)
 
 ### ADR-001 — Tech stack: React 19 + TypeScript + Vite + Dexie
@@ -2185,6 +2207,15 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | URL | https://huyhoanghp.github.io/lich-viet-pro/ — HTTP 200 |
 | Xác minh live | bundle `index-BbggkIm7.js` chứa "2.3.0" ✅ |
 
+### Deploy #65 — 2026-12-17 (LOG #064 phản hồi ND #66 UX Tiện ích + Dashboard — v2.3.1)
+
+| Hạng mục | Giá trị |
+|---|---|
+| Commit | `4ac6aa6` — fix(ND #66, LOG #064): tools tabs grid 4 cột + 5 cải tiến Dashboard (tl-item conflict, chip.brand, qa 8 ô, toggle riêng, overview bấm được) |
+| Run | ✅ success |
+| URL | https://huyhoanghp.github.io/lich-viet-pro/ — HTTP 200 |
+| Xác minh live | bundle `index-CspwvCvB.js` chứa "2.3.1" ✅ + tools-tabs ✅ + chip.brand ✅ |
+
 ### Deploy #56 — 2026-12-17 (LOG #061 nâng cấp Capture M1–M3 — v2.1.1)
 
 | Hạng mục | Giá trị |
@@ -2475,7 +2506,7 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 
 ## 10. Working Checkpoint
 
-- **Phase hiện tại:** **v2.3.0 (deploy #63, LOG #063)** — **PHASE I FINAL QA XONG — toàn bộ 9 phase A–I kế hoạch nâng cấp v2 HOÀN TẤT**: regression 28 suites (26/28 + pw-pro2 standalone 15/15), unit 348/348, real-touch pw-pro2 15/15 + pw-rt 7/7 (multi-device), backup/restore pw-cloud 12/12 (máy mới khôi phục OK), device test pw-pro18 4 viewport 6/6, perf load 140ms / JS 0.21MB, security scan (firebase key public-by-design + rules; eval false positive — bài học (74)(75)). **Chờ ND tổng kết + định hướng tiếp theo.**
+- **Phase hiện tại:** **v2.3.1 (deploy #65, LOG #064)** — **phản hồi ND #66 XONG**: Tools tabs grid 4 cột hết cắt nhãn (ảnh verify 360/390px); Dashboard 5 cải tiến (tl-item conflict → mil-item, chip.brand CSS, qa 8 ô ⚙️, toggle milestones/tietkhi, overview bấm được); unit 348/348 + regression 28/28 (patch 3 test selector); bài học (76)(77). **9 phase A–I + 2 vòng phản hồi ND hoàn tất — chờ ND kiểm tra live + hướng tiếp.**
 - **Việc đã hoàn thành:** Phase 1–3.6 ACCEPTED; Phase 4 + LIVE TEST 9/9 (LOG #014); Phase 4.1–4.11; Phase 5.1–5.3 (LOG #037) + console + verify thật (LOG #038); Phase 6 (LOG #039) + 6.1 (LOG #040); Phase 7 realtime (LOG #041 duyệt, 0.12.0); **Phase 8 13/13 (LOG #042 duyệt, 0.14.0)**; fix phản hồi ND (LOG #043/#043b); audit sâu (LOG #044, 0.15.0); **Phase 9A (LOG #045, 1.0.0)**; **Phase 10 #5 (LOG #046, 1.1.0)** + fix ND (#047–#049, 1.1.1–1.1.3); **10#6 đủ 6/6 (LOG #050/#051, 1.2.0–1.3.0)**; **fix vuốt + 5 tính năng PRO (LOG #052–#054, 1.3.1–1.5.0)**; **Phase A audit (LOG #055, 1.6.0)**.
 - **Việc đang thực hiện:** (không) — checkpoint deploy #44 xong, docs cập nhật; chuẩn bị Phase E Sổ hạn giấy tờ. pw-phase4-live (Google live) chờ ND đăng nhập popup để chạy lại.
 - **Việc chưa thực hiện (kế hoạch v2 đã duyệt):** Phase B prototype 12 màn → ND duyệt → C UI Foundation (1.7.0) → D Notebook (1.8.0) → E Sổ hạn + bảo dưỡng (1.9.0) → F AI Smart Planner (2.0.0) → G Smart Capture (2.1.0) → H Life Timeline (2.2.0) → I Final QA (2.3.0); đặc tả roadmap mở (Family Hub/Habit/Push) trong Phase A docs; các KI cũ (KI-004 PWA install máy thật, KI-011 GIS timeout).
@@ -2535,6 +2566,7 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | 1.9.0 | 2026-12-15 | **LOG #058 — Phase E Sổ hạn giấy tờ (ND duyệt):** Dexie **v5** thêm `docProfiles`/`docRenewals`/`docMaintenances` (schema data 2→3 — backup mới chặn restore về app cũ); **hồ sơ là nguồn gốc** — Calendar/Tasks tham chiếu qua eventLink/taskLink chống trùng (§7.9); **DocsPage** (#/docs thật thay coming soon — chips nhóm cá nhân/phương tiện/hợp đồng + lưu trữ, card cảnh báo severity, card hồ sơ status chip tự tính + hạn + identity che `•••• XXXX` + cảnh báo bảo dưỡng); **DocEditor** (mốc nhắc 90/30/7/1/0 tắt/bật, vehicle fields biển số/km/chu kỳ ngày∨km∨cả-hai, lịch sử gia hạn + bảo dưỡng); nút nhanh **Gia hạn / Tạo sự kiện / Tạo việc / Ghi bảo dưỡng** (prompt flow — event allDay đúng hạn + reminders từ mốc nhắc ×1440′, task "Gia hạn:"/"Đưa X đi bảo dưỡng"); **Dashboard card "Sắp hết hạn"** (severity≥2, tối đa 4, bấm mở đúng hồ sơ); RT mở rộng docs/doc_renewals/doc_maintenances (tombstone) — cloud backup/restore tự phủ; SearchPage "Giấy tờ ({n})". **Lỗi thật fix:** flow tạo mới hỏng (save() guard doc null — editor mới render doc={null}); effect mở editor clear params → re-run đóng ngay; toggleArchive ghi DB nhưng form stale → save-on-close ghi đè ngược. Unit **292/292** (DOC 16) + pw-pro13 15/15 + pw-pro11 17/17 (patch /docs trang thật) + regression 23 suite + rt 7/7 + cloud 12/12; deploy #46 — live v1.9.0 |
 | 1.9.1 | 2026-12-15 | **LOG #058a — fix phản hồi ND (editor hồ sơ bị che):** pattern overlay Notebook tái dùng cho DocEditor nhưng không có scroll container — form hồ sơ dài vượt viewport → các trường dưới fold bị che không cuộn được. Thêm `.nb-editor-body` (flex:1 + min-height:0 + overflow-y:auto) bọc toàn bộ nội dung dưới header + textarea note trong form rút 180→96px (form tạo mới gọn vừa màn hình). E2E thêm DOC-E2E-13 — pro13 **16/16**; deploy #48 — live v1.9.1 |
 | 2.2.2 | 2026-12-17 | **LOG #062 — fix yêu cầu ND: count down nổi bật:** badge `tl-count` solid `--primary`/`--danger` + `--on-primary` (token theme → tương phản đúng cả sáng/tối, verify computed-style 2 chế độ + screenshot) trong Timeline "Kỷ niệm sắp đến" + Dashboard card; deploy #62 — live v2.2.2 |
+| 2.3.1 | 2026-12-17 | **LOG #064 — phản hồi ND #66 (UX Tiện ích + Dashboard):** tools tabs 7 tab ép 1 hàng 49px cắt toàn bộ nhãn → grid 4 cột 2 hàng + nhãn "Âm–dương"; Dashboard — CSS .tl-item xung đột TimelinePage đè Phase C → đổi mil-item; .chip.brand thiếu CSS → định nghĩa + Capture tabs active/aria-pressed; qa-grid 8 ô thêm ⚙️ Cài đặt; Kỷ niệm tách toggle riêng + Tiết khí vào home-blocks (10 khối); overview 4 ô bấm được; unit 348/348 + regression 28/28; bài học (76)(77); deploy #65 — live v2.3.1 |
 | 2.3.0 | 2026-12-17 | **LOG #063 — Phase I Final QA (9/9 phase hoàn tất):** I-1 regression 28 suites + unit 348/348; I-2 real-touch pw-pro2 15/15 + multi-device pw-rt 7/7 + backup/restore pw-cloud 12/12 (máy mới khôi phục); I-3 device test pw-pro18 mới — 4 viewport 360/390/768/1280 không tràn ngang + perf load 140ms / JS 0.21MB (6/6); I-4 security scan — firebase apiKey public-by-design (rules là hàng rào thật), eval false positive, .env sạch; bài học (74)(75); deploy #63 — live v2.3.0 |
 | 2.2.1 | 2026-12-17 | **LOG #062 — fix UX chip Timeline (ND báo):** chip chọn không phản hồi vì class `brand` không có trong CSS → đổi `active` (nền xanh sẵn có) ở 4 nhóm kind/cal-solar-lunar/icon/remind + thêm `aria-pressed` (a11y) + giữ icon người dùng chọn khi đổi loại mốc; bài học (73); unit 348/348 + pw-pro17 8/8; deploy #60 — live v2.2.1 |
 | 2.2.0 | 2026-12-17 | **LOG #062 — Phase H Life Timeline:** Dexie v6 bảng milestones (28 bảng) + RT rt_milestones (5 chỗ rtSync); milestoneLogic — nextOccurrence dương/âm (lunar2Solar tái dùng, fallback nhuận [0,0,0]), anniversaries 60 ngày limit 5, shouldRemind, timelineYears nhóm năm DESC, nthLabel yearsDone>0; milestoneService CRUD + notify (backup quét db.tables động tự bao gồm); TimelinePage — form inline (kind 7 loại, dương/âm, lunar d-m, yearly, icon 12, remind 1/3/7/30), nhóm năm "1990 · 1 mốc", card KỶ NIỆM SẮP ĐẾN; Dashboard card dash-milestones top 3 + quick action 🕰️; i18n 36 keys; DB-TEST-01 v6/28 bảng; unit TML-01..11 — **348/348**; pw-pro17 **8/8** (persist-reload + evaluate-poll bài học 68-69); regression 26/27 (pw-pro2 standalone 15/15); deploy #58 — live v2.2.0 |
