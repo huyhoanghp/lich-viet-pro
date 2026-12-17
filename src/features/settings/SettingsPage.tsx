@@ -20,7 +20,7 @@ import { CategoriesSection } from './CategoriesSection';
 import { getEventsBetween, createEventsBulk, onEventsChanged } from '../events/eventService';
 import { buildIcs, parseIcsEvents, veventToEventInput } from '../ics/ics';
 import { parseCsvEvents } from '../ics/csvImport';
-import { listRecentActivity, performUndo } from '../activity/activityLog';
+import { listRecentActivity, performUndo, deleteActivityEntry, clearActivityLog } from '../activity/activityLog';
 import { db } from '../../db/db';
 import { scanDoctor, type DoctorReport } from '../doctor/dataDoctor';
 import { deleteEvent } from '../events/eventService';
@@ -662,6 +662,8 @@ function ActivityLogSection({ onUndo }: { onUndo: (label: string) => void }): Re
   const { t } = useI18n();
   const [entries, setEntries] = useState<ActivityEntry[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [clearing, setClearing] = useState(false);
 
   const load = (): void => {
     void listRecentActivity(8).then(setEntries);
@@ -687,11 +689,44 @@ function ActivityLogSection({ onUndo }: { onUndo: (label: string) => void }): Re
     }
   };
 
+  /** (LOG #066 yêu cầu ND) Xoá vĩnh viễn 1 entry khỏi lịch sử — không đụng dữ liệu thật. */
+  const doDeleteOne = async (entry: ActivityEntry): Promise<void> => {
+    if (busyId) return;
+    setBusyId(entry.id);
+    try {
+      await deleteActivityEntry(entry.id);
+      load();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const doClearAll = async (): Promise<void> => {
+    setClearing(true);
+    try {
+      await clearActivityLog();
+      setConfirmClear(false);
+      load();
+    } finally {
+      setClearing(false);
+    }
+  };
+
   if (entries.length === 0) return <></>;
 
   return (
     <>
-      <div className="section-label">{t('activity.title')}</div>
+      <div className="section-label activity-head">
+        <span>{t('activity.title')}</span>
+        <button
+          type="button"
+          className="btn secondary activity-clear"
+          data-testid="activity-clear"
+          onClick={() => setConfirmClear(true)}
+        >
+          {t('activity.deleteAll')}
+        </button>
+      </div>
       <div className="card settings-card">
         {entries.map((e) => (
           <div className="settings-row activity-row" key={e.id}>
@@ -699,14 +734,43 @@ function ActivityLogSection({ onUndo }: { onUndo: (label: string) => void }): Re
               <b>{ACTION_LABELS[e.action]}</b> {e.label}
               {e.undoneAt ? ` · ${t('activity.undoneTag')}` : ''}
             </span>
-            {e.undo && !e.undoneAt && (
-              <button type="button" className="btn secondary" disabled={busyId === e.id} onClick={() => void doUndo(e)}>
-                ↩ {t('activity.undo')}
+            <span style={{ display: 'flex', gap: '0.35rem', alignItems: 'center' }}>
+              {e.undo && !e.undoneAt && (
+                <button type="button" className="btn secondary" disabled={busyId === e.id} onClick={() => void doUndo(e)}>
+                  ↩ {t('activity.undo')}
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn secondary activity-del"
+                aria-label={t('activity.delete')}
+                title={t('activity.delete')}
+                disabled={busyId === e.id}
+                onClick={() => void doDeleteOne(e)}
+              >
+                🗑
               </button>
-            )}
+            </span>
           </div>
         ))}
       </div>
+
+      {confirmClear && (
+        <div className="confirm-overlay">
+          <div className="confirm-sheet" role="dialog" aria-modal="true">
+            <h3>{t('activity.clearConfirmTitle')}</h3>
+            <p>{t('activity.clearConfirmBody')}</p>
+            <div className="confirm-actions">
+              <button type="button" className="btn secondary" disabled={clearing} onClick={() => setConfirmClear(false)}>
+                {t('backup.cancel')}
+              </button>
+              <button type="button" className="btn danger" disabled={clearing} onClick={() => void doClearAll()}>
+                {clearing ? t('activity.clearing') : t('activity.deleteAll')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

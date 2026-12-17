@@ -220,6 +220,29 @@ export async function getCloudLastBackupInfo(): Promise<CloudMetaDoc> {
   return getCloudMetaDoc(firestore, account.uid);
 }
 
+/** (LOG #066) Meta sau khi xoá backup id — nếu id là bản cuối (lastId) thì clear dedupe để auto chạy lại. Thuần — unit test được. */
+export function metaAfterDelete(meta: CloudMetaDoc, deletedId: string): CloudMetaDoc {
+  if (meta.lastId !== deletedId) return meta;
+  return { lastBackupAt: null, lastChecksum: null, lastId: null, lastSizeBytes: null };
+}
+
+/** (LOG #066 yêu cầu ND) Xoá vĩnh viễn 1 backup cloud: parts + meta doc + dọn meta dedupe. */
+export async function deleteCloudBackup(id: string): Promise<void> {
+  const account = await getCloudAccount();
+  if (!account) throw new Error('not_signed_in');
+  const { firestore } = await getFirebaseRuntime();
+  const { doc, deleteDoc, getDocs, collection, setDoc } = await import('firebase/firestore');
+  const partsCol = collection(firestore as never, 'users', account.uid, 'backups', id, 'parts');
+  const partsSnap = await getDocs(partsCol as never);
+  for (const pd of partsSnap.docs) await deleteDoc(pd.ref);
+  await deleteDoc(doc(firestore as never, 'users', account.uid, 'backups', id) as never);
+  const meta = await getCloudMetaDoc(firestore, account.uid);
+  const next = metaAfterDelete(meta, id);
+  if (next !== meta) {
+    await setDoc(doc(firestore as never, 'users', account.uid, 'meta', 'cloud'), next as never);
+  }
+}
+
 /* ---------- Auto backup (debounce + dedupe) ---------- */
 
 let autoTimer: ReturnType<typeof setTimeout> | null = null;

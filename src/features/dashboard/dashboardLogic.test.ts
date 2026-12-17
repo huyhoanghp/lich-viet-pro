@@ -183,4 +183,26 @@ describe('DASH-A — v2.4.0 Today-first logic', () => {
     expect(items.find((x) => x.id === 'doc-d3-expiry')?.detail).toBe('docDue');
     expect(items.find((x) => x.id === 'doc-d4-expiry')?.detail).toBe('docSoon:45');
   });
+
+  it('DASH-A09: sự kiện qua nửa đêm (23:00–00:00 ngày sau) → future lúc 22:05, không phải past (LOG #066)', () => {
+    const ev = { id: 'e1', title: 'Xem bóng đá', start: '2026-12-17T23:00', end: '2026-12-18T00:00', allDay: false };
+    expect(timelineStateOf(ev, 22 * 60 + 5)).toBe('future');
+    expect(timelineStateOf(ev, 23 * 60 + 30)).toBe('now');
+    expect(timelineStateOf({ ...ev, end: '2026-12-17T23:30' }, 23 * 60 + 45)).toBe('past');
+  });
+
+  it('DASH-A10: nextEventOf + summarizeDay xử lý cross-midnight đúng (LOG #066)', () => {
+    const ev = { id: 'e1', title: 'Tiệc', start: '2026-12-17T23:00', end: '2026-12-18T00:00', allDay: false };
+    const next = nextEventOf([ev], 22 * 60 + 5);
+    expect(next?.event.title).toBe('Tiệc');
+    expect(next?.minutesUntil).toBe(55);
+    const sum = summarizeDay([ev], 0, 8 * 60, 22 * 60);
+    expect(sum.scheduledMin).toBe(60);
+  });
+
+  it('DASH-A11: cross-midnight nhiều ngày (20:00 17/12 → 02:00 19/12) = 30h (LOG #066)', () => {
+    const ev = { id: 'e1', title: 'Kỷ niệm', start: '2026-12-17T20:00', end: '2026-12-19T02:00', allDay: false };
+    expect(summarizeDay([ev], 0, 8 * 60, 22 * 60).scheduledMin).toBe(30 * 60);
+    expect(timelineStateOf(ev, 21 * 60)).toBe('now');
+  });
 });

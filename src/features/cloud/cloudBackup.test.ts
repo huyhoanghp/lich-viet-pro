@@ -10,6 +10,7 @@ import {
   AUTO_BACKUP_ID,
   contentChecksumOf,
   joinChunks,
+  metaAfterDelete,
   runAutoBackup,
   scheduleCloudBackup,
   shouldSkipAuto,
@@ -143,5 +144,28 @@ describe('CLD-06 auto-backup guard (node/window)', () => {
     await db.settings.update('app', { cloudAutoBackup: false });
     await expect(runAutoBackup()).resolves.toBeUndefined();
     await db.settings.update('app', { cloudAutoBackup: true });
+  });
+});
+
+describe('CLD-07 metaAfterDelete (LOG #066 xoá backup cloud)', () => {
+  const full = {
+    lastBackupAt: '2026-12-17T10:00:00.000Z',
+    lastChecksum: 'cs-123',
+    lastId: 'auto',
+    lastSizeBytes: 1234,
+  };
+
+  it('xoá đúng bản cuối (lastId) → clear dedupe để auto chạy lại', () => {
+    expect(metaAfterDelete(full, 'auto')).toEqual({
+      lastBackupAt: null,
+      lastChecksum: null,
+      lastId: null,
+      lastSizeBytes: null,
+    });
+  });
+
+  it('xoá bản khác bản cuối → meta giữ nguyên (checksum dedupe vẫn hợp lệ)', () => {
+    const manual = { ...full, lastId: 'manual-1' };
+    expect(metaAfterDelete(manual, 'other-id')).toBe(manual);
   });
 });

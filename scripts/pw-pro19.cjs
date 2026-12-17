@@ -81,10 +81,15 @@ async function seed(p, manyEvents) {
   }));
   check('DASH-01', 'Header: lunar + canchi + sync-dot + search', hdr.lunar && hdr.canchi && hdr.sync && hdr.search, JSON.stringify(hdr));
 
-  // DASH-02: hero next
-  const hero = await p.locator('[data-testid="next-event"]').isVisible().catch(() => false);
-  const heroTxt = hero ? await p.locator('[data-testid="next-event"]').innerText() : '';
-  check('DASH-02', 'Hero sự kiện sắp tới (countdown ⏱)', hero && heroTxt.includes('Sự kiện sắp tới') && heroTxt.includes('⏱'), heroTxt.replace(/\n/g, ' | ').slice(0, 80));
+  // DASH-02: hero next — evaluate-poll (bài học 68: locator đọc DOM stale sau seed/reload)
+  let heroOk = false;
+  let heroTxt = '';
+  for (let i = 0; i < 12; i++) {
+    const r = await p.evaluate(() => { const el = document.querySelector('[data-testid="next-event"]'); return el ? el.textContent : null; }).catch(() => null);
+    if (r && r.includes('Sự kiện sắp tới') && r.includes('⏱')) { heroOk = true; heroTxt = r; break; }
+    await sleep(400);
+  }
+  check('DASH-02', 'Hero sự kiện sắp tới (countdown ⏱)', heroOk, heroTxt.replace(/\s+/g, ' ').slice(0, 80));
 
   // DASH-05: alerts gộp
   await p.evaluate(async () => { await new Promise((res) => setTimeout(res, 800)); }).catch(() => undefined);
@@ -103,13 +108,13 @@ async function seed(p, manyEvents) {
   const hasAnniv = upTxt.includes('Sinh nhật vợ');
   check('DASH-08', 'Upcoming gộp: lễ + kỷ niệm chung card', upCard && hasFest && hasAnniv, upTxt.replace(/\n/g, ' | ').slice(0, 110));
 
-  // DASH-07: QA collapsed + expand
+  // DASH-07: QA collapsed + expand (LOG #066: bỏ ô Cài đặt — trùng bottom nav)
   const qaBefore = await p.locator('[data-testid="dash-quick"] .qa').count();
   await p.locator('[data-testid="qa-more"]').click();
   await sleep(300);
   const qaAfter = await p.locator('[data-testid="dash-quick"] .qa').count();
-  const qaSettings = await p.locator('[data-testid="qa-settings"]').isVisible().catch(() => false);
-  check('DASH-07', 'QA 4 chính → qa-more → 8 + Cài đặt', qaBefore === 4 && qaAfter === 8 && qaSettings, `${qaBefore}→${qaAfter}`);
+  const qaSettings = await p.locator('[data-testid="qa-settings"]').count();
+  check('DASH-07', 'QA 4 chính → qa-more → 7, KHÔNG có ô Cài đặt trùng bottom nav', qaBefore === 4 && qaAfter === 7 && qaSettings === 0, `${qaBefore}→${qaAfter} settings=${qaSettings}`);
 
   // DASH-04: overview điều hướng
   await p.locator('[data-testid="ov-events"]').click();

@@ -424,7 +424,8 @@ export function DashboardPage(): React.JSX.Element {
         <>
           <div className="section-label">{t('dashboard.quickAccess')}</div>
           <div className="qa-grid" data-testid="dash-quick">
-            {/* v2.4.0 (LOG #065): 4 lối chính + "Xem tất cả" — không trùng FAB (tạo mới) */}
+            {/* v2.4.0 (LOG #065): 4 lối chính + "Xem tất cả" — không trùng FAB (tạo mới).
+                LOG #066: bỏ ô Cài đặt — trùng tab Cài đặt trên bottom nav. */}
             <button type="button" className="qa" onClick={() => navigate('/planner')}>
               <span className="ic">🤖</span>{t('planner.short')}
             </button>
@@ -447,9 +448,6 @@ export function DashboardPage(): React.JSX.Element {
                 </button>
                 <button type="button" className="qa" onClick={() => navigate('/tools')}>
                   <span className="ic">🧰</span>{t('tools.short')}
-                </button>
-                <button type="button" className="qa" onClick={() => navigate('/settings')} data-testid="qa-settings">
-                  <span className="ic">⚙️</span>{t('settings.title')}
                 </button>
               </>
             )}

@@ -1147,6 +1147,26 @@ html[data-theme='dark'] .tpl-user .tpl-del { color: #9aa5b4; }
 .activity-row { flex-wrap: wrap; }
 .activity-undone { opacity: 0.55; text-decoration: line-through; }
 
+/* LOG #066: nút xoá mục lịch sử + tiêu đề có nút xoá tất cả */
+.activity-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.activity-head .activity-clear {
+  font-size: 0.72rem;
+  padding: 0.2rem 0.6rem;
+  color: var(--danger);
+  border-color: var(--border);
+}
+.activity-del,
+.cloud-backup-del {
+  min-width: 2rem;
+  padding: 0.3rem 0.5rem;
+  flex-shrink: 0;
+}
+
 /* 8.12 báo cáo thời gian */
 .report-row { display: flex; flex-direction: column; gap: 0.25rem; }
 .report-head { display: flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; }

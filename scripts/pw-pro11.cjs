@@ -61,21 +61,22 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   check('DASH-01', 'Dashboard: 7 khối/entry Phase C hiển thị', found === ids.length, `found=${found}/${ids.length}`);
 
     // ==== DASH-02: FAB menu → tạo sự kiện (+30') → hero next-event ====
-  // B-5 lặp #4/#5: giờ chạy bất kỳ — fill CẢ start lẫn end; +90' qua nửa đêm thì dùng slot
-  // 23:30–23:59 HÔM NAY (hero hiện cả "Đang diễn ra", panel hôm nay vẫn có event cho EVT-ADV-03).
+  // LOG #066: slot hợp lệ mọi giờ chạy (0:00–23:59). Giờ 23h → 23:30–00:15 (+1) QUA NỬA ĐÊM
+  // (nằm hôm nay nhờ fix cross-midnight dashboardLogic); giờ khác → now+5' → +30'.
   const nowD = new Date();
-  let startH = new Date(nowD.getTime() + 90 * 60 * 1000);
-  let forceLate = false;
-  if (startH.getDate() !== nowD.getDate() || startH.getMonth() !== nowD.getMonth()) {
+  let startH;
+  let endH;
+  if (nowD.getHours() === 23) {
     startH = new Date(nowD.getFullYear(), nowD.getMonth(), nowD.getDate(), 23, 30);
-    forceLate = true;
+    endH = new Date(nowD.getFullYear(), nowD.getMonth(), nowD.getDate() + 1, 0, 15);
+  } else {
+    startH = new Date(nowD.getTime() + 5 * 60 * 1000);
+    startH.setSeconds(0, 0);
+    endH = new Date(startH.getTime() + 30 * 60 * 1000);
   }
-  const endH = forceLate
-    ? new Date(nowD.getFullYear(), nowD.getMonth(), nowD.getDate(), 23, 59)
-    : new Date(startH.getTime() + 30 * 60 * 1000);
-  const snap = (d) => `${`${d.getHours()}`.padStart(2, '0')}:${d.getMinutes() < 30 ? '00' : '30'}`;
-  const hhmm = snap(startH);
-  const hhmmEnd = forceLate ? '23:59' : snap(endH);
+  const f2 = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const hhmm = f2(startH);
+  const hhmmEnd = f2(endH);
   await p.locator('.vp-active .fab').click();
   await sleep(400);
   await p.locator('[data-testid="fab-event"]').click();

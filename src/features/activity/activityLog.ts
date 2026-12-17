@@ -95,3 +95,15 @@ export async function performUndo(entry: ActivityEntry): Promise<string | null> 
   await db.activityLog.update(entry.id, { undoneAt: now });
   return fresh.label;
 }
+
+/** (LOG #066 yêu cầu ND) Xoá vĩnh viễn 1 entry khỏi lịch sử — KHÔNG đụng dữ liệu thật. */
+export async function deleteActivityEntry(id: string): Promise<void> {
+  await db.activityLog.delete(id);
+}
+
+/** (LOG #066) Xoá toàn bộ lịch sử hoạt động — trả số entry đã xoá. */
+export async function clearActivityLog(): Promise<number> {
+  const count = await db.activityLog.count();
+  await db.activityLog.clear();
+  return count;
+}

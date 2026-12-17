@@ -206,7 +206,7 @@ async function countEventsByTitle(page, title) {
   check('CLD-E2E-09', 'Máy mới (xóa IDB) → đăng nhập lại → thấy backup cũ trên cloud', rows2 >= 1, `rows=${rows2}`);
 
   // ==== CLD-E2E-10: khôi phục ====
-  await p.locator('.cloud-backup-row').first().locator('button').click();
+  await p.locator('.cloud-backup-row').first().locator('button', { hasText: 'Khôi phục' }).click();
   await sleep(500);
   const sheetVisible = await p.locator('.confirm-sheet').count();
   await p.locator('.confirm-sheet .btn.danger').click();
@@ -215,6 +215,25 @@ async function countEventsByTitle(page, title) {
   await sleep(2500);
   const evCount = await countEventsByTitle(p, TITLE);
   check('CLD-E2E-10', 'Khôi phục → sự kiện quay lại', sheetVisible === 1 && evCount >= 1, `sheet=${sheetVisible} events=${evCount}`);
+
+  // ==== CLD-E2E-12 (LOG #066): xoá vĩnh viễn 1 backup trên đám mây ====
+  await p.goto(BASE + '#/settings', { waitUntil: 'load' });
+  await sleep(1500);
+  await p.locator('[data-testid="set-adv"]').click();
+  await sleep(400);
+  const delBtns = await p.locator('.cloud-backup-del').count();
+  const before12 = await p.locator('.cloud-backup-row').count();
+  if (delBtns > 0) {
+    await p.locator('.cloud-backup-row').first().locator('.cloud-backup-del').click();
+    await sleep(400);
+    const delSheet = await p.locator('.confirm-sheet').count();
+    await p.locator('.confirm-sheet .btn.danger').click();
+    await sleep(4000);
+    const after12 = await p.locator('.cloud-backup-row').count();
+    check('CLD-E2E-12', 'Nút 🗑 → confirm → backup bị xoá khỏi danh sách (Firestore emulator)', delSheet === 1 && after12 === before12 - 1, `before=${before12} after=${after12}`);
+  } else {
+    check('CLD-E2E-12', 'Nút 🗑 → confirm → backup bị xoá khỏi danh sách (Firestore emulator)', false, `delBtns=0 rows=${before12}`);
+  }
 
   await p.screenshot({ path: 'C:/Users/NGUYEN~1/AppData/Local/Temp/codev/cloud-final.png' });
   await b.close();

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../../db/db';
 import { createEvent, deleteEvent, duplicateEvent, splitOccurrenceFromSeries, getEventsBetween } from '../events/eventService';
-import { listRecentActivity, logActivity, performUndo } from './activityLog';
+import { listRecentActivity, logActivity, performUndo, deleteActivityEntry, clearActivityLog } from './activityLog';
 
 async function simpleEvent(title: string, date = '2026-03-10'): Promise<string> {
   return createEvent({
@@ -127,5 +127,25 @@ describe('ACT-8.10 lịch sử + hoàn tác', () => {
     expect(rows.length).toBeLessThanOrEqual(50);
     const all = await listRecentActivity(60);
     expect(all[0]?.label).toBe('op 54');
+  });
+
+  it('ACT-06: xoá vĩnh viễn 1 entry — log biến mất, dữ liệu thật giữ nguyên (LOG #066)', async () => {
+    const id = await simpleEvent('Sự kiện sẽ bị xoá log');
+    await deleteEvent(id, { mode: 'series' });
+    const del = (await listRecentActivity(5)).find((e) => e.action === 'delete');
+    expect(del).toBeTruthy();
+    await deleteActivityEntry(del!.id);
+    // entry đã xoá khỏi lịch sử
+    expect((await db.activityLog.get(del!.id)) ?? undefined).toBeUndefined();
+    // nhưng dữ liệu thật KHÔNG đổi — sự kiện vẫn ở trạng thái đã xoá (chưa khôi phục)
+    expect((await db.events.toArray()).filter((e) => !e.deleted)).toHaveLength(0);
+  });
+
+  it('ACT-07: xoá toàn bộ lịch sử — trả đúng số entry, table rỗng (LOG #066)', async () => {
+    for (let i = 0; i < 7; i++) await logActivity('task', 'update', `việc ${i}`, null);
+    const count = await clearActivityLog();
+    expect(count).toBe(7);
+    expect(await db.activityLog.count()).toBe(0);
+    expect(await listRecentActivity(10)).toHaveLength(0);
   });
 });

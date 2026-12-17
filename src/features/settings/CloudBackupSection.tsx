@@ -14,6 +14,7 @@ import {
   listCloudBackups,
   restoreFromCloud,
   uploadBackup,
+  deleteCloudBackup,
   AUTO_BACKUP_ID,
   type CloudBackupMeta,
 } from '../cloud/cloudBackup';
@@ -49,6 +50,8 @@ export function CloudBackupSection(): React.JSX.Element {
   const [msg, setMsg] = useState<CloudMessage>(null);
   const [pendingRestore, setPendingRestore] = useState<CloudBackupMeta | null>(null);
   const [restoring, setRestoring] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<CloudBackupMeta | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [rtState, setRtState] = useState<RtState>(getRtStatus().state);
   const [rtBusy, setRtBusy] = useState(false);
 
@@ -134,6 +137,22 @@ export function CloudBackupSection(): React.JSX.Element {
     } catch (err) {
       setMsg({ kind: 'err', key: 'settings.cloudRestoreFailed', detail: err instanceof Error ? err.message : String(err) });
       setRestoring(false);
+    }
+  };
+
+  /** (LOG #066) Xoá vĩnh viễn bản backup cloud đã chọn. */
+  const doDelete = async (): Promise<void> => {
+    if (!pendingDelete) return;
+    setDeleting(true);
+    try {
+      await deleteCloudBackup(pendingDelete.id);
+      setPendingDelete(null);
+      setMsg({ kind: 'ok', key: 'settings.cloudDeleted' });
+    } catch (err) {
+      setMsg({ kind: 'err', key: 'settings.cloudBackupFailed', detail: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setDeleting(false);
+      await refresh();
     }
   };
 
@@ -226,9 +245,20 @@ export function CloudBackupSection(): React.JSX.Element {
                 {' · '}
                 {fmtTime(b.createdAt, language)} · {fmtBytes(b.sizeBytes)}
               </span>
-              <button type="button" className="btn secondary" onClick={() => setPendingRestore(b)}>
-                {t('settings.cloudRestore')}
-              </button>
+              <span style={{ display: 'flex', gap: '0.4rem' }}>
+                <button type="button" className="btn secondary" onClick={() => setPendingRestore(b)}>
+                  {t('settings.cloudRestore')}
+                </button>
+                <button
+                  type="button"
+                  className="btn secondary cloud-backup-del"
+                  aria-label={t('settings.cloudDelete')}
+                  title={t('settings.cloudDelete')}
+                  onClick={() => setPendingDelete(b)}
+                >
+                  🗑
+                </button>
+              </span>
             </div>
           ))}
         </>
@@ -239,6 +269,29 @@ export function CloudBackupSection(): React.JSX.Element {
           {t(msg.key)}
           {msg.detail ? ` — ${msg.detail}` : ''}
         </p>
+      )}
+
+      {pendingDelete && (
+        <div className="confirm-overlay">
+          <div className="confirm-sheet" role="dialog" aria-modal="true">
+            <h3>{t('settings.cloudDeleteConfirmTitle')}</h3>
+            <p>{t('settings.cloudDeleteConfirmBody')}</p>
+            <pre>{isAutoBackup(pendingDelete) ? t('settings.cloudRowAuto') : t('settings.cloudRowManual')} · {fmtTime(pendingDelete.createdAt, language)}</pre>
+            <div className="confirm-actions">
+              <button
+                type="button"
+                className="btn secondary"
+                disabled={deleting}
+                onClick={() => setPendingDelete(null)}
+              >
+                {t('backup.cancel')}
+              </button>
+              <button type="button" className="btn danger" disabled={deleting} onClick={() => void doDelete()}>
+                {deleting ? t('settings.cloudDeleting') : t('settings.cloudDelete')}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {pendingRestore && (

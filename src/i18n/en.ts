@@ -782,6 +782,12 @@ export const en: Record<keyof typeof vi, string> = {
   'settings.cloudRestoreConfirmTitle': 'Restore this backup?',
   'settings.cloudRestoreConfirmBody':
     'Current data on this device will be REPLACED by the cloud backup. The app creates a local backup first as a safety net.',
+  'settings.cloudDelete': 'Delete',
+  'settings.cloudDeleting': 'Deleting…',
+  'settings.cloudDeleted': 'Cloud backup deleted',
+  'settings.cloudDeleteConfirmTitle': 'Delete this cloud backup?',
+  'settings.cloudDeleteConfirmBody':
+    'The cloud backup will be PERMANENTLY deleted — it cannot be recovered. Data on this device is not affected.',
   'settings.dataShortNote':
     'Data stays on your device and is safely backed up to your Google account.',
   'settings.cloudRowAuto': 'Auto',
@@ -842,6 +848,12 @@ export const en: Record<keyof typeof vi, string> = {
   'activity.undo': 'Undo',
   'activity.undoneTag': 'undone',
   'activity.undone': 'Undone: {label}',
+  'activity.delete': 'Remove from history',
+  'activity.deleteAll': 'Clear all',
+  'activity.clearing': 'Clearing…',
+  'activity.clearConfirmTitle': 'Clear the entire activity history?',
+  'activity.clearConfirmBody':
+    'All entries (including undone ones) will be permanently removed from the history — past actions can no longer be undone. Current data is not affected.',
 
   'backup.downloaded': 'Backup downloaded',
   'backup.downloadFailed': 'Backup failed',

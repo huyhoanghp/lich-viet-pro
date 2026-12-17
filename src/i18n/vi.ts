@@ -780,6 +780,12 @@ export const vi = {
   'settings.cloudRestoreConfirmTitle': 'Khôi phục bản backup này?',
   'settings.cloudRestoreConfirmBody':
     'Dữ liệu hiện tại trên thiết bị sẽ bị THAY THẾ bằng bản backup trên đám mây. App tự tạo một backup cục bộ trước khi ghi đè.',
+  'settings.cloudDelete': 'Xoá',
+  'settings.cloudDeleting': 'Đang xoá…',
+  'settings.cloudDeleted': 'Đã xoá bản backup trên đám mây',
+  'settings.cloudDeleteConfirmTitle': 'Xoá bản backup này khỏi đám mây?',
+  'settings.cloudDeleteConfirmBody':
+    'Bản backup trên đám mây sẽ bị XOÁ VĨNH VIỄN — không thể khôi phục. Dữ liệu trên thiết bị này không bị ảnh hưởng.',
   'settings.dataShortNote':
     'Dữ liệu lưu trên máy và được sao lưu an toàn lên tài khoản Google của bạn.',
   'settings.cloudRowAuto': 'Tự động',
@@ -839,6 +845,12 @@ export const vi = {
   'activity.undo': 'Hoàn tác',
   'activity.undoneTag': 'đã hoàn tác',
   'activity.undone': 'Đã hoàn tác: {label}',
+  'activity.delete': 'Xoá khỏi lịch sử',
+  'activity.deleteAll': 'Xoá tất cả',
+  'activity.clearing': 'Đang xoá…',
+  'activity.clearConfirmTitle': 'Xoá toàn bộ lịch sử hoạt động?',
+  'activity.clearConfirmBody':
+    'Tất cả các mục (kể cả chưa hoàn tác) sẽ bị xoá vĩnh viễn khỏi lịch sử — sau đó không thể hoàn tác các thao tác cũ. Dữ liệu hiện tại không bị ảnh hưởng.',
 
   'backup.downloaded': 'Đã tải bản sao lưu',
   'backup.downloadFailed': 'Tạo bản sao lưu thất bại',

@@ -33,6 +33,18 @@ function minutesOf(iso: string): number | null {
   return h * 60 + m;
 }
 
+/** Phút END kể từ ngày của start — sự kiện qua nửa đêm (end 00:00 ngày sau) cộng 1440/ngày (LOG #066). */
+function endOffsetMin(start: string, end: string): number | null {
+  const s = minutesOf(start);
+  const e = minutesOf(end);
+  if (s === null || e === null) return null;
+  const a = new Date(`${start.slice(0, 10)}T00:00:00`).getTime();
+  const b = new Date(`${end.slice(0, 10)}T00:00:00`).getTime();
+  if (Number.isNaN(a) || Number.isNaN(b)) return e;
+  const days = Math.round((b - a) / 86400000);
+  return e + Math.max(0, days) * 1440;
+}
+
 export interface DaySummary {
   /** số sự kiện hôm nay (allDay tính riêng nhưng vẫn đếm) */
   eventCount: number;
@@ -58,7 +70,7 @@ export function summarizeDay(
     eventCount += 1;
     if (ev.allDay) continue;
     const s = minutesOf(ev.start);
-    const e = minutesOf(ev.end);
+    const e = endOffsetMin(ev.start, ev.end);
     if (s === null || e === null || e <= s) continue;
     scheduledMin += e - s;
     busy.push([s, e]);
@@ -94,7 +106,7 @@ export function nextEventOf(events: readonly EventLike[], nowMin: number): NextE
   for (const ev of events) {
     if (ev.allDay) continue;
     const s = minutesOf(ev.start);
-    const e = minutesOf(ev.end);
+    const e = endOffsetMin(ev.start, ev.end);
     if (s === null || e === null) continue;
     if (nowMin < e) {
       const until = nowMin < s ? s - nowMin : -1; // -1 = đang diễn ra
@@ -141,7 +153,7 @@ export type TimelineState = 'past' | 'now' | 'future';
 export function timelineStateOf(ev: EventLike, nowMin: number): TimelineState {
   if (ev.allDay) return 'now';
   const s = minutesOf(ev.start);
-  const e = minutesOf(ev.end);
+  const e = endOffsetMin(ev.start, ev.end);
   if (s === null || e === null) return 'future';
   if (nowMin >= s && nowMin < e) return 'now';
   if (nowMin >= e) return 'past';
