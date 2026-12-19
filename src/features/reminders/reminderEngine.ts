@@ -35,15 +35,21 @@ async function showBrowserNotification(title: string, body: string): Promise<voi
   }
 }
 
-/** Bắn các job đến hạn; trả về số job đã bắn. */
+/** Bắn các job đến hạn; trả về số job đã bắn.
+ * LOG #067: cap 5 nhắc/phiên quét (trickle) — mở app sau nhiều ngày không dồn
+ * ập 20 toast + Notification; phần còn lại giữ pending, quét sau (30s) bắn tiếp. */
+const FIRE_BURST_CAP = 5;
+
 export async function fireDueJobs(): Promise<number> {
   const now = new Date();
   const nowIso = now.toISOString();
-  const due = await db.reminderJobs
+  const due = (await db.reminderJobs
     .where('state')
     .equals('pending')
     .filter((j) => j.fireAt <= nowIso)
-    .toArray();
+    .toArray())
+    .sort((a, b) => (a.fireAt < b.fireAt ? -1 : a.fireAt > b.fireAt ? 1 : 0))
+    .slice(0, FIRE_BURST_CAP);
 
   let fired = 0;
   for (const job of due) {

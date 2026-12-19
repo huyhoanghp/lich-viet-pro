@@ -8,6 +8,7 @@ import { db } from '../../db/db';
 import { useI18n } from '../../i18n';
 import type { CalendarEvent, DocProfile, Note, Task } from '../../db/types';
 import { titleOfNote, bodySnippet } from '../notebook/noteService';
+import { fuzzyMatch } from '../../lib/fuzzySearch';
 
 export function SearchPage(): React.JSX.Element {
   const { t, language } = useI18n();
@@ -35,17 +36,18 @@ export function SearchPage(): React.JSX.Element {
   const norm = (s: string): string => s.toLowerCase().trim();
   const query = norm(q);
 
+  // LOG #067: fuzzy bỏ dấu + Levenshtein — "hop" ra "Họp", "bao cao" ra "Báo cáo"
   const evHits = useMemo(() => {
     if (!query) return [];
     return events
-      .filter((e) => `${e.title}\n${e.notes ?? ''}\n${e.location ?? ''}`.toLowerCase().includes(query))
+      .filter((e) => fuzzyMatch(`${e.title}\n${e.notes ?? ''}\n${e.location ?? ''}`, query))
       .slice(0, 20);
   }, [events, query]);
 
   const taskHits = useMemo(() => {
     if (!query) return [];
     return tasks
-      .filter((task) => `${task.title}\n${task.notes ?? ''}`.toLowerCase().includes(query))
+      .filter((task) => fuzzyMatch(`${task.title}\n${task.notes ?? ''}`, query))
       .slice(0, 20);
   }, [tasks, query]);
 
@@ -53,7 +55,7 @@ export function SearchPage(): React.JSX.Element {
     if (!query) return [];
     return notes
       .filter((n) => n.state !== 'trashed')
-      .filter((n) => `${n.title}\n${n.body}\n${n.tags.join(' ')}`.toLowerCase().includes(query))
+      .filter((n) => fuzzyMatch(`${n.title}\n${n.body}\n${n.tags.join(' ')}`, query))
       .slice(0, 20);
   }, [notes, query]);
 
@@ -61,7 +63,7 @@ export function SearchPage(): React.JSX.Element {
     if (!query) return [];
     return docs
       .filter((d) => !d.archived)
-      .filter((d) => `${d.title}\n${d.typeName}\n${d.owner}\n${d.identityValue ?? ''}`.toLowerCase().includes(query))
+      .filter((d) => fuzzyMatch(`${d.title}\n${d.typeName}\n${d.owner}\n${d.identityValue ?? ''}`, query))
       .slice(0, 20);
   }, [docs, query]);
 

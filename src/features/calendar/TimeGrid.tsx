@@ -22,6 +22,8 @@ import {
   type ResizeMode,
   shiftTimes,
 } from './timeGridUtils';
+import { endMinutesFrom } from '../../lib/timeSpan';
+import { nextDayISO } from './timeGridUtils';
 
 interface TimeGridProps {
   /** Ngày (đơn) — chế độ ngày. */
@@ -90,7 +92,7 @@ export function TimeGrid({ date, days, events, workRange, onMove, onEventClick, 
       setDragId(st.id);
       setDragDeltaMin(dm);
     } else {
-      const g = resizeRange(isoMinutes(st.ev.start), isoMinutes(st.ev.end) || 1440, st.mode, dm);
+      const g = resizeRange(isoMinutes(st.ev.start), endMinutesFrom(st.ev.start, st.ev.end) ?? 1440, st.mode, dm);
       setResizePreview({ id: st.id, start: g.start, end: g.end });
     }
   };
@@ -111,12 +113,17 @@ export function TimeGrid({ date, days, events, workRange, onMove, onEventClick, 
       if (r.changed) onMove(st.ev, r.start, r.end);
       return;
     }
-    const g = resizeRange(isoMinutes(st.ev.start), isoMinutes(st.ev.end) || 1440, st.mode, dragDeltaRef.current);
+    const g = resizeRange(isoMinutes(st.ev.start), endMinutesFrom(st.ev.start, st.ev.end) ?? 1440, st.mode, dragDeltaRef.current);
     if (g.changed) {
       const day = st.ev.start.slice(0, 10);
       const fmt = (m: number): string => `${`${Math.floor(m / 60)}`.padStart(2, '0')}:${`${m % 60}`.padStart(2, '0')}`;
-      const endOfs = g.end >= 1440 ? null : `${day}T${fmt(g.end)}`;
-      onResize(st.ev, `${day}T${fmt(g.start)}`, endOfs ?? `${st.ev.end.slice(0, 10)}T00:00`);
+      if (g.end >= 1440) {
+        // LOG #067: kéo qua đáy lưới → end = ngày kế T00:xx (giữ phần khuya thay vì ép 00:00)
+        const eOfs = g.end - 1440;
+        onResize(st.ev, `${day}T${fmt(g.start)}`, eOfs === 0 ? `${nextDayISO(day)}T00:00` : `${nextDayISO(day)}T${fmt(eOfs)}`);
+        return;
+      }
+      onResize(st.ev, `${day}T${fmt(g.start)}`, `${day}T${fmt(g.end)}`);
     }
   };
 
@@ -168,7 +175,8 @@ export function TimeGrid({ date, days, events, workRange, onMove, onEventClick, 
         const resizing = resizePreview?.id === ev.id;
         const g = resizing
           ? blockGeometry(resizePreview.start, resizePreview.end)
-          : blockGeometry(isoMinutes(ev.start), isoMinutes(ev.end) || 1440);
+          // LOG #067: end qua nửa đêm → vẽ tới đáy lưới (1440) thay vì phập thành 30′
+          : blockGeometry(isoMinutes(ev.start), Math.min(1440, endMinutesFrom(ev.start, ev.end) ?? 1440));
         const dragging = dragId === ev.id;
         const dyPx = dragging ? dragDeltaMin * (PX_PER_HOUR / 60) : 0;
         const draggable = !ev.seriesId && !!ev.eventId;

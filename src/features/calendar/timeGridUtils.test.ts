@@ -161,3 +161,20 @@ describe('TG-09 minutesToHHmm giờ đếm phút lẻ (guard 10#6)', () => {
     expect(minutesToHHmm(snapMinutes(568))).toBe('09:30');
   });
 });
+
+describe('TG-10 event qua nửa đêm — kéo/resize không mất thời lượng (LOG #067)', () => {
+  it('shiftTimes 23:00→00:30(+1) giữ 90′ khi kéo', () => {
+    const r = shiftTimes('2026-12-17T23:00', '2026-12-18T00:30', -30);
+    expect(r.start).toBe('2026-12-17T22:30');
+    expect(r.end).toBe('2026-12-18T00:00');
+  });
+  it('shiftTimes chạm đáy → end = ngày kế T00:xx (không ép 00:00)', () => {
+    const r = shiftTimes('2026-12-17T23:00', '2026-12-18T00:30', 30);
+    expect(r.end).toBe('2026-12-18T01:00');
+  });
+  it('resize-end 23:00→00:30(+1) co về 23:30 giữ đúng', () => {
+    const g = resizeRange(1380, 1470, 'resize-end', -60);
+    expect(g.start).toBe(1380);
+    expect(g.end).toBe(1410);
+  });
+});

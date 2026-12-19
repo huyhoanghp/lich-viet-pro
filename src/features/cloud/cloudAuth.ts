@@ -74,4 +74,7 @@ export async function signOutCloud(): Promise<void> {
   const { auth } = await getFirebaseRuntime();
   const { signOut } = await import('firebase/auth');
   await signOut(auth as never);
+  // LOG #067: đăng xuất → tắt RT listeners (trước đây snapshot vẫn ghi dữ liệu tài khoản cũ vào DB)
+  const { stopRtSync } = await import('../realtime/rtSync');
+  stopRtSync();
 }

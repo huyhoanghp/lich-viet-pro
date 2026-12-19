@@ -234,14 +234,18 @@ async function pushTableRecords(
   if (dirty.length === 0) return;
 
   const batch = writeBatch(firestore as never);
+  // LOG #067: chỉ sigSet SAU khi commit thành công — offline commit fail → sig giữ cũ,
+  // lần push sau (mutation kế / "Đồng bộ ngay") sẽ đẩy lại thay vì kẹt vĩnh viễn.
+  const pushed: Array<{ id: string; u: string }> = [];
   for (const r of dirty.slice(0, 450)) {
     // trần batch 500 ops — slice an toàn
     const u = rtSignatureOf(r);
     const ref = doc(firestore as never, 'users', account.uid, rtCollectionName(table), r.id);
     batch.set(ref as never, toRtDoc(r, u) as never);
-    sigSet(table, r.id, u);
+    pushed.push({ id: r.id, u });
   }
   await batch.commit();
+  for (const p of pushed) sigSet(table, p.id, p.u);
   setStatus({ lastPushAt: new Date().toISOString() });
 }
 
@@ -294,15 +298,62 @@ export function scheduleRtPush(): void {
 
 /* ---------- Apply remote ---------- */
 
+/** (LOG #067) local CÓ updatedAt mới hơn remote → bỏ qua apply (giữ local, để push lại) —
+ * chặn init snapshot ghi đè sửa offline (race push-first). */
+async function isLocalNewer(table: RtTable, id: string, remoteU: string): Promise<boolean> {
+  const getters: Partial<Record<RtTable, () => Promise<unknown>>> = {
+    events: () => db.events.get(id),
+    series: () => db.eventSeries.get(id),
+    exceptions: () => db.eventExceptions.get(id),
+    tasks: () => db.tasks.get(id),
+    categories: () => db.eventCategories.get(id),
+    notebooks: () => db.notebooks.get(id),
+    notes: () => db.notes.get(id),
+    docs: () => db.docProfiles.get(id),
+    doc_renewals: () => db.docRenewals.get(id),
+    doc_maintenances: () => db.docMaintenances.get(id),
+    milestones: () => db.milestones.get(id),
+  };
+  const g = getters[table];
+  if (!g) return false;
+  const local = (await g()) as { updatedAt?: string } | undefined;
+  if (!local?.updatedAt) return false;
+  return local.updatedAt > remoteU;
+}
+
+/** (LOG #067) tombstone RT (d.p=null, d=1) cho events/series/exceptions — xóa MỀM
+ * bản ghi local nếu tồn tại (trước đây put(null) văng và làm rớt phần còn lại của batch). */
+async function rtSoftDelete(table: 'events' | 'series' | 'exceptions', id: string): Promise<void> {
+  const now = new Date().toISOString();
+  if (table === 'events') {
+    const ex = await db.events.get(id);
+    if (ex) await db.events.update(id, { deleted: true, dirty: true, updatedAt: now });
+    return;
+  }
+  if (table === 'series') {
+    const ex = await db.eventSeries.get(id);
+    if (ex) await db.eventSeries.update(id, { active: false, updatedAt: now });
+    return;
+  }
+  const ex = await db.eventExceptions.get(id);
+  if (ex) await db.eventExceptions.delete(id);
+}
+
 async function applyRecord(table: RtTable, id: string, d: RtDoc): Promise<void> {
   switch (table) {
     case 'events':
-      await db.events.put(d.p as CalendarEvent);
+      if (d.d === 1) await rtSoftDelete('events', id);
+      else await db.events.put(d.p as CalendarEvent);
       return;
     case 'series':
-      await db.eventSeries.put(d.p as EventSeries);
+      if (d.d === 1) await rtSoftDelete('series', id);
+      else await db.eventSeries.put(d.p as EventSeries);
       return;
     case 'exceptions': {
+      if (d.d === 1) {
+        await rtSoftDelete('exceptions', id);
+        return;
+      }
       const rec = d.p as EventException;
       await db.eventExceptions.put({ ...rec, updatedAt: rec.updatedAt ?? d.u });
       return;
@@ -352,6 +403,8 @@ async function applyRecord(table: RtTable, id: string, d: RtDoc): Promise<void> 
 async function handleDocChange(table: RtTable, id: string, d: RtDoc): Promise<void> {
   const known = sigOf(table, id);
   if (!isNewer(d.u, known)) return; // cũ hơn hoặc đã biết → bỏ qua (chống vòng lặp)
+  // LOG #067: local sửa offline mới hơn remote → giữ local, KHÔNG sigSet (push lại sau)
+  if (await isLocalNewer(table, id, d.u)) return;
   await applyRecord(table, id, d);
   sigSet(table, id, d.u);
   setStatus({ lastApplyAt: new Date().toISOString() });
@@ -439,8 +492,10 @@ export async function startRtSync(): Promise<void> {
     stopRtSync();
     currentUid = account.uid;
     setStatus({ state: 'connecting', error: null });
+    // LOG #067: PUSH TRƯỚC khi mở listeners — sửa offline lên cloud trước khi
+    // snapshot init về (chặn snapshot cũ ghi đè bản ghi local mới hơn).
+    await pushNow();
     await openListeners(account.uid);
-    await pushNow(); // đẩy những gì thay đổi khi offline / trước đó
   } catch (err) {
     setStatus({ state: 'error', error: err instanceof Error ? err.message : String(err) });
     scheduleListenerRetry();
@@ -462,6 +517,11 @@ export function stopRtSync(): void {
   if (pushTimer) {
     clearTimeout(pushTimer);
     pushTimer = null;
+  }
+  // LOG #067: hủy cả timer retry listener (tránh start lại sau sign-out)
+  if (listenerRetryTimer) {
+    clearTimeout(listenerRetryTimer);
+    listenerRetryTimer = null;
   }
   setStatus({ state: 'off' });
 }

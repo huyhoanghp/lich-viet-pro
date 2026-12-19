@@ -9,6 +9,7 @@ import { startRtSync } from '../features/realtime/rtSync';
 import { dedupeCategories } from '../features/categories/categoryService';
 import { installAutoSync, syncOnAppStart } from '../features/sync/syncBridge';
 import { dedupeGoogleCopies } from '../features/sync/syncEngine';
+import { scheduleHousekeeping } from '../db/housekeeping';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { CalendarPage } from '../features/calendar/CalendarPage';
 import { TasksPage } from '../features/tasks/TasksPage';
@@ -116,6 +117,8 @@ export function AppShell(): React.JSX.Element {
     // Rẻ: 1 lần quét nhóm; an toàn: chỉ xóa google-copy (dirty=false, synced)
     // trùng hệt title+start+end với 1 bản local.
     void dedupeGoogleCopies().catch(() => {});
+    // LOG #067: housekeeping — dọn tombstone/job/notification/conflict/backupHistory tích trữ
+    scheduleHousekeeping();
     return () => {
       stopWatchdog();
       stop?.();

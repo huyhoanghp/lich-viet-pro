@@ -136,7 +136,8 @@ export function parseNaturalEvent(input: string, today = new Date()): NaturalPar
 
   if (times.length === 1) {
     startTime = times[0].time;
-    endTime = `${pad2(Math.min(23, +times[0].time.slice(0, 2) + 1))}:${times[0].time.slice(3)}`;
+    // LOG #067: 23h → wrap 00:00 (qua nửa đêm) thay vì 0 phút; rào chắn resolveInputRange đẩy endDate +1
+    endTime = `${pad2((+times[0].time.slice(0, 2) + 1) % 24)}:${times[0].time.slice(3)}`;
     consumed.push(times[0].raw);
     allDay = false;
   } else if (times.length >= 2) {

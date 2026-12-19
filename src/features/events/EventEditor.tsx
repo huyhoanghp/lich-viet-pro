@@ -874,7 +874,12 @@ export function EventEditor({ open, initialDate, initialSlot, editing, onClose }
                   value={form.startTime}
                   onChange={(e) => {
                     const nextStart = e.target.value;
-                    // LOG #057: đổi start qua end → giữ thời lượng (chặn end < start)
+                    // LOG #067: event QUA ĐÊM (endDate > startDate) — đổi start giữ nguyên end;
+                    // LOG #057: cùng ngày — đổi start qua end → giữ thời lượng (chặn end < start)
+                    if ((form.endDate || form.startDate) > form.startDate) {
+                      patch({ startTime: nextStart });
+                      return;
+                    }
                     const nextEnd = nextEndAfterStartChange(form.startTime, form.endTime, nextStart);
                     patch({ startTime: nextStart, endTime: nextEnd });
                   }}

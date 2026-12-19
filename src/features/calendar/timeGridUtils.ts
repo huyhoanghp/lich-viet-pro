@@ -5,6 +5,8 @@
  * (kéo sẽ đổi toàn chuỗi — không hợp ngữ cảnh khối giờ, chờ đặc tả riêng).
  */
 
+import { endMinutesFrom } from '../../lib/timeSpan';
+
 export const PX_PER_HOUR = 56;
 export const SLOT_MIN = 30;
 export const SNAP_MIN = 15;
@@ -67,6 +69,8 @@ export function nextDayISO(day: string): string {
  * trong 0..1440. startISO/endISO là ISO cục bộ "YYYY-MM-DDTHH:mm" của CÙNG
  * ngày (khối giờ v1 chỉ dịch trong ngày — ND kéo dọc đổi giờ). Block chạm
  * đáy (end 1440) → end ghi "ngày kế T00:00" (chuẩn ISO, app hỗ trợ cross-day).
+ * LOG #067: end "ngày sau T00:xx" (qua nửa đêm) → thời lượng tính +1440 —
+ * kéo/resixe KHÔNG làm mất thời lượng nữa (trước đây dur bị âm → ép 30′).
  */
 export function shiftTimes(startISO: string, endISO: string, deltaMin: number): ShiftResult {
   if (startISO.length <= 10 || endISO.length <= 10) {
@@ -74,13 +78,18 @@ export function shiftTimes(startISO: string, endISO: string, deltaMin: number): 
   }
   const day = startISO.slice(0, 10);
   const s0 = isoMinutes(startISO);
-  const e0 = isoMinutes(endISO) || 1440; // end 00:00 của hôm sau? không xảy ra trong 1 ngày — giữ
+  const e0 = endMinutesFrom(startISO, endISO) ?? 1440;
   const dur = Math.max(SLOT_MIN, e0 - s0);
   let s1 = snapMinutes(s0 + deltaMin);
-  s1 = Math.max(0, Math.min(1440 - dur, s1));
+  if (e0 > 1440) {
+    // LOG #067: block gốc ĐÃ qua nửa đêm → cho tràn nửa đêm (clamp bội 15 ≤ 23:45)
+    s1 = Math.max(0, Math.min(1425, s1));
+  } else {
+    s1 = Math.max(0, Math.min(1440 - dur, s1));
+  }
   const e1 = s1 + dur;
   const start = `${day}T${minutesToHHmm(s1)}`;
-  const end = e1 >= 1440 ? `${nextDayISO(day)}T00:00` : `${day}T${minutesToHHmm(e1)}`;
+  const end = e1 >= 1440 ? `${nextDayISO(day)}T${minutesToHHmm(e1 - 1440)}` : `${day}T${minutesToHHmm(e1)}`;
   const startBefore = `${day}T${minutesToHHmm(s0)}`;
   return { start, end, changed: start !== startBefore };
 }

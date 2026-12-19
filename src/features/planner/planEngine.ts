@@ -9,6 +9,7 @@
 
 import { findFreeSlots, type FreeSlot, type Interval } from '../freeslot/freeSlot';
 import type { AvoidRule, PlanItem } from './planParser';
+import { endMinutesFrom } from '../../lib/timeSpan';
 
 export interface FixedEventLike {
   start: string; // ISO local 'YYYY-MM-DDTHH:mm' (CalendarEvent.start)
@@ -107,16 +108,30 @@ function chunksOf(minutes: number, maxChunk: number): number[] {
   return chunks;
 }
 
-/** Bận cố định trong 1 ngày: sự kiện + khung cấm + phần quá khứ (hôm nay). */
+/** Bận cố định trong 1 ngày: sự kiện (qua nửa đêm → tách interval) + khung cấm + phần quá khứ (hôm nay). */
 function busyOf(dayIso: string, input: PlanEngineInput): Interval[] {
   const busy: Interval[] = [];
   for (const evl of input.events) {
     if (evl.allDay) continue;
     if (!evl.start.startsWith(dayIso)) continue;
+    // LOG #067: end qua nửa đêm → tách [start,24h] + [0,phần khuya] thay vì ép rỗng
+    const em = endMinutesFrom(evl.start, evl.end);
     const s = minutesOf(evl.start);
+    if (em === null || s === null) continue;
+    if (em <= 1440) {
+      busy.push({ start: s, end: Math.max(em, s) });
+    } else {
+      busy.push({ start: s, end: 1440 });
+      busy.push({ start: 0, end: em - 1440 });
+    }
+  }
+  // sự kiện hôm trước tràn sang hôm nay (khuya) — phần 00:00..end coi như bận
+  for (const evl of input.events) {
+    if (evl.allDay) continue;
+    if (evl.start.startsWith(dayIso) || !evl.end.startsWith(dayIso)) continue;
     const e = minutesOf(evl.end);
-    if (s === null || e === null) continue;
-    busy.push({ start: s, end: Math.max(e, s) });
+    if (e === null || e <= 0) continue;
+    busy.push({ start: 0, end: e });
   }
   const wd = weekdayOf(dayIso);
   for (const a of input.avoids) {

@@ -34,6 +34,7 @@ import { enqueueEvent } from '../sync/syncEngine';
 import { scheduleCloudBackup } from '../cloud/cloudBackup';
 import { scheduleRtPush } from '../realtime/rtSync';
 import { logActivity } from '../activity/activityLog';
+import { normalizeEndDay, dayOffsetBetween, addDaysISO } from '../../lib/timeSpan';
 
 const REMINDER_WINDOW_DAYS = 60;
 const EVENT_CHANGED_EVENT = 'lichviet:events-changed';
@@ -119,7 +120,9 @@ function combineDateTime(date: string, time: string): string {
   return time ? `${date}T${time}` : date;
 }
 
-/** start/end ISO từ input; lunar → quy đổi sang dương (lần đầu). */
+/** start/end ISO từ input; lunar → quy đổi sang dương (lần đầu).
+ * Rào chắn LOG #067: end qua nửa đêm (endTime < startTime cùng ngày) tự đẩy endDate +1
+ * — bảo vệ mọi đường tạo/sửa (editor, natural, template, capture, replacement). */
 export function resolveInputRange(input: EventInput): { start: string; end: string } {
   let startDate = input.startDate;
   if (input.calendarKind === 'lunar' && input.lunarDay && input.lunarMonth) {
@@ -129,9 +132,10 @@ export function resolveInputRange(input: EventInput): { start: string; end: stri
       startDate = `${solar[2]}-${pad2(solar[1])}-${pad2(solar[0])}`;
     }
   }
+  const endDate = normalizeEndDay(startDate, input.endDate, input.startTime, input.endTime, input.allDay === true);
   return {
     start: combineDateTime(startDate, input.allDay ? '' : input.startTime),
-    end: combineDateTime(input.endDate, input.allDay ? '' : input.endTime),
+    end: combineDateTime(endDate, input.allDay ? '' : input.endTime),
   };
 }
 
@@ -380,6 +384,8 @@ export async function expandSeriesBetween(
 
   const timePart = anchor.allDay ? '' : anchor.start.slice(11, 16);
   const endTimePart = anchor.allDay ? '' : anchor.end.slice(11, 16);
+  // LOG #067: anchor qua nửa đêm (end 00:xx ngày sau) → mỗi occurrence giữ offset ngày
+  const anchorDayOffset = anchor.allDay ? 0 : dayOffsetBetween(anchor.start, anchor.end);
   const durationMs = anchor.end.slice(11) !== anchor.start.slice(11) || !anchor.allDay
     ? Math.max(0, new Date(anchor.end).getTime() - new Date(anchor.start).getTime())
     : 0;
@@ -406,7 +412,7 @@ export async function expandSeriesBetween(
     const start = combineDateTime(item.date, timePart);
     const end =
       endTimePart && timePart
-        ? combineDateTime(item.date, endTimePart)
+        ? combineDateTime(addDaysISO(item.date, anchorDayOffset), endTimePart)
         : new Date(new Date(combineDateTime(item.date, timePart || '09:00')).getTime() + durationMs).toISOString();
     out.push({
       id: `${series.id}@${item.date}`,
@@ -574,7 +580,10 @@ export async function updateEvent(
     title: input.title ?? ev.title,
     startDate: input.startDate ?? scope.occurrenceDate,
     startTime: input.startTime ?? (ev.allDay ? '09:00' : ev.start.slice(11, 16)),
-    endDate: input.endDate ?? scope.occurrenceDate,
+    // LOG #067: anchor qua nửa đêm → end của replacement = ngày occurrence + offset anchor
+    endDate:
+      input.endDate ??
+      (ev.allDay ? scope.occurrenceDate : addDaysISO(scope.occurrenceDate, dayOffsetBetween(ev.start, ev.end))),
     endTime: input.endTime ?? (ev.allDay ? '09:00' : ev.end.slice(11, 16)),
     allDay: input.allDay ?? ev.allDay,
     calendarKind: 'solar',
@@ -709,12 +718,14 @@ export async function splitOccurrenceFromSeries(
 
   const startTime = ev.start.slice(11, 16);
   const endTime = ev.end.slice(11, 16);
+  // LOG #067: anchor qua nửa đêm → bản thay thế giữ offset ngày (end = ngày occurrence + n)
+  const splitDayOffset = ev.allDay ? 0 : dayOffsetBetween(ev.start, ev.end);
   const replacement: CalendarEvent = {
     ...ev,
     id: replacementId,
     seriesId: null,
     start: combineDateTime(occurrenceDate, ev.allDay ? '' : startTime),
-    end: combineDateTime(occurrenceDate, ev.allDay ? '' : endTime || startTime),
+    end: combineDateTime(addDaysISO(occurrenceDate, splitDayOffset), ev.allDay ? '' : endTime || startTime),
     recurrenceRule: null,
     lunarRuleId: null,
     source: 'local',
@@ -759,6 +770,8 @@ export async function duplicateEvent(
   const orig = await db.events.get(eventId);
   if (!orig) return null;
   const now = new Date().toISOString();
+  // LOG #067: giữ quan hệ end-quá-nửa-đêm khi dịch sang ngày mới
+  const origDayOffset = orig.allDay || !newStartDate ? 0 : dayOffsetBetween(orig.start, orig.end);
   const shift = (iso: string): string => {
     if (!newStartDate) return iso;
     const d = new Date(iso.length === 10 ? `${iso}T09:00:00` : iso);
@@ -766,6 +779,9 @@ export async function duplicateEvent(
     const nd = new Date(newStartDate);
     if (Number.isNaN(nd.getTime())) return iso;
     nd.setHours(d.getHours(), d.getMinutes(), 0, 0);
+    if (iso !== orig.start && origDayOffset > 0 && iso.slice(0, 10) === orig.end.slice(0, 10)) {
+      nd.setDate(nd.getDate() + origDayOffset); // end nằm ngày sau start → dịch cùng offset
+    }
     const pad = (n: number): string => `${n}`.padStart(2, '0');
     if (iso.length === 10 && orig.allDay) {
       return `${nd.getFullYear()}-${pad(nd.getMonth() + 1)}-${pad(nd.getDate())}`;

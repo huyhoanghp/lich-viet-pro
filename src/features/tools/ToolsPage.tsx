@@ -12,6 +12,7 @@ import { computeTimeReport, type TimeReport } from '../reports/timeReport';
 import { dayTruc, hoursOfDay, hourRangeLabel } from '../../engines/astro/vanNien';
 import { monthCanChi, yearCanChi, getTietKhi } from '../../engines/lunar';
 import { findFreeSlots } from '../freeslot/freeSlot';
+import { endMinutesFrom, minutesOfDay } from '../../lib/timeSpan';
 import { useSettings } from '../settings/SettingsContext';
 
 function pad2(n: number): string {
@@ -634,18 +635,20 @@ function FreeSlotTab({ navigate }: { navigate: (to: string) => void }): React.JS
 
   const slots = useMemo(() => {
     const evs = events ?? [];
+    // LOG #067: end qua nửa đêm → tách 2 interval [start,24h] + [0,phần khuya]
     const busy = evs
       .filter((e) => !e.allDay)
-      .map((e) => {
-        const s = new Date(e.start);
-        const en = new Date(e.end);
-        if (Number.isNaN(s.getTime()) || Number.isNaN(en.getTime())) return null;
-        return {
-          start: s.getHours() * 60 + s.getMinutes(),
-          end: en.getHours() * 60 + en.getMinutes(),
-        };
-      })
-      .filter((iv): iv is { start: number; end: number } => iv !== null && iv.end > iv.start);
+      .flatMap((e) => {
+        const em = endMinutesFrom(e.start, e.end);
+        if (em === null) return [];
+        const s = minutesOfDay(e.start);
+        if (s === null) return [];
+        if (em <= 1440) return em > s ? [{ start: s, end: em }] : [];
+        return [
+          { start: s, end: 1440 },
+          { start: 0, end: em - 1440 },
+        ];
+      });
     return findFreeSlots(busy, settings.workStartMin, settings.workEndMin, duration);
   }, [events, settings.workStartMin, settings.workEndMin, duration]);
 

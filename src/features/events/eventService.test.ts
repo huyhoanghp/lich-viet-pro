@@ -314,6 +314,7 @@ describe('Event Service', () => {
       input({
         title: 'Họp tuần',
         startDate: '2026-03-02', // Thứ Hai
+        endDate: '2026-03-02', // LOG #067: helper mặc định endDate 10/03 — chuỗi 1 giờ phải cùng ngày
         startTime: '08:00',
         endTime: '09:00',
         reminders: [15],
