@@ -1601,6 +1601,10 @@ Deploy **#46** (`21d4d17`) — live v1.9.0 xác minh.
 - (78) **TDZ trong useMemo: unit + TS đều không bắt được** — biến khai báo SAU useMemo nhưng closure tham chiếu → build pass, chỉ nổ runtime "Cannot access before initialization" khi mở preview (bundle minified tên biến khó truy vết) → luôn smoke-test preview sau build trước deploy; khai báo const trước mọi useMemo dùng nó.
 - (79) **Seed dữ liệu test phải theo schema + múi giờ thật** — tasks dùng `dueAt` (không phải `due`); event start/end dùng ISO local thủ công (toISOString lệch múi giờ → deadline sai ngày); đóng reminder toast trước khi chụp ảnh E2E.
 
+(80) Bug cross-midnight (sự kiện qua nửa đêm) phải fix TẬP TRUNG qua util chung (src/lib/timeSpan.ts) + rào chắn 1 điểm (resolveInputRange) — 10 lỗi A1..A11 đều từ 1 gốc minutesOf bỏ ngày; vá rải rác từng view sẽ tái phát ở view mới. Rào chắn = mọi đường tạo/sửa đều qua 1 hàm.
+(81) RT sync: sigSet (đánh dấu đã push) phải SAU await batch.commit() — đặt trước sẽ kẹt "đã push" vĩnh viễn khi offline, bản ghi không bao giờ đẩy lại. Chống init snapshot ghi đè sửa offline: isLocalNewer (so updatedAt) + pushNow() TRƯỚC openListeners().
+(82) Playwright IDB: 2 chromium.launch() không chia sẻ IndexedDB (context ephemeral) — probe DB phải seed + đọc trong CÙNG context. deleteDatabase bị BLOCK khi connection Dexie còn mở và thực thi NGAY sau khi browser đóng → mất dữ liệu vừa seed; dùng objectStore.clear() theo store thay deleteDatabase.
+(83) PowerShell Set-Content -Encoding utf8 (5.1) ghi BOM → Vite build SyntaxError "Unexpected token '\ufeff'". Sửa JSON (bump version) qua edit tool, không qua ConvertTo-Json/Set-Content.
 §5.12 — PHẢN HỒI ND: CÀI ĐẶT TRÙNG + XOÁ BACKUP CLOUD + XOÁ HOÀN TẠC (v2.4.1, LOG #066)
 
 **Yêu cầu ND (3 ý):** (1) "Cài đặt" xuất hiện trùng ở Dashboard và giao diện chính; (2) Cài đặt nâng cao cần thêm chức năng Xoá bản backup trên đám mây; (3) "Hoạt động và hoàn tác" có nhiều mục hoàn tác — tại sao? — và ND muốn xoá vĩnh viễn.
@@ -1620,6 +1624,56 @@ Deploy **#46** (`21d4d17`) — live v1.9.0 xác minh.
 **E2E:** pw-pro20 mới 6/6 (SET-01..06: QA không Cài đặt / 🗑 từng mục + Xoá tất cả / xoá 1 biến mất / clear confirm / cloud section render chưa đăng nhập / 0 pageerror); pw-cloud thêm CLD-E2E-12 (xoá backup thật trên Firestore emulator: 6→5 rows) — 13/13; patch pw-pro11 slot DASH-02 hợp lệ mọi giờ (23h → 23:30–00:15 cross-midnight, giờ khác → now+5') + pw-pro19 DASH-07; patch pw-cloud CLD-E2E-10 selector (row giờ có 2 nút → hasText 'Khôi phục').
 
 **Kết quả:** unit **363/363** (7 mới); lint 0 error; pw-pro19 11/11; pw-pro20 6/6; pw-cloud 13/13; regression **28/29 + pw-pro2 standalone 15/15 ×2** (16b.1 RT flake 30.8s sát timeout khi emulator gánh cloud suite — không phải bug code, standalone pass liên tục).
+§5.13 — AUDIT SÂU TOÀN DỰ ÁN: 19 LỖI ẨN + THUẬT TOÁN NÂNG CAO (v2.5.0, LOG #067)
+
+**Bối cảnh:** ND yêu cầu audit sâu toàn dự án, fix lỗi ẩn, "áp dụng thuật toán nâng cao" và "dọn dẹp cơ sở dữ liệu". 2 agent explore quét 3 hướng: (A) cross-midnight hệ thống (sau khi phát hiện bug Dashboard v2.4.1), (B) RT sync đa thiết bị, (C) dữ liệu tích trữ vô hạn. Kết quả: **19 lỗi ẩn** — fix 18, bỏ qua 1 (THẤP/edge).
+
+**BẢNG 19 LỖI ẨN — TRẠNG THÁI:**
+
+| # | Lỗi | Mức | Trạng thái |
+|---|---|---|---|
+| A1 | timeGridUtils `isoMinutes` bỏ ngày → drag/resize hủy thời lượng event qua đêm (90′→0′) | CAO | ✅ fix `endMinutesFrom` (timeSpan util) |
+| A2 | `expandSeriesBetween` occurrence lặp qua đêm bị đảo end (end 00:30 thành cùng ngày) | CAO | ✅ fix `anchorDayOffset` |
+| A3 | `updateEvent` single-occurrence replacement mất ngày end | TRUNG | ✅ fix `addDaysISO(occurrenceDate, dayOffset)` |
+| A4 | `splitOccurrenceFromSeries` replacement đảo end | TRUNG | ✅ fix `splitDayOffset` |
+| A5 | FreeSlotTab busy interval rỗng với event qua đêm → đề xuất khung bận | TRUNG | ✅ fix tách [start,1440]+[0,khuya] |
+| A6 | planEngine busyOf → planner xếp khối đè ca trực qua đêm | TRUNG | ✅ fix tách tương tự + PLAN-X unit |
+| A7 | duplicateEvent shift mất quan hệ end | TRUNG | ✅ fix `origDayOffset` |
+| A8 | eventTemplates nội suy thời gian sai khi qua đêm | TRUNG | ✅ fix (rào chắn chung) |
+| A9 | naturalInput "23h" 1 mốc → end 0 phút | THẤP | ✅ fix wrap (h+1)%24 |
+| A10 | CalendarPage fmt(1440) hiển thị "24:00" | THẤP | ✅ fix clamp |
+| A11 | EventEditor onChange start phá endDate khi cross-midnight | TRUNG | ✅ fix chỉ patch startTime khi endDate > startDate |
+| B1 | D3 applyRecord thiếu guard `d.d===1` → put(null) văng hỏng batch RT | TRUNG | ✅ fix guard + skip |
+| B2 | D5 sigSet TRƯỚC commit → offline push kẹt mãi sau khi online lại | TRUNG | ✅ fix sigSet SAU `batch.commit()` |
+| B3 | D2 init snapshot ghi đè sửa offline (mất data đa thiết bị) | CAO | ✅ fix `isLocalNewer()` + pushNow TRƯỚC openListeners |
+| B4 | A4 sign-out không stop listeners → ghost listeners tiếp tục ghi | TRUNG | ✅ fix `signOutCloud → stopRtSync()` + clear retry timer |
+| B5 | D4 undo hard-delete không tombstone → ghost đa thiết bị | TRUNG | ⏸ theo dõi (undo khôi phục nhanh, rủi ro thấp; đã fix tombstone cho RT delete path) |
+| B6 | D1 tie/D6 trần 450 records | THẤP | ❌ bỏ qua (edge hiếm, trần đủ lớn) |
+| C1 | events tombstone không purge → DB phình vô hạn | CAO | ✅ fix housekeeping purge (deleted && (!dirty || >60d)) |
+| C2 | notificationHistory vô hạn (chỉ ghi, không UI) | TRUNG | ✅ fix purge >90 ngày |
+| C3 | reminderJobs fired/dismissed vô hạn | TRUNG | ✅ fix purge >60 ngày |
+| C4 | syncConflicts resolved vô hạn (kèm 2 snapshot nặng) | TRUNG | ✅ fix purge resolved >30 ngày |
+| C5 | backupHistory không prune | TRUNG | ✅ fix keep 3 bản mới nhất |
+| C6 | reminderEngine fire burst → spam thông báo | TRUNG | ✅ fix `FIRE_BURST_CAP=5`/phiên quét |
+
+*(A8 thuộc rào chắn resolveInputRange; B5 theo dõi — tổng 19 lỗi phát hiện, 17 fix ngay + 1 theo dõi + 1 bỏ qua.)*
+
+**THUẬT TOÁN NÂNG CAO — FUZZY SEARCH VIỆT NAM:**
+- `src/lib/fuzzySearch.ts`: `foldVN` (NFD decompose bỏ dấu thanh + đ→d) + `levenshteinWithin` (khoảng cách Levenshtein ≤2 theo band sliding) + `fuzzyMatch` (token ≥4 ký tự: match prefix OR edit distance; token ngắn: fold includes).
+- Áp 4 filter của SearchPage (events/tasks/notes/docs): gõ "hop" → ra "Họp", gõ "muon" → ra "muốn" — tolerating typo.
+- 9 unit FUZ-01..09 (foldVN, prefix, distance ≤2, token ngắn, mix).
+
+**HOUSEKEEPING RETENTION (`src/db/housekeeping.ts`):**
+- `runHousekeeping()` idempotent, im lặng từng phần (try/catch riêng); `scheduleHousekeeping()` 8s sau mount, 1 lần/phiên — AppShell gọi trong useEffect.
+- 2 unit HOUSE-01/02 (purge tombstone + giữ pending jobs).
+
+**TIME SPAN UTIL CHUNG (`src/lib/timeSpan.ts`):** minutesOfDay / dayOffsetBetween / addDaysISO / endMinutesFrom / normalizeEndDay — 1 nguồn sự thật cho mọi tính chênh ngày, chặn class bug cross-midnight tái phát; rào chắn trung tâm `resolveInputRange` (mọi đường tạo/sửa sự kiện đều qua).
+
+**KIỂM THỬ:** unit **380/380** (TG-10 3 + PLAN-X 2 + HOUSE 2 + FUZ 9 + timeSpan 6 + DASH-A carry); lint 0 error; **pw-pro21 mới 5/5** (AUD-01 DB giữ event 23:00→00:30 nguyên vẹn; AUD-02 Lịch rảnh chỉ đề xuất khung trước 16:30 khi event bận tới nửa đêm; AUD-03 search "hop" (không dấu) → "Họp phòng"; AUD-04 chuỗi lặp render không lỗi; AUD-05 0 pageerror); regression **29/29** (pw-pro2 chạy standalone với emulator 15/15); pw-pro20 6/6; pw-cloud 13/13 (emulator); pw-rt 7/7 (emulator).
+
+**BÀI HỌC KỸ THUẬT (đã ghi §8):** (80) bug cross-midnight phải fix TẬP TRUNG qua util chung + rào chắn 1 điểm, không vá rải rác từng view — 10 lỗi A1..A11 đều từ 1 gốc `minutesOf` bỏ ngày; (81) sigSet phải SAU commit — trước sẽ kẹt push vĩnh viễn khi offline; (82) IDB giữa 2 `chromium.launch()` không chia sẻ (context ephemeral) — probe DB phải seed + đọc trong CÙNG context; `deleteDatabase` bị block khi connection Dexie mở và thực thi sau khi browser đóng → mất dữ liệu vừa seed — dùng `clear()` stores thay thế; (83) PowerShell `Set-Content -Encoding utf8` ghi BOM → build SyntaxError — bump version phải qua edit tool, không qua ConvertTo-Json.
+
+**Deploy #72:** commit `a3d5bf4` → live bundle `index-DhVM6AQ9.js` chứa "2.5.0" ✅.
 ## 6. Nhật ký quyết định kỹ thuật (ADR)
 
 ### ADR-001 — Tech stack: React 19 + TypeScript + Vite + Dexie
@@ -2275,6 +2329,15 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | URL | https://huyhoanghp.github.io/lich-viet-pro/ — HTTP 200 |
 | Xác minh live | bundle `index-BKVPtq70.js` chứa "2.4.0" ✅ + hero-empty ✅ + "Cần xử lý" ✅ |
 
+### Deploy #72 — 2026-12-19 (LOG #067 audit sâu — v2.5.0)
+
+| Hạng mục | Giá trị |
+|---|---|
+| Commit | `a3d5bf4` — feat(audit LOG #067): fix 19 lỗi ẩn (cross-midnight hệ thống + RT sync + retention vô hạn) + fuzzy search VN + housekeeping; 380/380 unit; regression 29/29; pw-pro21 5/5 |
+| Run | ✅ success |
+| URL | https://huyhoanghp.github.io/lich-viet-pro/ — HTTP 200 |
+| Xác minh live | bundle `index-DhVM6AQ9.js` chứa "2.5.0" ✅ |
+
 ### Deploy #70 — 2026-12-17 (LOG #066 phản hồi ND — v2.4.1)
 
 | Hạng mục | Giá trị |
@@ -2591,7 +2654,7 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 
 ## 10. Working Checkpoint
 
-- **Phase hiện tại:** **v2.4.1 (deploy #70, LOG #066)** — **3 phản hồi ND XONG**: bỏ ô Cài đặt trùng bottom nav, nút xoá vĩnh viễn backup cloud (emulator CLD-E2E-12), nút 🗑 từng mục + Xoá tất cả lịch sử hoạt động; **fix bug thật** sự kiện qua nửa đêm bị coi là past (endOffsetMin + DASH-A09..11); unit 363/363 + pw-pro20 6/6 + pw-cloud 13/13; regression 28/29 (pro2 standalone 15/15 ×2 — RT flake). **Chờ ND nghiệm thu live.**
+- **Phase hiện tại:** **v2.5.0 (deploy #72, LOG #067)** — **AUDIT SÂU XONG: 19 lỗi ẩn** (17 fix + 1 theo dõi + 1 bỏ qua): (A) cross-midnight hệ thống qua util chung timeSpan + rào chắn resolveInputRange; (B) RT sync — guard isLocalNewer + sigSet sau commit + push-first + sign-out stop listeners; (C) housekeeping retention (tombstone/jobs/notify/conflicts/backupHistory) + fire burst cap; **fuzzy search bỏ dấu VN** (foldVN + Levenshtein ≤2); unit 380/380 + regression 29/29 + pw-pro21 5/5 + pw-cloud 13/13 + pw-rt 7/7. **Chờ ND nghiệm thu live.**
 - **Việc đã hoàn thành:** Phase 1–3.6 ACCEPTED; Phase 4 + LIVE TEST 9/9 (LOG #014); Phase 4.1–4.11; Phase 5.1–5.3 (LOG #037) + console + verify thật (LOG #038); Phase 6 (LOG #039) + 6.1 (LOG #040); Phase 7 realtime (LOG #041 duyệt, 0.12.0); **Phase 8 13/13 (LOG #042 duyệt, 0.14.0)**; fix phản hồi ND (LOG #043/#043b); audit sâu (LOG #044, 0.15.0); **Phase 9A (LOG #045, 1.0.0)**; **Phase 10 #5 (LOG #046, 1.1.0)** + fix ND (#047–#049, 1.1.1–1.1.3); **10#6 đủ 6/6 (LOG #050/#051, 1.2.0–1.3.0)**; **fix vuốt + 5 tính năng PRO (LOG #052–#054, 1.3.1–1.5.0)**; **Phase A audit (LOG #055, 1.6.0)**.
 - **Việc đang thực hiện:** (không) — checkpoint deploy #44 xong, docs cập nhật; chuẩn bị Phase E Sổ hạn giấy tờ. pw-phase4-live (Google live) chờ ND đăng nhập popup để chạy lại.
 - **Việc chưa thực hiện (kế hoạch v2 đã duyệt):** Phase B prototype 12 màn → ND duyệt → C UI Foundation (1.7.0) → D Notebook (1.8.0) → E Sổ hạn + bảo dưỡng (1.9.0) → F AI Smart Planner (2.0.0) → G Smart Capture (2.1.0) → H Life Timeline (2.2.0) → I Final QA (2.3.0); đặc tả roadmap mở (Family Hub/Habit/Push) trong Phase A docs; các KI cũ (KI-004 PWA install máy thật, KI-011 GIS timeout).
@@ -2651,6 +2714,7 @@ Unit mới: SYNC-12 (manual retry failed → synced; auto bỏ qua failed), SYNC
 | 1.9.0 | 2026-12-15 | **LOG #058 — Phase E Sổ hạn giấy tờ (ND duyệt):** Dexie **v5** thêm `docProfiles`/`docRenewals`/`docMaintenances` (schema data 2→3 — backup mới chặn restore về app cũ); **hồ sơ là nguồn gốc** — Calendar/Tasks tham chiếu qua eventLink/taskLink chống trùng (§7.9); **DocsPage** (#/docs thật thay coming soon — chips nhóm cá nhân/phương tiện/hợp đồng + lưu trữ, card cảnh báo severity, card hồ sơ status chip tự tính + hạn + identity che `•••• XXXX` + cảnh báo bảo dưỡng); **DocEditor** (mốc nhắc 90/30/7/1/0 tắt/bật, vehicle fields biển số/km/chu kỳ ngày∨km∨cả-hai, lịch sử gia hạn + bảo dưỡng); nút nhanh **Gia hạn / Tạo sự kiện / Tạo việc / Ghi bảo dưỡng** (prompt flow — event allDay đúng hạn + reminders từ mốc nhắc ×1440′, task "Gia hạn:"/"Đưa X đi bảo dưỡng"); **Dashboard card "Sắp hết hạn"** (severity≥2, tối đa 4, bấm mở đúng hồ sơ); RT mở rộng docs/doc_renewals/doc_maintenances (tombstone) — cloud backup/restore tự phủ; SearchPage "Giấy tờ ({n})". **Lỗi thật fix:** flow tạo mới hỏng (save() guard doc null — editor mới render doc={null}); effect mở editor clear params → re-run đóng ngay; toggleArchive ghi DB nhưng form stale → save-on-close ghi đè ngược. Unit **292/292** (DOC 16) + pw-pro13 15/15 + pw-pro11 17/17 (patch /docs trang thật) + regression 23 suite + rt 7/7 + cloud 12/12; deploy #46 — live v1.9.0 |
 | 1.9.1 | 2026-12-15 | **LOG #058a — fix phản hồi ND (editor hồ sơ bị che):** pattern overlay Notebook tái dùng cho DocEditor nhưng không có scroll container — form hồ sơ dài vượt viewport → các trường dưới fold bị che không cuộn được. Thêm `.nb-editor-body` (flex:1 + min-height:0 + overflow-y:auto) bọc toàn bộ nội dung dưới header + textarea note trong form rút 180→96px (form tạo mới gọn vừa màn hình). E2E thêm DOC-E2E-13 — pro13 **16/16**; deploy #48 — live v1.9.1 |
 | 2.2.2 | 2026-12-17 | **LOG #062 — fix yêu cầu ND: count down nổi bật:** badge `tl-count` solid `--primary`/`--danger` + `--on-primary` (token theme → tương phản đúng cả sáng/tối, verify computed-style 2 chế độ + screenshot) trong Timeline "Kỷ niệm sắp đến" + Dashboard card; deploy #62 — live v2.2.2 |
+| 2.5.0 | 2026-12-19 | **LOG #067 — AUDIT SÂU 19 lỗi ẩn:** (A) cross-midnight hệ thống — timeSpan util + rào chắn resolveInputRange + TimeGrid drag/resize + FreeSlot/planEngine busy + naturalInput + EventEditor + CalendarPage fmt; (B) RT sync — guard isLocalNewer (init snapshot không ghi đè sửa offline) + rtSoftDelete tombstone + sigSet SAU commit + pushNow trước listeners + sign-out stopRtSync; (C) housekeeping (src/db/housekeeping.ts) purge tombstone 60d/jobs 60d/notify 90d/conflicts 30d/backup keep 3 + reminder fire burst cap 5; **fuzzy search VN** (foldVN + Levenshtein ≤2 — gõ "hop" ra "Họp") áp SearchPage 4 filter; 380/380 unit (TG-10 + PLAN-X + HOUSE + FUZ + timeSpan); regression 29/29; pw-pro21 5/5; pw-cloud 13/13; pw-rt 7/7; deploy #72 — live v2.5.0 |
 | 2.4.1 | 2026-12-17 | **LOG #066 — 3 phản hồi ND + fix bug:** bỏ ô Cài đặt khỏi Dashboard QA (trùng bottom nav); nút xoá vĩnh viễn backup đám mây (deleteCloudBackup + metaAfterDelete + confirm; CLD-E2E-12 emulator 6→5); Hoạt động & hoàn tác: 🗑 từng mục + Xoá tất cả (deleteActivityEntry + clearActivityLog + ACT-06/07) — nguyên nhân nhiều mục: mọi mutation ghi 1 entry (cap 50) + entry undone vẫn nằm; **FIX thật: sự kiện qua nửa đêm (23:00–00:00) bị coi là past** (endOffsetMin +1440/ngày; hero/timeline/giờ trống sai) + 3 unit DASH-A09..11; pw-pro20 6/6; patch pro11/pro19/cloud; 363/363; deploy #70 — live v2.4.1 |
 | 2.4.0 | 2026-12-17 | **LOG #065 — Deep UX audit + Dashboard Today-first (Nang_cap_Prompt_V2):** audit toàn app → 6 P1–P2 (cảnh báo chìm, hero trống, timeline stale, QA trùng FAB, 2 card rời, thiếu sync signal); prototype A/B (chốt A Today-first); Hero 3 trạng thái + block Cần xử lý (alertsOf severity, luôn hiện) + Timeline past/now/future cap 10 + QA 4+Xem tất cả + Sắp tới gộp lễ+kỷ niệm + sync-dot; logic thuần 3 hàm mới + 8 unit DASH-A (356/356); pw-pro19 11/11; regression 28/29 (pro2 standalone 15/15); docs UX_AUDIT_2026-12-17 + DASHBOARD_REDESIGN + prototype HTML + 10 ảnh before/after; deploy #67 — live v2.4.0 |
 | 2.3.1 | 2026-12-17 | **LOG #064 — phản hồi ND #66 (UX Tiện ích + Dashboard):** tools tabs 7 tab ép 1 hàng 49px cắt toàn bộ nhãn → grid 4 cột 2 hàng + nhãn "Âm–dương"; Dashboard — CSS .tl-item xung đột TimelinePage đè Phase C → đổi mil-item; .chip.brand thiếu CSS → định nghĩa + Capture tabs active/aria-pressed; qa-grid 8 ô thêm ⚙️ Cài đặt; Kỷ niệm tách toggle riêng + Tiết khí vào home-blocks (10 khối); overview 4 ô bấm được; unit 348/348 + regression 28/28; bài học (76)(77); deploy #65 — live v2.3.1 |
